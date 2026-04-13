@@ -1,0 +1,185 @@
+import request from '@/utils/request'
+
+// 新增藏品详细信息
+export function collectionSave(data) {
+    return request({
+        url: '/collection/detail/save',
+        method: 'post',
+        data: data
+    })
+}
+
+// 修改藏品详细信息
+
+export function collectionUpdate(data) {
+    return request({
+        url: '/collection/detail/update',
+        method: 'post',
+        data: data
+    })
+}
+
+// 查询藏品详细信息列表
+
+export function collectionList(data) {
+    return request({
+        url: '/collection/detail/list',
+        method: 'post',
+        data: data
+    })
+}
+
+//获取藏品详细信息详细信息
+export function collectionDetail(data) {
+    return request({
+        url: '/collection/detail/queryDetail',
+        method: 'post',
+        data:  data 
+    })
+}
+
+// 删除藏品详细信息
+export function collectionDelete(data) {
+    return request({
+        url: '/collection/detail/delete',
+        method: 'post',
+        data:  data 
+    })
+}
+
+
+// 查询藏品详细信息列表
+
+export function inventoryList(data) {
+    return request({
+        url: '/collection/inventory/list',
+        method: 'post',
+        data: data
+    })
+}
+
+// 新增清单
+export function inventorySave(data) {
+    return request({
+        url: '/collection/inventory/save',
+        method: 'post',
+        data: data
+    })
+}
+
+// 修改清单
+export function inventoryUpdate(data) {
+    return request({
+        url: '/collection/inventory/update',
+        method: 'post',
+        data: data
+    })
+}
+
+// 查询清单明细
+export function inventoryDetail(data) {
+    return request({
+        url: '/collection/inventory/queryDetail',
+        method: 'post',
+        data: data
+    })
+}
+
+// 删除清单
+export function inventoryDelete(data) {
+    return request({
+        url: '/collection/inventory/delete',
+        method: 'post',
+        data: data
+    })
+}
+
+// 储藏柜查询列表
+export function storageCabinetList(data) {
+    return request({
+        url: '/collection/storageCabinet/list',
+        method: 'post',
+        data: data
+    })
+}
+
+// 储藏柜详情
+export function storageCabinetDetail(data) {
+    return request({
+        url: '/collection/storageCabinet/queryDetail',
+        method: 'post',
+        data: data
+    })
+}
+
+// 储藏柜新增
+export function storageCabinetSave(data) {
+    return request({
+        url: '/collection/storageCabinet/save',
+        method: 'post',
+        data: data
+    })
+}
+
+// 储藏柜修改
+export function storageCabinetUpdate(data) {
+    return request({
+        url: '/collection/storageCabinet/update',
+        method: 'post',
+        data: data
+    })
+}
+
+// 储藏柜删除
+export function storageCabinetDelete(data) {
+    return request({
+        url: '/collection/storageCabinet/delete',
+        method: 'post',
+        data: data
+    })
+}
+
+// 库房查询列表
+export function warehouseList(data) {
+    return request({
+        url: '/collection/warehouse/list',
+        method: 'post',
+        data: data
+    })
+}
+
+// 库房详情
+export function warehouseDetail(data) {
+    return request({
+        url: '/collection/warehouse/queryDetail',
+        method: 'post',
+        data: data
+    })
+}
+
+// 库房新增
+export function warehouseSave(data) {
+    return request({
+        url: '/collection/warehouse/save',
+        method: 'post',
+        data: data
+    })
+}
+
+// 库房修改
+export function warehouseUpdate(data) {
+    return request({
+        url: '/collection/warehouse/update',
+        method: 'post',
+        data: data
+    })
+}
+
+// 库房删除
+export function warehouseDelete(data) {
+    return request({
+        url: '/collection/warehouse/delete',
+        method: 'post',
+        data: data
+    })
+}
