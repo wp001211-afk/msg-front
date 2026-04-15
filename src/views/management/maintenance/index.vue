@@ -1,7 +1,7 @@
 <template>
-    <div class="compact-list-page collection-search-page" style="padding: 10px 20px;">
+    <div class="maintenance-page collection-search-page">
 
-        <el-card class="page-card query-card" :body-style="{ padding: '16px' }" shadow="never">
+        <el-card class="maintenance-card query-card" shadow="never">
             <el-form :model="filters" label-width="82px" size="small">
                 <!-- 第一行 -->
                 <el-row :gutter="16">
@@ -12,12 +12,12 @@
                     </el-col>
                     <el-col :span="6">
                         <el-form-item label="藏品类别">
-                            <el-select v-model="filters.category" placeholder="点击选择" clearable style="width:100%">
+                            <el-select v-model="filters.category" placeholder="点击选择" clearable class="full-width">
                                 <el-option v-for="item in categoryOptions" :key="item" :label="item" :value="item" />
                             </el-select>
                         </el-form-item>
                     </el-col>
-                    <el-col :span="6">
+                    <!-- <el-col :span="6">
                         <el-form-item label="创作年代">
                             <div class="query-range">
                                 <el-input v-model="filters.creationYearStart" placeholder="yyyymm" />
@@ -25,12 +25,21 @@
                                 <el-input v-model="filters.creationYearEnd" placeholder="yyyymm" />
                             </div>
                         </el-form-item>
-                    </el-col>
+                    </el-col> -->
                     <el-col :span="6">
                         <el-form-item label="来源">
-                            <el-select v-model="filters.source" placeholder="请选择" clearable style="width:100%">
+                            <el-select v-model="filters.source" placeholder="请选择" clearable class="full-width">
                                 <el-option v-for="item in sourceOptions" :key="item" :label="item" :value="item" />
                             </el-select>
+                        </el-form-item>
+                    </el-col>
+                    <el-col :span="6">
+                        <el-form-item label="入藏日期">
+                            <div class="query-range">
+                                <el-input v-model="filters.storageDateStart" placeholder="yyyymm" />
+                                <span class="query-range__divider">~</span>
+                                <el-input v-model="filters.storageDateEnd" placeholder="yyyymm" />
+                            </div>
                         </el-form-item>
                     </el-col>
                 </el-row>
@@ -42,15 +51,7 @@
                             <el-input v-model="filters.collectionSource" placeholder="请输入关键字" clearable />
                         </el-form-item>
                     </el-col> -->
-                    <el-col :span="6">
-                        <el-form-item label="入藏日期">
-                            <div class="query-range">
-                                <el-input v-model="filters.storageDateStart" placeholder="yyyymm" />
-                                <span class="query-range__divider">~</span>
-                                <el-input v-model="filters.storageDateEnd" placeholder="yyyymm" />
-                            </div>
-                        </el-form-item>
-                    </el-col>
+
                     <el-col :span="6">
                         <el-form-item label="藏品登记号">
                             <el-input v-model="filters.registerNo" placeholder="请输入关键字" clearable />
@@ -63,25 +64,30 @@
                     </el-col>
                     <el-col :span="6">
                         <el-form-item label="库存状态">
-                            <el-select v-model="filters.storageStatus" placeholder="请选择" clearable style="width:100%">
+                            <el-select v-model="filters.storageStatus" placeholder="请选择" clearable class="full-width">
                                 <el-option v-for="item in statusOptions" :key="item" :label="item" :value="item" />
                             </el-select>
+                        </el-form-item>
+                    </el-col>
+                    <el-col :span="6">
+                        <el-form-item label-width="0">
+                            <div class="query-actions">
+                                <el-button size="small"  >批量导入</el-button>
+                                <el-button type="primary" size="small" icon="el-icon-plus"
+                                    @click="openCreateModal">藏品新增</el-button>
+                                <!-- <el-button size="small" icon="el-icon-edit" @click="editSelected">修改</el-button>
+                                <el-button size="small" icon="el-icon-delete" @click="deleteSelected">删除</el-button> -->
+                                <el-button size="small" @click="resetFilters">重置</el-button>
+                                <el-button type="primary" size="small" icon="el-icon-search"
+                                    @click="listQuery">搜索</el-button>
+                            </div>
                         </el-form-item>
                     </el-col>
                 </el-row>
 
                 <!-- 第三行 -->
                 <el-row :gutter="16">
-                    <!-- <el-col :span="6">
-                        <el-form-item label="形态形制">
-                            <el-input v-model="filters.form" placeholder="请输入关键字" clearable />
-                        </el-form-item>
-                    </el-col> -->
-                    <!-- <el-col :span="6">
-                        <el-form-item label="主题">
-                            <el-input v-model="filters.subject" placeholder="请输入关键字" clearable />
-                        </el-form-item>
-                    </el-col> -->
+                    <!-- 
                     <el-col :span="6">
                         <el-form-item label="平台开放">
                             <el-select v-model="filters.platformOpen" placeholder="请选择" clearable style="width:100%">
@@ -97,20 +103,8 @@
                                     :value="item" />
                             </el-select>
                         </el-form-item>
-                    </el-col>
-                    <el-col :span="12">
-                        <el-form-item label-width="0">
-                            <div class="query-actions">
-                                <el-button type="primary" size="small" icon="el-icon-plus"
-                                    @click="openCreateModal">藏品新增</el-button>
-                                <!-- <el-button size="small" icon="el-icon-edit" @click="editSelected">修改</el-button>
-                                <el-button size="small" icon="el-icon-delete" @click="deleteSelected">删除</el-button> -->
-                                <el-button size="small" @click="resetFilters">重置</el-button>
-                                <el-button type="primary" size="small" icon="el-icon-search"
-                                    @click="listQuery">搜索</el-button>
-                            </div>
-                        </el-form-item>
-                    </el-col>
+                    </el-col> -->
+
                 </el-row>
 
                 <!-- 第四行：其余筛选 + 操作按钮 -->
@@ -123,18 +117,18 @@
                         </el-form-item>
                     </el-col> -->
 
-                  
+
                 </el-row>
             </el-form>
         </el-card>
 
-        <a-card class="page-card table-fill-card collection-list-card" :bordered="false">
+        <a-card class="maintenance-card maintenance-table-card collection-list-card" :bordered="false">
             <!-- <div class="collection-list-summary">
                 <span>共检索到 {{ projects.length }} 条记录</span>
                 <span>已选择 {{ selectedRowKeys.length }} 件藏品</span>
             </div> -->
 
-            <div class="collection-result-list" style="height: calc(100vh - 384px);overflow: auto;">
+            <div class="collection-result-list">
                 <div v-for="(item, index) in projects" :key="item.recordKey" class="collection-result-item">
                     <div class="collection-result-item__check">
                         <!-- <a-checkbox :checked="selectedRowKeys.includes(item.recordKey)"
@@ -209,13 +203,13 @@
             <div class="collection-result-footer">
                 <el-pagination background layout="total, sizes, prev, pager, next" @size-change="pageSizeChange"
                     @current-change="currentPageChange" :page-sizes="pageSizes" :page-size="pageSize"
-                    :current-page.sync="currentPage" :total="pageCount" class="margin-top-10">
+                    :current-page.sync="currentPage" :total="pageCount" class="maintenance-pagination">
                 </el-pagination>
             </div>
         </a-card>
 
         <el-dialog :visible.sync="createModalVisible" width="1500px" :destroy-on-close="true" :show-close="true"
-            @close="closeCreateModal"  >
+            @close="closeCreateModal">
             <!-- 自定义标题插槽，右侧放按钮 -->
             <div slot="title" class="modal-header">
                 <span class="modal-header__title">藏品新增</span>
@@ -243,36 +237,36 @@
                                         <el-input v-model="createForm.name" placeholder="请输入藏品名称" clearable />
                                     </el-form-item>
                                 </el-col>
-                                <el-col :span="8">
+                                <el-col :span="12">
                                     <el-form-item label="类别一级">
                                         <el-select v-model="createForm.categoryLevel1" placeholder="请选择" clearable
-                                            style="width:100%">
+                                            class="full-width">
                                             <el-option v-for="item in categoryOptions" :key="item" :label="item"
                                                 :value="item" />
                                         </el-select>
                                     </el-form-item>
                                 </el-col>
-                                <el-col :span="8">
+                                <el-col :span="12">
                                     <el-form-item label="类别二级">
                                         <el-input v-model="createForm.categoryLevel2" placeholder="请输入类别二级" clearable />
                                     </el-form-item>
                                 </el-col>
-                                <el-col :span="8">
+                                <el-col :span="12">
                                     <el-form-item label="类别三级">
                                         <el-input v-model="createForm.categoryLevel3" placeholder="请输入类别三级" clearable />
                                     </el-form-item>
                                 </el-col>
-                                <el-col :span="8">
+                                <el-col :span="12">
                                     <el-form-item label="创作年代">
                                         <el-input v-model="createForm.creationYear" placeholder="请输入创作年代" clearable />
                                     </el-form-item>
                                 </el-col>
-                                <el-col :span="8">
+                                <el-col :span="12">
                                     <el-form-item label="质地">
                                         <el-input v-model="createForm.material" placeholder="请输入质地" clearable />
                                     </el-form-item>
                                 </el-col>
-                                <el-col :span="8">
+                                <el-col :span="12">
                                     <el-form-item label="实际数量">
                                         <el-input v-model="createForm.actualCount" placeholder="请输入实际数量" clearable />
                                     </el-form-item>
@@ -286,13 +280,13 @@
                         </div>
 
                         <!-- 来源与入藏信息 -->
-                        <div class="modal-section-card" style="margin-top:12px">
+                        <div class="modal-section-card modal-section-card--spaced">
                             <div class="modal-section-title">来源与入藏信息</div>
                             <el-row :gutter="12">
                                 <el-col :span="8">
                                     <el-form-item label="来源">
                                         <el-select v-model="createForm.source" placeholder="请选择来源" clearable
-                                            style="width:100%">
+                                            class="full-width">
                                             <el-option v-for="item in sourceOptions" :key="item" :label="item"
                                                 :value="item" />
                                         </el-select>
@@ -304,33 +298,34 @@
                                             clearable />
                                     </el-form-item>
                                 </el-col>
-                                <el-col :span="8">
+                                <el-col :span="12">
                                     <el-form-item label='入藏日期'>
                                         <el-date-picker v-model="createForm.storageDate" type="date" placeholder="选择日期"
-                                            value-format="yyyy-MM-dd" :editable="false"></el-date-picker>
+                                            value-format="yyyy-MM-dd" :editable="false"
+                                           ></el-date-picker>
                                     </el-form-item>
                                 </el-col>
-                                <el-col :span="8">
+                                <el-col :span="12">
                                     <el-form-item label="藏品登记号">
                                         <el-input v-model="createForm.registerNo" placeholder="请输入藏品登记号" clearable />
                                     </el-form-item>
                                 </el-col>
-                                <el-col :span="8">
+                                <el-col :span="12">
                                     <el-form-item label="作者">
                                         <el-input v-model="createForm.author" placeholder="请输入作者" clearable />
                                     </el-form-item>
                                 </el-col>
-                                <el-col :span="8">
+                                <el-col :span="12">
                                     <el-form-item label="工艺技法">
                                         <el-input v-model="createForm.technique" placeholder="请输入工艺技法" clearable />
                                     </el-form-item>
                                 </el-col>
-                                <el-col :span="8">
+                                <el-col :span="12">
                                     <el-form-item label="形态形制">
                                         <el-input v-model="createForm.form" placeholder="请输入形态形制" clearable />
                                     </el-form-item>
                                 </el-col>
-                                <el-col :span="8">
+                                <el-col :span="12">
                                     <el-form-item label="主题">
                                         <el-input v-model="createForm.subject" placeholder="请输入主题" clearable />
                                     </el-form-item>
@@ -362,7 +357,7 @@
                             </el-upload>
 
                             <!-- 库存字段 -->
-                            <el-row :gutter="8" style="margin-top:12px">
+                            <el-row :gutter="8" class="modal-top-row">
                                 <!-- <el-col :span="12">
                                     <el-form-item label="价值级别" label-width="100px">
                                         <el-select v-model="createForm.valueLevel" placeholder="价值级别" clearable
@@ -375,7 +370,7 @@
                                 <el-col :span="12">
                                     <el-form-item label="库存状态" label-width="100px">
                                         <el-select v-model="createForm.storageStatus" placeholder="库存状态" clearable
-                                            style="width:100%">
+                                            class="full-width">
                                             <el-option v-for="item in statusOptions" :key="item" :label="item"
                                                 :value="item" />
                                         </el-select>
@@ -385,7 +380,7 @@
                             <el-form-item label="库存单位" label-width="100px">
                                 <el-input v-model="createForm.storageOrg" placeholder="请输入库存单位(机构)" clearable />
                             </el-form-item>
-                            <el-row :gutter="8">
+                            <!-- <el-row :gutter="8">
                                 <el-col :span="12">
                                     <el-form-item label="平台开放" label-width="100px">
                                         <el-select v-model="createForm.platformOpen" placeholder="平台开放" clearable
@@ -404,12 +399,32 @@
                                         </el-select>
                                     </el-form-item>
                                 </el-col>
+                            </el-row> -->
+                        </div>
+                        <div class="modal-section-card modal-section-card--spaced">
+                            <div class="modal-section-title">存放位置</div>
+                            <el-row :gutter="12">
+                                <el-col :span="24">
+                                    <el-form-item label="库房名称">
+                                        <el-input v-model="createForm.registerNo1" placeholder="请输入库房名称" clearable />
+                                    </el-form-item>
+                                </el-col>
+                                <el-col :span="24">
+                                    <el-form-item label="储藏柜名称">
+                                        <el-input v-model="createForm.registerNo2" placeholder="请输入储藏柜名称" clearable />
+                                    </el-form-item>
+                                </el-col>
+                                <el-col :span="24">
+                                    <el-form-item label="展柜名称">
+                                        <el-input v-model="createForm.registerNo3" placeholder="请输入展柜名称" clearable />
+                                    </el-form-item>
+                                </el-col>
                             </el-row>
                         </div>
                     </el-col>
                 </el-row>
             </el-form>
-            <div  style="height: 80px;"></div>
+            <div class="modal-bottom-spacer"></div>
         </el-dialog>
     </div>
 </template>
@@ -420,8 +435,8 @@ import { collections } from "@/mock/data";
 
 
 const categoryOptions = ["绘画", "书法篆刻", "雕塑", "工艺美术", "文献图片", "摄影"];
-const sourceOptions = ["购买", "捐赠", "项目征集", "国美展展览购藏", "家属捐赠"];
-const statusOptions = ["在库", "申请中", "出库中"];
+const sourceOptions = ["旧藏", "购买", "接受捐赠", "拨交", "移交", "交换", "其他"];
+const statusOptions = ["在库", "出库", "申请中"];
 const valueLevelOptions = ["未定级", "一级", "二级", "一般"];
 const openOptions = ["开放", "不开放"];
 
@@ -579,6 +594,45 @@ export default {
 </script>
 
 <style scoped>
+.maintenance-page {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: calc(100vh - 164px);
+    padding: 10px 20px;
+}
+
+.maintenance-card {
+    margin-bottom: 0;
+    border-radius: 7px;
+    border: 1px solid rgba(226, 234, 244, 0.9);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(247, 250, 255, 1) 100%);
+    box-shadow: 0 12px 26px rgba(29, 53, 87, 0.05);
+}
+
+.maintenance-table-card {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: calc(100vh - 382px);
+}
+
+.query-card :deep(.el-card__body) {
+    padding: 16px;
+}
+
+.maintenance-table-card :deep(.ant-card-body) {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    padding: 16px;
+}
+
+.full-width {
+    width: 100%;
+}
+
 .collection-search-page {
     display: flex;
     flex-direction: column;
@@ -654,6 +708,11 @@ export default {
 .collection-create-modal {
     display: flex;
     flex-direction: column
+}
+
+.collection-result-list {
+    height: calc(100vh - 364px);
+    overflow: auto;
 }
 
 .collection-list-summary {
@@ -874,6 +933,10 @@ export default {
     background: #fff
 }
 
+.modal-section-card--spaced {
+    margin-top: 12px;
+}
+
 .modal-section-card--right {
     height: 100%
 }
@@ -961,5 +1024,17 @@ export default {
 /* el-form-item 底部 margin 缩小 */
 .create-form :deep(.el-form-item) {
     margin-bottom: 10px
+}
+
+.modal-top-row {
+    margin-top: 12px;
+}
+
+.maintenance-pagination {
+    margin-top: 10px;
+}
+
+.modal-bottom-spacer {
+    height: 80px;
 }
 </style>

@@ -1,347 +1,547 @@
 <template>
-    <div class="compact-list-page person-access-page" style="padding: 20px;">
-      <a-card class="page-card table-fill-card" :bordered="false">
-        <div class="person-access-toolbar">
-          <div class="person-access-toolbar__actions">
-            <a-button class="ocean-action" @click="openSelectedRecord">修改附件</a-button>
-          </div>
-  
-          <div class="person-access-toolbar__filters">
-            <div class="person-access-filter">
-              <span class="person-access-filter__label">单号</span>
-              <a-input v-model="filters.recordNo" placeholder="请输入关键字" />
-            </div>
-            <div class="person-access-filter">
-              <span class="person-access-filter__label">事由</span>
-              <a-input v-model="filters.reason" placeholder="请输入关键字" />
-            </div>
-            <a-button type="primary" class="ocean-action" icon="search" @click="handleSearch">查询</a-button>
-          </div>
+  <div class="person-access-attachment-page">
+    <el-card class="person-access-attachment-card" shadow="never">
+      <div class="person-access-attachment-toolbar">
+        <div class="person-access-attachment-toolbar__actions">
+          <el-button type="primary" @click="openSelectedRecord">修改附件</el-button>
         </div>
-  
-        <a-table
-          :columns="columns"
-          :data-source="filteredRows"
-          :row-selection="rowSelection"
-          :pagination="paginationConfig"
-          :row-key="recordKey"
+
+        <el-form
+          :inline="true"
+          :model="filters"
+          class="person-access-attachment-toolbar__filters"
+          @submit.native.prevent
         >
-          <template slot="indexCell" slot-scope="text, record, index">
-            {{ index + 1 + (currentPage - 1) * pageSize }}
-          </template>
-          <template slot="statusCell" slot-scope="text">
-            <a-tag :color="text === '已补齐' ? 'green' : 'orange'">{{ text }}</a-tag>
-          </template>
-        </a-table>
-      </a-card>
-  
-      <a-modal
-        :visible="modalVisible"
-        title="人员进出库申请补附件"
-        :width="980"
-        :footer="null"
-        @cancel="closeModal"
+          <el-form-item label="单号">
+            <el-input
+              v-model.trim="filters.recordNo"
+              clearable
+              placeholder="请输入关键字"
+              @keyup.enter.native="handleSearch"
+            />
+          </el-form-item>
+
+          <el-form-item label="事由">
+            <el-input
+              v-model.trim="filters.reason"
+              clearable
+              placeholder="请输入关键字"
+              @keyup.enter.native="handleSearch"
+            />
+          </el-form-item>
+
+          <el-form-item class="person-access-attachment-toolbar__search">
+            <el-button type="primary" icon="el-icon-search" @click="handleSearch">查询</el-button>
+          </el-form-item>
+        </el-form>
+      </div>
+
+      <el-table
+        ref="listTable"
+        :data="pagedRows"
+        style="height: calc(100vh - 282px)"
+        class="person-access-attachment-table"
+        empty-text="暂无补附件记录"
+        @selection-change="handleSelectionChange"
       >
-        <div v-if="activeRecord" class="attachment-modal">
-          <a-row :gutter="16">
-            <a-col :xl="12" :md="12" :sm="24">
-              <div class="field-block field-block--stack">
-                <label>单号</label>
-                <a-input :value="activeRecord.recordNo" disabled />
-              </div>
-            </a-col>
-            <a-col :xl="12" :md="12" :sm="24">
-              <div class="field-block field-block--stack">
-                <label>入库人员</label>
-                <a-input :value="activeRecord.personName" disabled />
-              </div>
-            </a-col>
-            <a-col :xl="12" :md="12" :sm="24">
-              <div class="field-block field-block--stack">
-                <label>进库时间</label>
-                <a-input :value="activeRecord.entryTime" disabled />
-              </div>
-            </a-col>
-            <a-col :xl="12" :md="12" :sm="24">
-              <div class="field-block field-block--stack">
-                <label>离库时间</label>
-                <a-input :value="activeRecord.leaveTime" disabled />
-              </div>
-            </a-col>
-            <a-col :span="24">
-              <div class="field-block field-block--stack">
-                <label>事由</label>
-                <a-textarea :value="activeRecord.reason" :rows="4" disabled />
-              </div>
-            </a-col>
-            <a-col :xl="8" :md="12" :sm="24">
-              <div class="field-block field-block--stack">
-                <label>典藏部意见</label>
-                <a-textarea :value="activeRecord.departmentOpinion" :rows="3" disabled />
-              </div>
-            </a-col>
-            <a-col :xl="8" :md="12" :sm="24">
-              <div class="field-block field-block--stack">
-                <label>分管领导审批</label>
-                <a-textarea :value="activeRecord.leaderApproval" :rows="3" disabled />
-              </div>
-            </a-col>
-            <a-col :xl="8" :md="12" :sm="24">
-              <div class="field-block field-block--stack">
-                <label>馆长审批</label>
-                <a-textarea :value="activeRecord.directorApproval" :rows="3" disabled />
-              </div>
-            </a-col>
-          </a-row>
-  
-          <a-card class="page-card attachment-table-card" :bordered="false">
-            <div class="attachment-toolbar">
-              <div class="page-section-title">附件材料</div>
-              <a-upload :show-upload-list="false" :before-upload="handleBeforeUpload">
-                <a-button class="violet-action" icon="upload">上传附件</a-button>
-              </a-upload>
-            </div>
-  
-            <a-table :columns="attachmentColumns" :data-source="modalAttachments" :pagination="false" row-key="uid">
-              <template slot="attachmentAction" slot-scope="text, record">
-                <a class="action-link action-link--danger" @click="removeAttachment(record.uid)">删除</a>
-              </template>
-            </a-table>
-          </a-card>
-  
-          <div class="attachment-modal__footer">
-            <a-button class="soft-action" @click="closeModal">取消</a-button>
-            <a-button type="primary" class="ocean-action" @click="saveAttachments">保存</a-button>
+        <el-table-column type="selection" width="52" align="center" />
+
+        <el-table-column label="序号" width="72" align="center">
+          <template slot-scope="scope">
+            {{ (currentPage - 1) * pageSize + scope.$index + 1 }}
+          </template>
+        </el-table-column>
+
+        <el-table-column prop="recordNo" label="调用单号" min-width="220" show-overflow-tooltip />
+        <el-table-column prop="personName" label="入库人员" min-width="130" show-overflow-tooltip />
+        <el-table-column prop="reason" label="事由" min-width="240" show-overflow-tooltip />
+        <el-table-column prop="entryTime" label="进库时间" width="120" align="center" />
+        <el-table-column prop="leaveTime" label="离库时间" width="120" align="center" />
+        <el-table-column prop="departmentOpinion" label="典藏部意见" min-width="180" show-overflow-tooltip />
+        <el-table-column prop="leaderApproval" label="分管领导审批" min-width="140" show-overflow-tooltip />
+        <el-table-column prop="directorApproval" label="馆长审批" min-width="120" show-overflow-tooltip />
+        <el-table-column label="状态" width="110" align="center">
+          <template slot-scope="scope">
+            <el-tag :type="scope.row.attachmentStatus === '已补齐' ? 'success' : 'warning'" effect="plain">
+              {{ scope.row.attachmentStatus }}
+            </el-tag>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <div class="person-access-attachment-pagination">
+        <el-pagination
+          :current-page="currentPage"
+          :page-size="pageSize"
+          :page-sizes="pageSizes"
+          :total="filteredRows.length"
+          background
+          layout="total, sizes, prev, pager, next, jumper"
+          @current-change="handleCurrentChange"
+          @size-change="handleSizeChange"
+        />
+      </div>
+    </el-card>
+
+    <el-dialog
+      :visible.sync="dialogVisible"
+      :close-on-click-modal="false"
+      custom-class="person-access-attachment-dialog"
+      title="人员进出库申请补附件"
+      top="36px"
+      width="980px"
+      @closed="resetDialog"
+    >
+      <div v-if="activeRecord" class="person-access-attachment-dialog__content">
+        <el-form class="person-access-attachment-form" label-width="96px">
+          <div class="person-access-attachment-form__grid">
+            <el-form-item label="单号">
+              <el-input :value="activeRecord.recordNo" disabled />
+            </el-form-item>
+
+            <el-form-item label="入库人员">
+              <el-input :value="activeRecord.personName" disabled />
+            </el-form-item>
+
+            <el-form-item label="进库时间">
+              <el-input :value="activeRecord.entryTime" disabled />
+            </el-form-item>
+
+            <el-form-item label="离库时间">
+              <el-input :value="activeRecord.leaveTime" disabled />
+            </el-form-item>
           </div>
+
+          <el-form-item label="事由">
+            <el-input :value="activeRecord.reason" :rows="4" disabled type="textarea" />
+          </el-form-item>
+
+          <div class="person-access-attachment-form__opinions">
+            <el-form-item label="典藏部意见">
+              <el-input :value="activeRecord.departmentOpinion" :rows="3" disabled type="textarea" />
+            </el-form-item>
+
+            <el-form-item label="分管领导审批">
+              <el-input :value="activeRecord.leaderApproval" :rows="3" disabled type="textarea" />
+            </el-form-item>
+
+            <el-form-item label="馆长审批">
+              <el-input :value="activeRecord.directorApproval" :rows="3" disabled type="textarea" />
+            </el-form-item>
+          </div>
+        </el-form>
+
+        <div class="person-access-attachment-panel">
+          <div class="person-access-attachment-panel__header">
+            <div class="person-access-attachment-panel__title">附件材料</div>
+            <el-upload
+              action="#"
+              :before-upload="handleBeforeUpload"
+              :show-file-list="false"
+              class="person-access-attachment-upload"
+            >
+              <el-button type="primary" plain icon="el-icon-upload2">上传附件</el-button>
+            </el-upload>
+          </div>
+
+          <el-table
+            :data="modalAttachments"
+            border
+            class="person-access-attachment-file-table"
+            empty-text="暂无附件"
+          >
+            <el-table-column prop="name" label="文件名称" min-width="260" show-overflow-tooltip />
+            <el-table-column prop="type" label="附件类型" width="140" align="center" />
+            <el-table-column prop="size" label="大小" width="120" align="center" />
+            <el-table-column prop="uploadedAt" label="上传时间" width="180" align="center" />
+            <el-table-column label="操作" width="90" align="center">
+              <template slot-scope="scope">
+                <el-button type="text" class="attachment-delete-button" @click="removeAttachment(scope.row.uid)">
+                  删除
+                </el-button>
+              </template>
+            </el-table-column>
+          </el-table>
         </div>
-      </a-modal>
-    </div>
-  </template>
-  
-  <script>
-  import { getApprovedPersonAccessApplications, savePersonAccessAttachments } from "../../mock/personnelAccessData";
-  
-  export default {
-    name: "PersonAccessAttachments",
-    data() {
-      return {
-        filters: {
-          recordNo: "",
-          reason: ""
-        },
-        rows: [],
-        selectedRowKeys: [],
-        currentPage: 1,
-        pageSize: 20,
-        modalVisible: false,
-        activeRecord: null,
-        modalAttachments: [],
-        columns: [
-          { title: "序", key: "index", width: 70, scopedSlots: { customRender: "indexCell" } },
-          { title: "调用单号", dataIndex: "recordNo", width: 220 },
-          { title: "入库人员", dataIndex: "personName", width: 140 },
-          { title: "事由", dataIndex: "reason", width: 280 },
-          { title: "进库时间", dataIndex: "entryTime", width: 120 },
-          { title: "离库时间", dataIndex: "leaveTime", width: 120 },
-          { title: "典藏部意见", dataIndex: "departmentOpinion", width: 180 },
-          { title: "分管领导审批", dataIndex: "leaderApproval", width: 140 },
-          { title: "馆长审批", dataIndex: "directorApproval", width: 120 },
-          { title: "状态", dataIndex: "attachmentStatus", width: 110, scopedSlots: { customRender: "statusCell" } }
-        ],
-        attachmentColumns: [
-          { title: "文件名称", dataIndex: "name" },
-          { title: "附件类型", dataIndex: "type", width: 140 },
-          { title: "大小", dataIndex: "size", width: 120 },
-          { title: "上传时间", dataIndex: "uploadedAt", width: 180 },
-          { title: "操作", key: "attachmentAction", width: 90, scopedSlots: { customRender: "attachmentAction" } }
-        ]
-      };
+      </div>
+
+      <div slot="footer" class="person-access-attachment-dialog__footer">
+        <el-button @click="closeDialog">取消</el-button>
+        <el-button type="primary" @click="saveAttachments">保存</el-button>
+      </div>
+    </el-dialog>
+  </div>
+</template>
+
+<script>
+import {
+  getApprovedPersonAccessApplications,
+  savePersonAccessAttachments
+} from "@/mock/personnelAccessData";
+
+export default {
+  name: "PersonAccessAttachments",
+  data() {
+    return {
+      filters: {
+        recordNo: "",
+        reason: ""
+      },
+      rows: [],
+      selectedRecordNos: [],
+      currentPage: 1,
+      pageSize: 20,
+      pageSizes: [20, 50, 100],
+      dialogVisible: false,
+      activeRecord: null,
+      modalAttachments: []
+    };
+  },
+  computed: {
+    filteredRows() {
+      return this.rows.filter((item) => {
+        return (
+          this.includes(item.recordNo, this.filters.recordNo) &&
+          this.includes(item.reason, this.filters.reason)
+        );
+      });
     },
-    computed: {
-      filteredRows() {
-        return this.rows.filter((item) => {
-          return this.includes(item.recordNo, this.filters.recordNo) && this.includes(item.reason, this.filters.reason);
-        });
-      },
-      rowSelection() {
-        return {
-          selectedRowKeys: this.selectedRowKeys,
-          onChange: (keys) => {
-            this.selectedRowKeys = keys;
-          }
-        };
-      },
-      paginationConfig() {
-        return {
-          current: this.currentPage,
-          pageSize: this.pageSize,
-          total: this.filteredRows.length,
-          showSizeChanger: true,
-          showQuickJumper: true,
-          pageSizeOptions: ["20", "50", "100"],
-          showTotal: (total) => `共 ${total} 条`,
-          onChange: (page, pageSize) => {
-            this.currentPage = page;
-            this.pageSize = pageSize;
-          },
-          onShowSizeChange: (page, pageSize) => {
-            this.currentPage = 1;
-            this.pageSize = pageSize;
-          }
-        };
+    pagedRows() {
+      const start = (this.currentPage - 1) * this.pageSize;
+      return this.filteredRows.slice(start, start + this.pageSize);
+    }
+  },
+  created() {
+    this.loadRows();
+  },
+  methods: {
+    loadRows() {
+      this.rows = getApprovedPersonAccessApplications();
+      this.syncCurrentPage();
+    },
+    includes(source, keyword) {
+      return !keyword || String(source || "").toLowerCase().includes(String(keyword).toLowerCase());
+    },
+    syncCurrentPage() {
+      const total = this.filteredRows.length;
+      const maxPage = Math.max(1, Math.ceil(total / this.pageSize));
+      if (this.currentPage > maxPage) {
+        this.currentPage = maxPage;
       }
     },
-    created() {
+    clearTableSelection() {
+      this.selectedRecordNos = [];
+      if (this.$refs.listTable) {
+        this.$refs.listTable.clearSelection();
+      }
+    },
+    handleSelectionChange(selection) {
+      this.selectedRecordNos = selection.map((item) => item.recordNo);
+    },
+    handleSearch() {
+      this.currentPage = 1;
+      this.clearTableSelection();
+      this.$message.success("已按当前条件筛选人员进出库补附件记录");
+    },
+    handleCurrentChange(page) {
+      this.currentPage = page;
+      this.clearTableSelection();
+    },
+    handleSizeChange(size) {
+      this.pageSize = size;
+      this.currentPage = 1;
+      this.clearTableSelection();
+      this.syncCurrentPage();
+    },
+    openSelectedRecord() {
+      if (this.selectedRecordNos.length !== 1) {
+        this.$message.warning("请选择一条审批通过的数据后再修改附件");
+        return;
+      }
+
+      const record = this.rows.find((item) => item.recordNo === this.selectedRecordNos[0]);
+      if (!record) {
+        this.$message.warning("未找到对应的补附件记录");
+        return;
+      }
+
+      this.activeRecord = { ...record };
+      this.modalAttachments = (record.attachments || []).map((item) => ({ ...item }));
+      this.dialogVisible = true;
+    },
+    closeDialog() {
+      this.dialogVisible = false;
+    },
+    resetDialog() {
+      this.activeRecord = null;
+      this.modalAttachments = [];
+    },
+    handleBeforeUpload(file) {
+      this.modalAttachments = [
+        ...this.modalAttachments,
+        {
+          uid: `${Date.now()}-${file.name}`,
+          name: file.name,
+          type: "补充附件",
+          size: `${Math.max(1, Math.round(file.size / 1024))} KB`,
+          uploadedAt: new Date().toLocaleString("zh-CN", { hour12: false })
+        }
+      ];
+      return false;
+    },
+    removeAttachment(uid) {
+      this.modalAttachments = this.modalAttachments.filter((item) => item.uid !== uid);
+    },
+    saveAttachments() {
+      if (!this.activeRecord) {
+        return;
+      }
+
+      savePersonAccessAttachments(this.activeRecord.recordNo, this.modalAttachments);
+      this.currentPage = 1;
       this.loadRows();
-    },
-    methods: {
-      loadRows() {
-        this.rows = getApprovedPersonAccessApplications();
-      },
-      recordKey(record) {
-        return record.recordNo;
-      },
-      includes(source, keyword) {
-        return !keyword || String(source || "").toLowerCase().includes(String(keyword).toLowerCase());
-      },
-      handleSearch() {
-        this.currentPage = 1;
-        this.$message.success("已按当前条件筛选人员进出库补附件记录");
-      },
-      openSelectedRecord() {
-        if (this.selectedRowKeys.length !== 1) {
-          this.$message.warning("请选择一条审批通过的数据后再修改附件");
-          return;
-        }
-        const record = this.rows.find((item) => item.recordNo === this.selectedRowKeys[0]);
-        if (!record) {
-          this.$message.warning("未找到对应的补附件记录");
-          return;
-        }
-        this.activeRecord = { ...record };
-        this.modalAttachments = (record.attachments || []).map((item) => ({ ...item }));
-        this.modalVisible = true;
-      },
-      closeModal() {
-        this.modalVisible = false;
-        this.activeRecord = null;
-        this.modalAttachments = [];
-      },
-      handleBeforeUpload(file) {
-        this.modalAttachments = [
-          ...this.modalAttachments,
-          {
-            uid: `${Date.now()}-${file.name}`,
-            name: file.name,
-            type: "补充附件",
-            size: `${Math.max(1, Math.round(file.size / 1024))} KB`,
-            uploadedAt: new Date().toLocaleString("zh-CN", { hour12: false })
-          }
-        ];
-        return false;
-      },
-      removeAttachment(uid) {
-        this.modalAttachments = this.modalAttachments.filter((item) => item.uid !== uid);
-      },
-      saveAttachments() {
-        if (!this.activeRecord) {
-          return;
-        }
-        savePersonAccessAttachments(this.activeRecord.recordNo, this.modalAttachments);
-        this.loadRows();
-        this.selectedRowKeys = [];
-        this.closeModal();
-        this.$message.success("附件信息已更新");
-      }
+      this.clearTableSelection();
+      this.closeDialog();
+      this.$message.success("附件信息已更新");
     }
-  };
-  </script>
-  
-  <style scoped>
-  .person-access-toolbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    margin-bottom: 12px;
   }
-  
-  .person-access-toolbar__actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
+};
+</script>
+
+<style scoped>
+.person-access-attachment-page {
+  min-height: calc(100vh - 84px);
+  padding: 20px;
+  background: #f5f7fa;
+  box-sizing: border-box;
+}
+
+.person-access-attachment-card {
+  border: 1px solid #d9e1ec;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.person-access-attachment-card /deep/ .el-card__body {
+  padding: 18px 20px 20px;
+}
+
+.person-access-attachment-toolbar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.person-access-attachment-toolbar__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.person-access-attachment-toolbar__filters {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px 0;
+  flex: 1;
+  flex-wrap: wrap;
+}
+
+.person-access-attachment-toolbar__filters /deep/ .el-form-item {
+  margin-bottom: 0;
+  margin-left: 12px;
+}
+
+.person-access-attachment-toolbar__filters /deep/ .el-form-item__label {
+  padding-right: 10px;
+  color: #17365d;
+  font-weight: 600;
+}
+
+.person-access-attachment-toolbar__filters /deep/ .el-input {
+  width: 240px;
+}
+
+.person-access-attachment-toolbar__search {
+  margin-left: 4px;
+}
+
+.person-access-attachment-table /deep/ th,
+.person-access-attachment-file-table /deep/ th {
+  background: #f7faff;
+  color: #17365d;
+}
+
+.person-access-attachment-table /deep/ td,
+.person-access-attachment-table /deep/ th,
+.person-access-attachment-file-table /deep/ td,
+.person-access-attachment-file-table /deep/ th {
+  padding: 10px 0;
+}
+
+.person-access-attachment-pagination {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+.person-access-attachment-pagination /deep/ .el-pagination {
+  padding: 0;
+}
+
+.person-access-attachment-page /deep/ .person-access-attachment-dialog {
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.person-access-attachment-page /deep/ .person-access-attachment-dialog .el-dialog__header {
+  padding: 16px 20px;
+  border-bottom: 1px solid #d9e1ec;
+}
+
+.person-access-attachment-page /deep/ .person-access-attachment-dialog .el-dialog__title {
+  color: #17365d;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.person-access-attachment-page /deep/ .person-access-attachment-dialog .el-dialog__body {
+  padding: 20px 20px 12px;
+}
+
+.person-access-attachment-page /deep/ .person-access-attachment-dialog .el-dialog__footer {
+  padding: 12px 20px 18px;
+  border-top: 1px solid #d9e1ec;
+  background: #ffffff;
+}
+
+.person-access-attachment-form /deep/ .el-form-item__label {
+  color: #17365d;
+  font-weight: 600;
+}
+
+.person-access-attachment-form__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 18px;
+}
+
+.person-access-attachment-form__grid /deep/ .el-form-item {
+  margin-bottom: 18px;
+}
+
+.person-access-attachment-form__opinions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 16px;
+}
+
+.person-access-attachment-panel {
+  margin-top: 12px;
+  border: 1px solid #d9e1ec;
+  border-radius: 8px;
+  padding: 16px;
+  background: #fbfdff;
+}
+
+.person-access-attachment-panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.person-access-attachment-panel__title {
+  color: #17365d;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.attachment-delete-button {
+  color: #f56c6c;
+}
+
+.person-access-attachment-dialog__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+@media (max-width: 1200px) {
+  .person-access-attachment-toolbar {
+    flex-direction: column;
   }
-  
-  .person-access-toolbar__filters {
-    display: grid;
-    grid-template-columns: 280px 280px auto;
-    gap: 10px;
-    align-items: center;
+
+  .person-access-attachment-toolbar__filters {
+    justify-content: flex-start;
+  }
+
+  .person-access-attachment-toolbar__filters /deep/ .el-form-item {
+    margin-left: 0;
+    margin-right: 12px;
+  }
+
+  .person-access-attachment-form__opinions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .person-access-attachment-page {
+    padding: 12px;
+  }
+
+  .person-access-attachment-card /deep/ .el-card__body {
+    padding: 14px;
+  }
+
+  .person-access-attachment-toolbar__actions {
+    width: 100%;
+  }
+
+  .person-access-attachment-toolbar__actions .el-button {
     flex: 1;
-    justify-content: end;
   }
-  
-  .person-access-filter {
-    display: grid;
-    grid-template-columns: 48px minmax(0, 1fr);
-    align-items: center;
-    gap: 8px;
+
+  .person-access-attachment-toolbar__filters {
+    display: block;
+    width: 100%;
   }
-  
-  .person-access-filter__label {
-    color: #17365d;
-    font-weight: 700;
-    text-align: right;
+
+  .person-access-attachment-toolbar__filters /deep/ .el-form-item {
+    display: block;
+    width: 100%;
+    margin: 0 0 12px;
   }
-  
-  .attachment-table-card {
-    margin-top: 12px;
+
+  .person-access-attachment-toolbar__filters /deep/ .el-form-item__content,
+  .person-access-attachment-toolbar__filters /deep/ .el-input {
+    width: 100%;
   }
-  
-  .attachment-toolbar {
-    margin-bottom: 12px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
+
+  .person-access-attachment-form__grid,
+  .person-access-attachment-form__opinions {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
   }
-  
-  .attachment-modal__footer {
-    margin-top: 16px;
-    display: flex;
-    justify-content: flex-end;
-    gap: 10px;
+
+  .person-access-attachment-panel__header {
+    flex-direction: column;
+    align-items: stretch;
   }
-  
-  .action-link {
-    color: var(--brand-color);
+
+  .person-access-attachment-upload /deep/ .el-upload,
+  .person-access-attachment-upload .el-button {
+    width: 100%;
   }
-  
-  .action-link--danger {
-    color: #ff4d6d;
+
+  .person-access-attachment-page /deep/ .person-access-attachment-dialog {
+    width: calc(100vw - 24px) !important;
+    margin-top: 8vh !important;
   }
-  
-  @media (max-width: 1500px) {
-    .person-access-toolbar {
-      flex-direction: column;
-      align-items: stretch;
-    }
-  
-    .person-access-toolbar__filters {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-  
-  @media (max-width: 768px) {
-    .person-access-toolbar__filters,
-    .person-access-filter {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  
-    .person-access-filter__label {
-      text-align: left;
-    }
-  }
-  </style>
-  
+}
+</style>

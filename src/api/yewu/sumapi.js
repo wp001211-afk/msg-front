@@ -183,3 +183,138 @@ export function warehouseDelete(data) {
         data: data
     })
 }
+
+// 展厅查询列表
+export function exhibitionHallList(data) {
+    return request({
+        url: '/collection/exhibitionHall/list',
+        method: 'post',
+        data: data
+    })
+}
+
+// 展厅详情
+export function exhibitionHallDetail(data) {
+    return request({
+        url: '/collection/exhibitionHall/queryDetail',
+        method: 'post',
+        data: data
+    })
+}
+
+// 展厅新增
+export function exhibitionHallSave(data) {
+    return request({
+        url: '/collection/exhibitionHall/save',
+        method: 'post',
+        data: data
+    })
+}
+
+// 展厅修改
+export function exhibitionHallUpdate(data) {
+    return request({
+        url: '/collection/exhibitionHall/update',
+        method: 'post',
+        data: data
+    })
+}
+
+// 展厅删除
+export function exhibitionHallDelete(data) {
+    return request({
+        url: '/collection/exhibitionHall/delete',
+        method: 'post',
+        data: data
+    })
+}
+
+// 展览查询列表
+export function exhibitionInfoList(data) {
+    return request({
+        url: '/collection/exhibitionInfo/list',
+        method: 'post',
+        data: data
+    })
+}
+
+// 展览详情
+export function exhibitionInfoDetail(data) {
+    return request({
+        url: '/collection/exhibitionInfo/queryDetail',
+        method: 'post',
+        data: data
+    })
+}
+
+// 展览新增
+export function exhibitionInfoSave(data) {
+    return request({
+        url: '/collection/exhibitionInfo/save',
+        method: 'post',
+        data: data
+    })
+}
+
+// 展览修改
+export function exhibitionInfoUpdate(data) {
+    return request({
+        url: '/collection/exhibitionInfo/update',
+        method: 'post',
+        data: data
+    })
+}
+
+// 展览删除
+export function exhibitionInfoDelete(data) {
+    return request({
+        url: '/collection/exhibitionInfo/delete',
+        method: 'post',
+        data: data
+    })
+}
+
+// 展柜查询列表
+export function exhibitionCabinetList(data) {
+    return request({
+        url: '/collection/exhibitionCabinet/list',
+        method: 'post',
+        data: data
+    })
+}
+
+// 展柜详情
+export function exhibitionCabinetDetail(data) {
+    return request({
+        url: '/collection/exhibitionCabinet/queryDetail',
+        method: 'post',
+        data: data
+    })
+}
+
+// 展柜新增
+export function exhibitionCabinetSave(data) {
+    return request({
+        url: '/collection/exhibitionCabinet/save',
+        method: 'post',
+        data: data
+    })
+}
+
+// 展柜修改
+export function exhibitionCabinetUpdate(data) {
+    return request({
+        url: '/collection/exhibitionCabinet/update',
+        method: 'post',
+        data: data
+    })
+}
+
+// 展柜删除
+export function exhibitionCabinetDelete(data) {
+    return request({
+        url: '/collection/exhibitionCabinet/delete',
+        method: 'post',
+        data: data
+    })
+}

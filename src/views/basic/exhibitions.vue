@@ -128,9 +128,9 @@
                 <div class="form-grid form-grid--single">
                     <div class="form-item">
                         <label><span class="required-star">*</span> 展览所在展厅:</label>
-                        <a-select v-model="form.hallCode" placeholder="请选择展厅" style="width: 100%">
-                            <a-select-option v-for="hall in hallOptions" :key="hall.code" :value="hall.code">{{
-                                hall.name
+                        <a-select v-model="form.hallId" placeholder="请选择展厅" style="width: 100%" @change="handleHallChange">
+                            <a-select-option v-for="hall in hallOptions" :key="hall.id" :value="hall.id">{{
+                                hall.hallName
                                 }}</a-select-option>
                         </a-select>
                     </div>
@@ -139,7 +139,7 @@
                 <div class="detail-block">
                     <div class="detail-block__label">展柜列表:</div>
                     <a-table :data-source="currentHallCabinets" :columns="cabinetColumns" :pagination="false"
-                        row-key="code" size="middle" :locale="{ emptyText: form.hallCode ? '暂无展柜信息' : '请选择展厅' }">
+                        row-key="id" size="middle" :locale="{ emptyText: form.hallId ? '暂无展柜信息' : '请选择展厅' }">
                         <template slot="cabinetActionCell" slot-scope="text, record">
                             <a class="action-link" @click="focusCabinet(record)">定位</a>
                         </template>
@@ -166,47 +166,17 @@
 
 <script>
 import moment from "moment";
+import {
+    exhibitionHallList,
+    exhibitionHallDetail,
+    exhibitionInfoList,
+    exhibitionInfoDetail,
+    exhibitionInfoSave,
+    exhibitionInfoUpdate,
+    exhibitionInfoDelete
+} from "@/api/yewu/sumapi";
 
 const exhibitionTypes = ["基本陈列", "专题展览", "临时展览", "交流展览"];
-
-const hallOptions = [
-    {
-        code: "H-A1",
-        name: "一层A展厅",
-        monitor: "温湿度正常",
-        cabinets: [
-            { code: "A1-01", type: "独立展柜", collectionInfo: "书画作品 12 件" },
-            { code: "A1-02", type: "通柜", collectionInfo: "摄影作品 6 件" }
-        ],
-        collections: [
-            { hallName: "一层A展厅", cabinetCode: "A1-01", ownership: "馆藏", collectionCode: "CP-20260101", collectionName: "西湖春晓图" },
-            { hallName: "一层A展厅", cabinetCode: "A1-01", ownership: "馆藏", collectionCode: "CP-20260102", collectionName: "江南写生册" },
-            { hallName: "一层A展厅", cabinetCode: "A1-02", ownership: "馆藏", collectionCode: "CP-20260118", collectionName: "钱塘纪事" }
-        ]
-    },
-    {
-        code: "H-B2",
-        name: "二层典藏展厅",
-        monitor: "监测稳定",
-        cabinets: [
-            { code: "B2-01", type: "恒温柜", collectionInfo: "古籍文献 8 件" },
-            { code: "B2-03", type: "密封柜", collectionInfo: "印章器物 15 件" }
-        ],
-        collections: [
-            { hallName: "二层典藏展厅", cabinetCode: "B2-01", ownership: "馆藏", collectionCode: "CP-20260208", collectionName: "清代金石拓本" },
-            { hallName: "二层典藏展厅", cabinetCode: "B2-03", ownership: "馆藏", collectionCode: "CP-20260215", collectionName: "印谱集珍" }
-        ]
-    },
-    {
-        code: "H-C3",
-        name: "三层特展厅",
-        monitor: "设备巡检中",
-        cabinets: [{ code: "C3-05", type: "主题柜", collectionInfo: "当代绘画 10 件" }],
-        collections: [
-            { hallName: "三层特展厅", cabinetCode: "C3-05", ownership: "借展", collectionCode: "CP-20260301", collectionName: "山河远阔" }
-        ]
-    }
-];
 
 const createEmptyForm = () => ({
     name: "",
@@ -221,73 +191,40 @@ const createEmptyForm = () => ({
     location: "",
     approvalOrg: "",
     approvalNo: "",
-    hallCode: undefined
+    hallId: undefined
 });
-
-const seedRecords = [
-    {
-        id: "EX-20260301",
-        name: "春山可望：馆藏山水精品展",
-        type: "专题展览",
-        hallCode: "H-A1",
-        subject: "馆藏精品研究展",
-        startDate: "2026-03-01",
-        endDate: "2026-05-18",
-        longTerm: false,
-        summary: "围绕近现代山水作品展开学术梳理与展示。",
-        organizer: "浙江美术馆典藏部",
-        exhibitor: "浙江美术馆",
-        location: "浙江美术馆一层A展厅",
-        approvalOrg: "浙江省文化和旅游厅",
-        approvalNo: "浙文旅展审〔2026〕1号"
-    },
-    {
-        id: "EX-20260215",
-        name: "金石永年：典藏文献专题陈列",
-        type: "基本陈列",
-        hallCode: "H-B2",
-        subject: "文献与印学专题",
-        startDate: "2026-02-15",
-        endDate: null,
-        longTerm: true,
-        summary: "以金石文献与印学资料为核心的长期陈列。",
-        organizer: "浙江美术馆研究部",
-        exhibitor: "浙江美术馆",
-        location: "浙江美术馆二层典藏展厅",
-        approvalOrg: "浙江美术馆",
-        approvalNo: "馆展备〔2026〕5号"
-    }
-];
 
 export default {
     name: "ExhibitionManagement",
     data() {
         return {
             exhibitionTypes,
-            hallOptions,
+            hallOptions: [],
             filters: {
                 name: "",
                 type: undefined,
                 startDate: null,
                 endDate: null
             },
-            records: seedRecords,
+            records: [],
             dialogVisible: false,
             editingId: "",
             form: createEmptyForm(),
+            currentHallCabinets: [],
+            currentHallCollections: [],
             columns: [
                 { title: "序号", key: "index", width: 80, scopedSlots: { customRender: "indexCell" } },
                 { title: "展览名称", dataIndex: "name" },
                 { title: "展览类型", dataIndex: "type", width: 140 },
                 { title: "所在展厅", dataIndex: "hallName", width: 160 },
-                { title: "监测数据", dataIndex: "monitor", width: 150, scopedSlots: { customRender: "monitorCell" } },
+                { title: "监测数据", dataIndex: "monitorData", width: 180, scopedSlots: { customRender: "monitorCell" } },
                 { title: "展览起止时间", key: "period", width: 220, scopedSlots: { customRender: "periodCell" } },
                 { title: "展览主题", dataIndex: "subject", width: 220, ellipsis: true },
                 { title: "操作", key: "action", width: 140, scopedSlots: { customRender: "actionCell" } }
             ],
             cabinetColumns: [
-                { title: "展柜编号", dataIndex: "code" },
-                { title: "展柜类型", dataIndex: "type" },
+                { title: "展柜编号", dataIndex: "cabinetCode" },
+                { title: "展柜类型", dataIndex: "cabinetType" },
                 { title: "藏品信息", dataIndex: "collectionInfo" },
                 { title: "操作", key: "action", width: 100, scopedSlots: { customRender: "cabinetActionCell" } }
             ],
@@ -298,44 +235,43 @@ export default {
                 { title: "藏品编号", dataIndex: "collectionCode" },
                 { title: "藏品名称", dataIndex: "collectionName" }
             ],
-            pagination: {
-                pageSize: 10,
-                showSizeChanger: true,
-                showQuickJumper: true,
-                showTotal: (total) => `共${total}条`,
-                pageSizeOptions: ["10", "20", "50"]
-            }
+            pageSize: 10,
+            pageSizes: [10, 20, 50],
+            currentPage: 1,
+            pageCount: 0
         };
     },
     computed: {
         filteredRecords() {
-            return this.records
-                .map((item) => ({
-                    ...item,
-                    hallName: this.hallName(item.hallCode),
-                    monitor: this.hallMonitor(item.hallCode)
-                }))
-                .filter((item) => this.matchesKeyword(item.name, this.filters.name) && this.matchesValue(item.type, this.filters.type) && this.matchesDateRange(item));
+            return this.records;
         },
-        currentHall() {
-            return this.hallOptions.find((item) => item.code === this.form.hallCode) || null;
-        },
-        currentHallCabinets() {
-            return this.currentHall ? this.currentHall.cabinets : [];
-        },
-        currentHallCollections() {
-            return this.currentHall ? this.currentHall.collections : [];
+        pagination() {
+            return {
+                current: this.currentPage,
+                pageSize: this.pageSize,
+                total: this.pageCount,
+                showSizeChanger: true,
+                showQuickJumper: true,
+                pageSizeOptions: this.pageSizes.map(String),
+                showTotal: (total) => `共 ${total} 条`,
+                onChange: (page, pageSize) => {
+                    this.currentPage = page;
+                    this.pageSize = pageSize;
+                    this.listQuery();
+                },
+                onShowSizeChange: (page, pageSize) => {
+                    this.currentPage = 1;
+                    this.pageSize = pageSize;
+                    this.listQuery();
+                }
+            };
         }
     },
+    mounted() {
+        this.loadHallOptions();
+        this.listQuery();
+    },
     methods: {
-        hallName(code) {
-            const hall = this.hallOptions.find((item) => item.code === code);
-            return hall ? hall.name : "";
-        },
-        hallMonitor(code) {
-            const hall = this.hallOptions.find((item) => item.code === code);
-            return hall ? hall.monitor : "暂无";
-        },
         formatDate(value) {
             if (!value) return "";
             if (moment.isMoment(value)) return value.format("YYYY-MM-DD");
@@ -347,25 +283,28 @@ export default {
             }
             return `${this.formatDate(record.startDate)} 至 ${this.formatDate(record.endDate)}`;
         },
-        matchesKeyword(source, keyword) {
-            return !keyword || String(source || "").includes(keyword);
+        listQuery() {
+            const data = {
+                pageNum: this.currentPage,
+                pageSize: this.pageSize,
+                name: this.filters.name || "",
+                type: this.filters.type || undefined,
+                startDate: this.filters.startDate ? this.formatDate(this.filters.startDate) : undefined,
+                endDate: this.filters.endDate ? this.formatDate(this.filters.endDate) : undefined
+            };
+            exhibitionInfoList(data).then((res) => {
+                this.records = res.rows || [];
+                this.pageCount = res.total || 0;
+            });
         },
-        matchesValue(source, value) {
-            return !value || source === value;
-        },
-        matchesDateRange(item) {
-            const start = this.filters.startDate ? moment(this.filters.startDate).startOf("day") : null;
-            const end = this.filters.endDate ? moment(this.filters.endDate).endOf("day") : null;
-            const itemStart = item.startDate ? moment(item.startDate) : null;
-            const itemEnd = item.endDate ? moment(item.endDate) : item.longTerm ? null : itemStart;
-
-            if (start && itemEnd && itemEnd.isBefore(start)) return false;
-            if (end && itemStart && itemStart.isAfter(end)) return false;
-            if (start && !itemEnd && itemStart && itemStart.isBefore(start)) return false;
-            return true;
+        loadHallOptions() {
+            exhibitionHallList({ pageNum: 1, pageSize: 1000 }).then((res) => {
+                this.hallOptions = res.rows || [];
+            });
         },
         handleSearch() {
-            this.$message.success("查询条件已应用。");
+            this.currentPage = 1;
+            this.listQuery();
         },
         resetFilters() {
             this.filters = {
@@ -374,53 +313,85 @@ export default {
                 startDate: null,
                 endDate: null
             };
+            this.currentPage = 1;
+            this.listQuery();
+        },
+        loadHallContext(hallId) {
+            if (!hallId) {
+                this.currentHallCabinets = [];
+                this.currentHallCollections = [];
+                return Promise.resolve();
+            }
+            return exhibitionHallDetail({ id: hallId }).then((res) => {
+                const detail = res.data || {};
+                this.currentHallCabinets = detail.cabinetList || [];
+                this.currentHallCollections = detail.collectionList || [];
+            });
         },
         openDialog(record) {
-            if (record) {
-                this.editingId = record.id;
-                this.form = {
-                    name: record.name,
-                    type: record.type,
-                    startDate: record.startDate ? moment(record.startDate) : null,
-                    endDate: record.endDate ? moment(record.endDate) : null,
-                    longTerm: record.longTerm,
-                    subject: record.subject,
-                    summary: record.summary,
-                    organizer: record.organizer,
-                    exhibitor: record.exhibitor,
-                    location: record.location,
-                    approvalOrg: record.approvalOrg,
-                    approvalNo: record.approvalNo,
-                    hallCode: record.hallCode
-                };
-            } else {
-                this.editingId = "";
-                this.form = createEmptyForm();
+            if (record && record.id) {
+                exhibitionInfoDetail({ id: record.id }).then((res) => {
+                    const detail = res.data || {};
+                    this.editingId = detail.id || record.id;
+                    this.form = {
+                        name: detail.name || "",
+                        type: detail.type || undefined,
+                        startDate: detail.startDate ? moment(detail.startDate) : null,
+                        endDate: detail.endDate ? moment(detail.endDate) : null,
+                        longTerm: !!detail.longTerm,
+                        subject: detail.subject || "",
+                        summary: detail.summary || "",
+                        organizer: detail.organizer || "",
+                        exhibitor: detail.exhibitor || "",
+                        location: detail.location || "",
+                        approvalOrg: detail.approvalOrg || "",
+                        approvalNo: detail.approvalNo || "",
+                        hallId: detail.hallId || undefined
+                    };
+                    this.currentHallCabinets = detail.cabinetList || [];
+                    this.currentHallCollections = detail.collectionList || [];
+                    this.dialogVisible = true;
+                }).catch(() => {
+                    this.$message.error("获取展览详情失败");
+                });
+                return;
             }
+            this.editingId = "";
+            this.form = createEmptyForm();
+            this.currentHallCabinets = [];
+            this.currentHallCollections = [];
             this.dialogVisible = true;
         },
         closeDialog() {
             this.dialogVisible = false;
             this.editingId = "";
             this.form = createEmptyForm();
+            this.currentHallCabinets = [];
+            this.currentHallCollections = [];
+        },
+        handleHallChange(value) {
+            this.loadHallContext(value);
         },
         focusCabinet(record) {
-            this.$message.info(`已定位至展柜 ${record.code}`);
+            this.$message.info(`已定位至展柜 ${record.cabinetCode}`);
         },
         downloadCollections() {
             this.$message.success("当前展览藏品信息已准备下载。");
         },
         saveRecord() {
-            if (!this.form.name || !this.form.type || !this.form.startDate || !this.form.hallCode) {
+            if (!this.form.name || !this.form.type || !this.form.startDate || !this.form.hallId) {
                 this.$message.warning("请完善展览名称、展览类型、起始时间和所在展厅。");
+                return;
+            }
+            if (!this.form.longTerm && !this.form.endDate) {
+                this.$message.warning("请选择展览结束时间，或勾选长期。");
                 return;
             }
 
             const payload = {
-                id: this.editingId || `EX-${Date.now()}`,
                 name: this.form.name,
                 type: this.form.type,
-                hallCode: this.form.hallCode,
+                hallId: this.form.hallId,
                 subject: this.form.subject,
                 startDate: this.formatDate(this.form.startDate),
                 endDate: this.form.longTerm ? null : this.formatDate(this.form.endDate),
@@ -433,18 +404,25 @@ export default {
                 approvalNo: this.form.approvalNo
             };
 
-            if (this.editingId) {
-                this.records = this.records.map((item) => (item.id === this.editingId ? payload : item));
-            } else {
-                this.records = [payload].concat(this.records);
-            }
+            const request = this.editingId
+                ? exhibitionInfoUpdate({ ...payload, id: this.editingId })
+                : exhibitionInfoSave(payload);
 
-            this.$message.success(this.editingId ? "展览信息已更新。" : "展览信息已新增。");
-            this.closeDialog();
+            request.then(() => {
+                this.$message.success(this.editingId ? "展览信息已更新。" : "展览信息已新增。");
+                this.closeDialog();
+                this.listQuery();
+            });
         },
         removeRecord(id) {
-            this.records = this.records.filter((item) => item.id !== id);
-            this.$message.success("展览记录已删除。");
+            this.$confirm("确定要删除该展览吗？", "提示", {
+                type: "warning"
+            }).then(() => {
+                return exhibitionInfoDelete({ id });
+            }).then(() => {
+                this.$message.success("展览记录已删除。");
+                this.listQuery();
+            }).catch(() => { });
         }
     }
 };

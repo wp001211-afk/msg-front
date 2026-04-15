@@ -5,9 +5,9 @@
                 <div class="cabinet-filter-fields">
                     <div class="field-block field-block--inline">
                         <label>所属展厅</label>
-                        <a-select v-model="filters.hallCode" allow-clear placeholder="所属展厅" style="width: 100%">
-                            <a-select-option v-for="hall in hallOptions" :key="hall.code" :value="hall.code">{{
-                                hall.name }}</a-select-option>
+                        <a-select v-model="filters.hallId" allow-clear placeholder="所属展厅" style="width: 100%">
+                            <a-select-option v-for="hall in hallOptions" :key="hall.id" :value="hall.id">{{
+                                hall.hallName }}</a-select-option>
                         </a-select>
                     </div>
                     <div class="field-block field-block--inline">
@@ -86,9 +86,9 @@
                     <div class="cabinet-grid cabinet-grid--double">
                         <div class="cabinet-item">
                             <label><span class="required-star">*</span> 展柜所在位置：</label>
-                            <a-select v-model="form.hallCode" placeholder="所属展厅" style="width: 100%">
-                                <a-select-option v-for="hall in hallOptions" :key="hall.code" :value="hall.code">{{
-                                    hall.name
+                            <a-select v-model="form.hallId" placeholder="所属展厅" style="width: 100%">
+                                <a-select-option v-for="hall in hallOptions" :key="hall.id" :value="hall.id">{{
+                                    hall.hallName
                                     }}</a-select-option>
                             </a-select>
                         </div>
@@ -186,30 +186,14 @@
 </template>
 
 <script>
-const hallOptions = [
-    {
-        code: "H-A1",
-        name: "一层A展厅",
-        collections: [
-            { cabinetCode: "ZG001", ownership: "馆藏", collectionAlias: "西湖春晓图", collectionCode: "CP-20260101", collectionName: "西湖春晓图" },
-            { cabinetCode: "ZG002", ownership: "馆藏", collectionAlias: "江南写生册", collectionCode: "CP-20260102", collectionName: "江南写生册" }
-        ]
-    },
-    {
-        code: "H-B2",
-        name: "二层典藏展厅",
-        collections: [
-            { cabinetCode: "ZG101", ownership: "馆藏", collectionAlias: "清代金石拓本", collectionCode: "CP-20260208", collectionName: "清代金石拓本" }
-        ]
-    },
-    {
-        code: "H-C3",
-        name: "三层特展厅",
-        collections: [
-            { cabinetCode: "ZG201", ownership: "借展", collectionAlias: "山河远阔", collectionCode: "CP-20260301", collectionName: "山河远阔" }
-        ]
-    }
-];
+import {
+    exhibitionHallList,
+    exhibitionCabinetList,
+    exhibitionCabinetDetail,
+    exhibitionCabinetSave,
+    exhibitionCabinetUpdate,
+    exhibitionCabinetDelete
+} from "@/api/yewu/sumapi";
 
 const cabinetTypes = ["独立柜", "通柜", "恒温柜", "密封柜", "壁柜"];
 const functionTypes = ["常规陈列", "恒温恒湿", "低照度展示", "文献保护", "多媒体互动"];
@@ -217,7 +201,7 @@ const monitorStatuses = ["报警", "预警", "正常", "数据异常"];
 
 const createEmptyForm = () => ({
     codeSuffix: "",
-    hallCode: undefined,
+    hallId: undefined,
     locationDesc: "",
     cabinetType: undefined,
     functionType: undefined,
@@ -238,12 +222,12 @@ export default {
     name: "CabinetManagement",
     data() {
         return {
-            hallOptions,
+            hallOptions: [],
             cabinetTypes,
             functionTypes,
             monitorStatuses,
             filters: {
-                hallCode: undefined,
+                hallId: undefined,
                 cabinetType: undefined,
                 monitorStatus: undefined,
                 functionType: undefined
@@ -252,6 +236,7 @@ export default {
             dialogVisible: false,
             editingId: "",
             form: createEmptyForm(),
+            currentCollections: [],
             columns: [
                 { title: "编号", dataIndex: "cabinetCode", width: 120, scopedSlots: { customRender: "indexCell" } },
                 { title: "展柜类型", dataIndex: "cabinetType", width: 180 },
@@ -269,29 +254,15 @@ export default {
                 { title: "藏品编号", dataIndex: "collectionCode" },
                 { title: "藏品名称", dataIndex: "collectionName" }
             ],
-            pagination: {
-                pageSize: 50,
-                showSizeChanger: true,
-                showQuickJumper: true,
-                showTotal: (total) => `共${total}条`,
-                pageSizeOptions: ["10", "20", "50"]
-            }
+            pageSize: 50,
+            pageSizes: [10, 20, 50],
+            currentPage: 1,
+            pageCount: 0
         };
     },
     computed: {
         filteredRecords() {
-            return this.records
-                .map((item) => ({
-                    ...item,
-                    hallName: this.hallName(item.hallCode),
-                    monitorData: item.monitorRemark || item.controlContent || "暂无数据"
-                }))
-                .filter((item) => {
-                    return this.matches(item.hallCode, this.filters.hallCode) &&
-                        this.matches(item.cabinetType, this.filters.cabinetType) &&
-                        this.matches(item.monitorStatus, this.filters.monitorStatus) &&
-                        this.matches(item.functionType, this.filters.functionType);
-                });
+            return this.records;
         },
         statusSummary() {
             const summary = { total: this.records.length, alert: 0, warning: 0, normal: 0, error: 0 };
@@ -303,26 +274,38 @@ export default {
             });
             return summary;
         },
-        currentCollections() {
-            const hall = this.hallOptions.find((item) => item.code === this.form.hallCode);
-            if (!hall) return [];
-            const code = this.fullCabinetCode(this.form.codeSuffix);
-            return hall.collections.filter((item) => !code || item.cabinetCode === code);
-        },
         volumeText() {
             const { length, width, height } = this.form;
             if (!length || !width || !height) return "";
             return (Number(length) * Number(width) * Number(height)).toFixed(2);
+        },
+        pagination() {
+            return {
+                current: this.currentPage,
+                pageSize: this.pageSize,
+                total: this.pageCount,
+                showSizeChanger: true,
+                showQuickJumper: true,
+                pageSizeOptions: this.pageSizes.map(String),
+                showTotal: (total) => `共 ${total} 条`,
+                onChange: (page, pageSize) => {
+                    this.currentPage = page;
+                    this.pageSize = pageSize;
+                    this.listQuery();
+                },
+                onShowSizeChange: (page, pageSize) => {
+                    this.currentPage = 1;
+                    this.pageSize = pageSize;
+                    this.listQuery();
+                }
+            };
         }
     },
+    mounted() {
+        this.loadHallOptions();
+        this.listQuery();
+    },
     methods: {
-        matches(source, target) {
-            return !target || source === target;
-        },
-        hallName(code) {
-            const hall = this.hallOptions.find((item) => item.code === code);
-            return hall ? hall.name : "";
-        },
         statusColor(status) {
             if (status === "报警") return "red";
             if (status === "预警") return "orange";
@@ -332,48 +315,82 @@ export default {
         fullCabinetCode(suffix) {
             return suffix ? `ZG${String(suffix).trim()}` : "";
         },
+        listQuery() {
+            const data = {
+                pageNum: this.currentPage,
+                pageSize: this.pageSize,
+                hallId: this.filters.hallId,
+                cabinetType: this.filters.cabinetType,
+                monitorStatus: this.filters.monitorStatus,
+                functionType: this.filters.functionType
+            };
+            exhibitionCabinetList(data).then((res) => {
+                this.records = (res.rows || []).map((item) => ({
+                    ...item,
+                    monitorData: item.monitorRemark || item.controlContent || "暂无数据"
+                }));
+                this.pageCount = res.total || 0;
+            });
+        },
+        loadHallOptions() {
+            exhibitionHallList({ pageNum: 1, pageSize: 1000 }).then((res) => {
+                this.hallOptions = res.rows || [];
+            });
+        },
         handleSearch() {
-            this.$message.success("查询条件已应用。");
+            this.currentPage = 1;
+            this.listQuery();
         },
         resetFilters() {
             this.filters = {
-                hallCode: undefined,
+                hallId: undefined,
                 cabinetType: undefined,
                 monitorStatus: undefined,
                 functionType: undefined
             };
+            this.currentPage = 1;
+            this.listQuery();
         },
         openDialog(record) {
-            if (record) {
-                this.editingId = record.id;
-                this.form = {
-                    codeSuffix: String(record.cabinetCode || "").replace(/^ZG/, ""),
-                    hallCode: record.hallCode,
-                    locationDesc: record.locationDesc,
-                    cabinetType: record.cabinetType,
-                    functionType: record.functionType,
-                    length: record.length,
-                    width: record.width,
-                    height: record.height,
-                    controlContent: record.controlContent,
-                    vendor: record.vendor,
-                    model: record.model,
-                    vendorPhone: record.vendorPhone,
-                    contactPerson: record.contactPerson,
-                    contactPhone: record.contactPhone,
-                    monitorStatus: record.monitorStatus,
-                    monitorRemark: record.monitorRemark
-                };
-            } else {
-                this.editingId = "";
-                this.form = createEmptyForm();
+            if (record && record.id) {
+                exhibitionCabinetDetail({ id: record.id }).then((res) => {
+                    const detail = res.data || {};
+                    this.editingId = detail.id || record.id;
+                    this.form = {
+                        codeSuffix: String(detail.cabinetCode || "").replace(/^ZG/i, ""),
+                        hallId: detail.hallId || undefined,
+                        locationDesc: detail.locationDesc || "",
+                        cabinetType: detail.cabinetType || undefined,
+                        functionType: detail.functionType || undefined,
+                        length: detail.length != null ? Number(detail.length) : null,
+                        width: detail.width != null ? Number(detail.width) : null,
+                        height: detail.height != null ? Number(detail.height) : null,
+                        controlContent: detail.controlContent || "",
+                        vendor: detail.vendor || "",
+                        model: detail.model || "",
+                        vendorPhone: detail.vendorPhone || "",
+                        contactPerson: detail.contactPerson || "",
+                        contactPhone: detail.contactPhone || "",
+                        monitorStatus: detail.monitorStatus || "正常",
+                        monitorRemark: detail.monitorRemark || ""
+                    };
+                    this.currentCollections = detail.collectionList || [];
+                    this.dialogVisible = true;
+                }).catch(() => {
+                    this.$message.error("获取展柜详情失败");
+                });
+                return;
             }
+            this.editingId = "";
+            this.form = createEmptyForm();
+            this.currentCollections = [];
             this.dialogVisible = true;
         },
         closeDialog() {
             this.dialogVisible = false;
             this.editingId = "";
             this.form = createEmptyForm();
+            this.currentCollections = [];
         },
         validateForm() {
             const code = this.fullCabinetCode(this.form.codeSuffix);
@@ -381,7 +398,7 @@ export default {
                 this.$message.warning("请填写展柜编号。");
                 return false;
             }
-            if (!this.form.hallCode) {
+            if (!this.form.hallId) {
                 this.$message.warning("请选择所属展厅。");
                 return false;
             }
@@ -403,9 +420,8 @@ export default {
             if (!this.validateForm()) return;
 
             const payload = {
-                id: this.editingId || `${Date.now()}`,
                 cabinetCode: this.fullCabinetCode(this.form.codeSuffix),
-                hallCode: this.form.hallCode,
+                hallId: this.form.hallId,
                 locationDesc: this.form.locationDesc,
                 cabinetType: this.form.cabinetType,
                 functionType: this.form.functionType || "常规陈列",
@@ -423,19 +439,25 @@ export default {
                 monitorRemark: this.form.monitorRemark || this.form.controlContent || ""
             };
 
-            if (this.editingId) {
-                this.records = this.records.map((item) => (item.id === this.editingId ? payload : item));
-                this.$message.success("展柜信息已更新。");
-            } else {
-                this.records = [payload, ...this.records];
-                this.$message.success("展柜信息已新增。");
-            }
+            const request = this.editingId
+                ? exhibitionCabinetUpdate({ ...payload, id: this.editingId })
+                : exhibitionCabinetSave(payload);
 
-            this.closeDialog();
+            request.then(() => {
+                this.$message.success(this.editingId ? "展柜信息已更新。" : "展柜信息已新增。");
+                this.closeDialog();
+                this.listQuery();
+            });
         },
         removeRecord(id) {
-            this.records = this.records.filter((item) => item.id !== id);
-            this.$message.success("展柜信息已删除。");
+            this.$confirm("确定要删除该展柜吗？", "提示", {
+                type: "warning"
+            }).then(() => {
+                return exhibitionCabinetDelete({ id });
+            }).then(() => {
+                this.$message.success("展柜信息已删除。");
+                this.listQuery();
+            }).catch(() => { });
         },
         downloadCabinetCollections() {
             this.$message.success("已准备当前展柜藏品信息下载。");

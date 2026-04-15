@@ -83,12 +83,12 @@
 const tabs = [
     { key: "image", label: "图片库", download: "原始版本(JPG)", preview: "原始版本(JPG)" },
     { key: "video", label: "视频库", download: "访问版本(MP4)", preview: "高清预览(MP4)" },
-    { key: "research", label: "研究论著", download: "原始版本(PDF)", preview: "阅读版本(PDF)" },
+    // { key: "research", label: "研究论著", download: "原始版本(PDF)", preview: "阅读版本(PDF)" },
     { key: "audio", label: "音频库", download: "原始版本(WAV)", preview: "访问版本(MP3)" },
-    { key: "animation", label: "动画库", download: "访问版本(MP4)", preview: "访问版本(MP4)" },
-    { key: "3d", label: "3D文件库", download: "原始版本(OBJ)", preview: "访问版本(GLB)" },
-    { key: "publishing", label: "电子出版物库", download: "原始版本(EPUB)", preview: "阅读版本(EPUB)" },
-    { key: "other", label: "其他", download: "按附件权限", preview: "按附件权限" }
+    // { key: "animation", label: "动画库", download: "访问版本(MP4)", preview: "访问版本(MP4)" },
+    // { key: "3d", label: "3D文件库", download: "原始版本(OBJ)", preview: "访问版本(GLB)" },
+    // { key: "publishing", label: "电子出版物库", download: "原始版本(EPUB)", preview: "阅读版本(EPUB)" },
+    // { key: "other", label: "其他", download: "按附件权限", preview: "按附件权限" }
 ];
 
 const mediaItems = [

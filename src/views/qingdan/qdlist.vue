@@ -1,749 +1,990 @@
 <template>
-    <div class="compact-list-page collection-list-page" style="padding: 20px;">
-        <a-card class="page-card collection-list-card" :bordered="false">
+    <div class="collection-list-page">
+        <el-card shadow="never" class="collection-list-card">
             <div class="collection-list-toolbar">
                 <div class="collection-list-toolbar__actions">
-                    <a-button type="primary" class="ocean-action" @click="openCreateModal">新增</a-button>
-                    <!-- <a-button class="soft-action" @click="saveSelectedList">保存清单</a-button> -->
-                    <a-button type="primary" plain class="soft-action" @click="copySelectedList(false)">复制</a-button>
-                    <a-button type="primary" plain class="soft-action" @click="copySelectedList(true)">复制副本</a-button>
+                    <el-button type="primary" size="small" @click="openCreateModal">新增</el-button>
+                    <el-button size="small" @click="copySelectedList(false)">复制</el-button>
+                    <el-button size="small" plain @click="copySelectedList(true)">复制副本</el-button>
                 </div>
 
-                <a-input-search v-model="listKeyword" class="collection-list-toolbar__search" placeholder="请输入清单名称关键词" @search="handleListSearch" />
+                <div class="collection-list-toolbar__search">
+                    <el-input v-model.trim="listKeyword" clearable placeholder="请输入清单名称关键词" @clear="handleListSearch"
+                        @keyup.enter.native="handleListSearch">
+                        <el-button slot="append" icon="el-icon-search" @click="handleListSearch" />
+                    </el-input>
+                </div>
             </div>
-            <el-table :data="projects" :row-key="recordKey" style="width: 100%; min-height: calc(100vh - 242px)">
-                <el-table-column label="序号" width="80" align="center" type="index">
+
+            <el-table ref="mainTable" v-loading="listLoading" :data="projects" height="calc(100vh - 280px)"
+                class="collection-table" @selection-change="handleListSelectionChange">
+                <el-table-column type="selection" width="50" align="center" />
+                <el-table-column type="index" label="序号" width="70" align="center" />
+                <el-table-column prop="name" label="清单名称" min-width="220" show-overflow-tooltip />
+                <el-table-column label="创建时间" min-width="160" show-overflow-tooltip>
+                    <template slot-scope="{ row }">
+                        {{ getListCreatedAt(row) || "--" }}
+                    </template>
                 </el-table-column>
-                <el-table-column label="清单名" prop="name" min-width="220" />
-                <el-table-column label="创建时间" prop="createdAt" />
-                <el-table-column label="产品数" prop="collectionCount" />
-                <el-table-column label="操作" align="center" fixed="right" width="300">
-                    <template slot-scope="scope">
-                        <a-button type="text" class="soft-action" @click="openDetailModal(scope.row)"
-                            style="margin-right: 20px;">查看明细</a-button>
-                        <a-button type="text" class="soft-action" @click="openEditModal(scope.row)"
-                            style="margin-right: 20px;">修改</a-button>
-                        <a-button type="text" style="color: red;" class="soft-action"
-                            @click="deleteSelectedList(scope.row)">删除</a-button>
+                <el-table-column label="藏品数" width="100" align="center">
+                    <template slot-scope="{ row }">
+                        {{ getListCount(row) }}
+                    </template>
+                </el-table-column>
+                <el-table-column label="操作" align="center" fixed="right" width="220">
+                    <template slot-scope="{ row }">
+                        <el-button type="text" @click="openDetailModal(row)">查看明细</el-button>
+                        <el-button type="text" @click="openEditModal(row)">修改</el-button>
+                        <el-button type="text" class="danger-text" @click="deleteSelectedList(row)">删除</el-button>
                     </template>
                 </el-table-column>
             </el-table>
-            <div class="collection-result-footer">
-                <el-pagination background layout="total, sizes, prev, pager, next" @size-change="pageSizeChange"
-                    @current-change="currentPageChange" :page-sizes="pageSizes" :page-size="pageSize"
-                    :current-page.sync="currentPage" :total="pageCount" class="margin-top-10">
-                </el-pagination>
-            </div>
-        </a-card>
 
-        <el-dialog :visible="detailVisible" :title="detailModalTitle" width="1580px" :footer="null" destroy-on-close
-            @cancel="closeDetailModal" :showClose="false">
-            <div class="collection-detail-modal">
+            <div class="collection-result-footer">
+                <el-pagination background layout="total, sizes, prev, pager, next, jumper" :page-sizes="pageSizes"
+                    :page-size="pageSize" :current-page="currentPage" :total="pageCount" @size-change="pageSizeChange"
+                    @current-change="currentPageChange" />
+            </div>
+        </el-card>
+
+        <el-dialog :visible.sync="detailVisible" :title="detailModalTitle" width="92%" top="4vh" append-to-body
+            destroy-on-close :close-on-click-modal="false" @close="closeDetailModal">
+            <div v-loading="detailLoading" class="collection-detail-modal">
                 <div class="collection-detail-modal__toolbar">
                     <div class="collection-detail-modal__title">
-                        <span>清单名</span>
-                        <a-input v-model="detailDraftName" :disabled="detailMode === 'view'" />
+                        <span>清单名称</span>
+                        <el-input v-model.trim="detailDraftName" :disabled="detailMode === 'view'"
+                            placeholder="请输入清单名称" />
                     </div>
 
                     <div class="collection-detail-modal__actions">
-                        <a-button type="primary" class="ocean-action" icon="plus" @click="openPickerModal">添加</a-button>
-                        <a-button type="danger" plain class="soft-action" icon="delete"
-                            @click="deleteSelectedDetailRows">删除</a-button>
-                        <a-button type="primary" plain class="soft-action" icon="printer" @click="printDetail">打印 /
-                            导出为PDF</a-button>
-                        <!-- <a-button type="primary" plain class="soft-action" icon="download" @click="exportWord">导出WORD</a-button> -->
+                        <el-button type="primary" size="small" icon="el-icon-plus"
+                            @click="openPickerModal">添加</el-button>
+                        <el-button size="small" icon="el-icon-delete" @click="deleteSelectedDetailRows">删除</el-button>
+                        <el-button size="small" icon="el-icon-printer" @click="printDetail">打印 / 导出 PDF</el-button>
                     </div>
                 </div>
 
-                <a-table :columns="detailColumns" :data-source="activeDetailRows" :pagination="false"
-                    :row-selection="detailRowSelection" :row-key="recordKey" :scroll="{ x: 1680, y: 480 }"
-                    style="min-height: 300px;">
-                    <template slot="indexCell" slot-scope="text, record, index">
-                        {{ index + 1 }}
-                    </template>
-
-                    <template slot="nameLinkCell" slot-scope="text">
-                        <a class="collection-link">{{ text }}</a>
-                    </template>
-
-                    <template slot="imageCell" slot-scope="text, record">
-                        <div class="collection-thumb" :class="`collection-thumb--${record.thumbTone || 'plain'}`"></div>
-                    </template>
-                </a-table>
-
-                <div class="collection-detail-modal__footer">
-                    <a-button class="soft-action" @click="closeDetailModal">取消</a-button>
-                    <a-button type="primary" class="ocean-action" @click="saveDetailList">保存清单</a-button>
-                </div>
+                <el-table ref="detailTable" :data="detailDraftRows" height="480"
+                    class="collection-table" @selection-change="handleDetailSelectionChange">
+                    <el-table-column type="selection" width="50" align="center" />
+                    <el-table-column type="index" label="序号" width="60" align="center" fixed="left" />
+                    <el-table-column prop="name" label="藏品名称" min-width="160" fixed="left" show-overflow-tooltip>
+                        <template slot-scope="{ row }">
+                            <span class="collection-link">{{ row.name || "--" }}</span>
+                        </template>
+                    </el-table-column>
+                    <el-table-column prop="categoryLevel1" label="类别一级" width="110" show-overflow-tooltip />
+                    <el-table-column prop="categoryLevel2" label="类别二级" width="130" show-overflow-tooltip />
+                    <el-table-column prop="material" label="质地" width="100" show-overflow-tooltip />
+                    <el-table-column prop="size" label="尺寸(cm)" min-width="260" show-overflow-tooltip />
+                    <el-table-column prop="actualCount" label="实存数量" width="90" align="center" />
+                    <el-table-column prop="registerNo" label="藏品登记号" width="140" show-overflow-tooltip />
+                    <el-table-column prop="author" label="作者" width="120" show-overflow-tooltip />
+                    <el-table-column label="图片" width="120" align="center">
+                        <template slot-scope="{ row }">
+                            <div class="collection-thumb" :class="'collection-thumb--' + (row.thumbTone || 'plain')" />
+                        </template>
+                    </el-table-column>
+                </el-table>
             </div>
+
+            <span slot="footer" class="dialog-footer">
+                <el-button @click="closeDetailModal">取消</el-button>
+                <el-button type="primary" @click="saveDetailList">保存清单</el-button>
+            </span>
         </el-dialog>
 
-        <el-dialog :visible="pickerVisible" title="藏品" width="1600px" :footer="null" destroy-on-close
-            @cancel="closePickerModal" :showClose="false">
+        <el-dialog :visible.sync="pickerVisible" title="藏品" width="92%" top="3vh" append-to-body destroy-on-close
+            :close-on-click-modal="false" @close="closePickerModal">
             <div class="collection-picker-modal">
                 <div class="collection-picker-filter">
                     <div v-for="field in pickerFilterFields" :key="field.key" class="collection-picker-filter__item">
                         <div class="collection-picker-filter__label">{{ field.label }}</div>
                         <div class="collection-picker-filter__control">
-                            <a-input v-if="field.type === 'input'" v-model="pickerFilters[field.key]"
-                                :placeholder="field.placeholder" />
+                            <el-input v-if="field.type === 'input'" v-model.trim="pickerFilters[field.key]"
+                                :placeholder="field.placeholder" @keyup.enter.native="handlePickerSearch" />
 
-                            <a-select v-else-if="field.type === 'select'" v-model="pickerFilters[field.key]" allow-clear
-                                :placeholder="field.placeholder" style="width: 100%">
-                                <a-select-option v-for="option in field.options" :key="option" :value="option">{{ option
-                                }}</a-select-option>
-                            </a-select>
+                            <el-select v-else-if="field.type === 'select'" v-model="pickerFilters[field.key]" clearable
+                                filterable :placeholder="field.placeholder" style="width: 100%;">
+                                <el-option v-for="option in field.options" :key="option" :label="option"
+                                    :value="option" />
+                            </el-select>
 
                             <div v-else class="collection-picker-range">
-                                <a-input v-model="pickerFilters[`${field.key}Start`]"
-                                    :placeholder="field.placeholders[0]" />
+                                <el-input v-model.trim="pickerFilters[field.key + 'Start']"
+                                    :placeholder="field.placeholders[0]" @keyup.enter.native="handlePickerSearch" />
                                 <span class="collection-picker-range__divider">~</span>
-                                <a-input v-model="pickerFilters[`${field.key}End`]"
-                                    :placeholder="field.placeholders[1]" />
+                                <el-input v-model.trim="pickerFilters[field.key + 'End']"
+                                    :placeholder="field.placeholders[1]" @keyup.enter.native="handlePickerSearch" />
                             </div>
                         </div>
                     </div>
                 </div>
 
                 <div class="collection-picker-filter__actions">
-                    <a-button class="soft-action" @click="resetPickerFilters">重置</a-button>
-                    <a-button type="primary" class="ocean-action" icon="search"
-                        @click="handlePickerSearch">查询</a-button>
+                    <el-button size="small" @click="resetPickerFilters">重置</el-button>
+                    <el-button type="primary" size="small" icon="el-icon-search"
+                        @click="handlePickerSearch">查询</el-button>
                 </div>
 
-                <a-table :columns="pickerColumns" :data-source="filteredPickerRows" :pagination="pickerPagination"
-                    :row-selection="pickerRowSelection" :row-key="recordKey" :scroll="{ x: 1880, y: 470 }">
-                    <template slot="indexCell" slot-scope="text, record, index">
-                        {{ index + 1 + (pickerCurrentPage - 1) * pickerPageSize }}
-                    </template>
+                <el-table ref="pickerTable" v-loading="pickerLoading" :data="pickerLibraryRows"
+                    border height="470" class="collection-table" @selection-change="handlePickerSelectionChange">
+                    <el-table-column type="selection" width="50" align="center" />
+                    <el-table-column label="序号" width="70" align="center" fixed="left">
+                        <template slot-scope="scope">
+                            {{ scope.$index + 1 + (pickerCurrentPage - 1) * pickerPageSize }}
+                        </template>
+                    </el-table-column>
+                    <el-table-column prop="displayCode" label="藏品总登记号" width="140" fixed="left" show-overflow-tooltip />
+                    <el-table-column prop="name" label="藏品名称" min-width="180" fixed="left" show-overflow-tooltip />
+                    <el-table-column prop="categoryLevel1" label="类目一" width="110" show-overflow-tooltip />
+                    <el-table-column prop="categoryLevel2" label="分类二" width="130" show-overflow-tooltip />
+                    <el-table-column prop="categoryLevel3" label="类目三" width="110" show-overflow-tooltip />
+                    <el-table-column prop="creationYear" label="创作年代" width="110" show-overflow-tooltip />
+                    <el-table-column prop="material" label="质地" width="90" show-overflow-tooltip />
+                    <el-table-column prop="size" label="尺寸" min-width="220" show-overflow-tooltip />
+                    <el-table-column prop="actualCount" label="实存数量" width="90" align="center" />
+                    <el-table-column prop="source" label="来源" width="100" show-overflow-tooltip />
+                    <el-table-column prop="collectionSource" label="藏品来源" width="180" show-overflow-tooltip />
+                    <el-table-column prop="storageDate" label="入库日期" width="110" show-overflow-tooltip />
+                    <el-table-column prop="registerNo" label="藏品登记号" width="120" show-overflow-tooltip />
+                    <el-table-column prop="author" label="作者" width="100" show-overflow-tooltip />
+                    <el-table-column prop="technique" label="收藏技法" width="110" show-overflow-tooltip />
+                    <el-table-column prop="form" label="形态分类" width="110" show-overflow-tooltip />
+                    <el-table-column prop="subject" label="题材" width="120" show-overflow-tooltip />
+                    <el-table-column prop="valueLevel" label="价值等级" width="100" show-overflow-tooltip />
+                    <el-table-column prop="platformOpen" label="平台开放" width="100" show-overflow-tooltip />
+                    <el-table-column prop="socialOpen" label="社会开放" width="100" show-overflow-tooltip />
+                    <el-table-column label="图片" width="100" align="center">
+                        <template slot-scope="{ row }">
+                            <div class="collection-thumb collection-thumb--sm"
+                                :class="'collection-thumb--' + (row.thumbTone || 'plain')" />
+                        </template>
+                    </el-table-column>
+                    <el-table-column label="库存状态" width="100" align="center">
+                        <template slot-scope="{ row }">
+                            <span class="collection-status"
+                                :class="'collection-status--' + (row.storageStatus === '在库' ? 'success' : 'warning')">
+                                {{ row.storageStatus || "--" }}
+                            </span>
+                        </template>
+                    </el-table-column>
+                    <el-table-column prop="storageOrg" label="存储单位(部门)" width="150" show-overflow-tooltip />
+                </el-table>
 
-                    <template slot="imageCell" slot-scope="text, record">
-                        <div class="collection-thumb collection-thumb--sm"
-                            :class="`collection-thumb--${record.thumbTone || 'plain'}`"></div>
-                    </template>
-
-                    <template slot="statusCell" slot-scope="text">
-                        <span class="collection-status"
-                            :class="`collection-status--${text === '在库' ? 'success' : 'warning'}`">{{ text }}</span>
-                    </template>
-                </a-table>
-
-                <div class="collection-picker-modal__footer">
-                    <a-button class="soft-action" @click="closePickerModal">取消</a-button>
-                    <a-button type="primary" class="ocean-action" @click="confirmPickerSelection">确定</a-button>
+                <div class="collection-result-footer">
+                    <el-pagination background layout="total, sizes, prev, pager, next, jumper"
+                        :current-page="pickerCurrentPage" :page-size="pickerPageSize" :page-sizes="[20, 50, 100]"
+                        :total="pickerTotal" @size-change="pickerPageSizeChange"
+                        @current-change="pickerCurrentPageChange" />
                 </div>
             </div>
+
+            <span slot="footer" class="dialog-footer">
+                <el-button @click="closePickerModal">取消</el-button>
+                <el-button type="primary" @click="confirmPickerSelection">保存</el-button>
+            </span>
         </el-dialog>
     </div>
 </template>
 
 <script>
-import { inventoryList, inventorySave, inventoryUpdate, inventoryDetail, inventoryDelete, collectionList } from '@/api/yewu/sumapi'
-const withSlots = (columns) =>
-    columns.map((column) => {
-        if (!column.slot) {
-            return column;
+import {
+    inventoryList,
+    inventorySave,
+    inventoryUpdate,
+    inventoryDetail,
+    inventoryDelete,
+    collectionList
+} from '@/api/yewu/sumapi'
+
+const pickerFilterFields = [
+    { key: 'collectionName', label: '藏品名称', type: 'input', placeholder: '输入相关关键词' },
+    { key: 'creationYear', label: '创作年代', type: 'range', placeholders: ['yyyymm', 'yyyymm'] },
+    { key: 'collectionSource', label: '藏品来源', type: 'input', placeholder: '输入相关关键词' },
+    { key: 'storageDate', label: '入库日期', type: 'range', placeholders: ['yyyymm', 'yyyymm'] },
+    { key: 'registerNo', label: '藏品登记号', type: 'input', placeholder: '输入相关关键词' },
+    { key: 'author', label: '作者', type: 'input', placeholder: '输入相关关键词' },
+    { key: 'form', label: '形态分类', type: 'input', placeholder: '输入相关关键词' },
+    { key: 'subject', label: '题材', type: 'input', placeholder: '输入相关关键词' }
+]
+
+const collectionLibraryRows = []
+const collectionListSeed = []
+
+function emptyPickerFilters() {
+    return {
+        collectionName: '',
+        category: undefined,
+        creationYearStart: '',
+        creationYearEnd: '',
+        source: undefined,
+        collectionSource: '',
+        storageDateStart: '',
+        storageDateEnd: '',
+        registerNo: '',
+        author: '',
+        form: '',
+        subject: '',
+        platformOpen: undefined,
+        socialOpen: undefined,
+        valueLevel: undefined,
+        storageStatus: undefined
+    }
+}
+
+function cloneRows(rows) {
+    return (rows || []).map(function (item) {
+        return { ...item }
+    })
+}
+
+function formatDate(value) {
+    var date = value instanceof Date ? value : new Date(value)
+    if (Number.isNaN(date.getTime())) {
+        return ''
+    }
+
+    var year = date.getFullYear()
+    var month = String(date.getMonth() + 1).padStart(2, '0')
+    var day = String(date.getDate()).padStart(2, '0')
+
+    return year + '-' + month + '-' + day
+}
+
+function normalizeInventoryRows(rows) {
+    return (rows || []).map(function (item) {
+        var count = item.collectionCount
+        if (count === undefined || count === null || count === '') {
+            count = item.count
+        }
+        if ((count === undefined || count === null || count === '') && Array.isArray(item.itemList)) {
+            count = item.itemList.length
         }
 
         return {
-            ...column,
-            scopedSlots: {
-                customRender: column.slot
-            }
-        };
-    });
+            ...item,
+            tempId: item.tempId || item.key || '',
+            name: item.name || item.inventoryName || item.title || '',
+            createdAt: item.createdAt || item.createTime || item.createDate || '',
+            collectionCount: count === undefined || count === null || count === '' ? 0 : count
+        }
+    })
+}
 
-const categoryOptions = ["绘画", "书法篆刻", "雕塑", "工艺美术", "创意图片", "摄影"];
-const sourceOptions = ["征集", "捐赠", "项目采购", "对外展览", "内部调拨"];
-const statusOptions = ["在库", "借展中", "修复中"];
-const valueLevelOptions = ["未定级", "三级", "二级", "一级"];
-const openOptions = ["开放", "限制开放"];
+function normalizePickerRows(rows) {
+    return (rows || []).map(function (item) {
+        return {
+            ...item,
+            collectionId: item.collectionId || item.collectionDetailId || item.id || item.displayCode || item.display_code || item.registerNo || item.code || item.name || '',
+            name: item.name || item.collectionName || '',
+            displayCode: item.displayCode || item.display_code || item.collectionCode || item.registerNo || item.code || '',
+            categoryLevel1: item.categoryLevel1 || item.category1 || '',
+            categoryLevel2: item.categoryLevel2 || item.category2 || '',
+            categoryLevel3: item.categoryLevel3 || item.category3 || ''
+        }
+    })
+}
 
-const listColumns = withSlots([
-    { title: "序号", key: "index", width: 80, slot: "indexCell" },
-    { title: "清单名", dataIndex: "name", width: 420 },
-    { title: "创建时间", dataIndex: "createdAt", width: 220 },
-    { title: "产品数", dataIndex: "count", width: 140 }
-]);
+function normalizeDetailRows(source) {
+    var rows = []
 
-const detailColumns = withSlots([
-    { title: "序号", key: "index", width: 50, slot: "indexCell", fixed: "left" },
-    { title: "藏品名称", dataIndex: "name", width: 150, slot: "nameLinkCell" },
-    { title: "类目一", dataIndex: "category1", width: 110 },
-    { title: "分类二", dataIndex: "category2", width: 130 },
-    { title: "质地", dataIndex: "material", width: 90 },
-    { title: "尺寸(cm)", dataIndex: "size", width: 260 },
-    { title: "实存数量", dataIndex: "actualCount", width: 90 },
-    { title: "藏品登记号", dataIndex: "registerNo", width: 120 },
-    { title: "作者", dataIndex: "author", width: 100 },
-    { title: "图片", dataIndex: "thumbLabel", width: 120, slot: "imageCell" }
-]);
+    if (Array.isArray(source)) {
+        rows = source
+    } else if (source && Array.isArray(source.itemList)) {
+        rows = source.itemList
+    }
 
-const pickerColumns = withSlots([
-    { title: "序号", key: "index", width: 70, slot: "indexCell", fixed: "left" },
-    { title: "藏品总登记号", dataIndex: "displayCode", width: 140 },
-    { title: "藏品名称", dataIndex: "name", width: 200 },
-    { title: "类目一", dataIndex: "categoryLevel1", width: 110 },
-    { title: "分类二", dataIndex: "categoryLevel2", width: 130 },
-    { title: "类目三", dataIndex: "categoryLevel3", width: 110 },
-    { title: "创作年代", dataIndex: "creationYear", width: 110 },
-    { title: "质地", dataIndex: "material", width: 90 },
-    { title: "尺寸", dataIndex: "size", width: 230 },
-    { title: "实存数量", dataIndex: "actualCount", width: 90 },
-    { title: "来源", dataIndex: "source", width: 100 },
-    { title: "藏品来源", dataIndex: "collectionSource", width: 180 },
-    { title: "入库日期", dataIndex: "storageDate", width: 110 },
-    { title: "藏品登记号", dataIndex: "registerNo", width: 110 },
-    { title: "作者", dataIndex: "author", width: 100 },
-    { title: "收藏技法", dataIndex: "technique", width: 110 },
-    { title: "形态分类", dataIndex: "form", width: 100 },
-    { title: "题材", dataIndex: "subject", width: 120 },
-    { title: "价值等级", dataIndex: "valueLevel", width: 100 },
-    { title: "平台开放", dataIndex: "platformOpen", width: 100 },
-    { title: "社会开放", dataIndex: "socialOpen", width: 100 },
-    { title: "图片", dataIndex: "thumbLabel", width: 100, slot: "imageCell" },
-    { title: "库存状态", dataIndex: "storageStatus", width: 100, slot: "statusCell" },
-    { title: "存储单位(部门)", dataIndex: "storageOrg", width: 140 }
-]);
+    return rows.map(function (item) {
+        var detail = item.collectionDetail || item.item || item
 
-const pickerFilterFields = [
-    { key: "collectionName", label: "藏品名称", type: "input", placeholder: "输入相关键词" },
-    { key: "category", label: "藏品分类", type: "select", placeholder: "请选择", options: categoryOptions },
-    { key: "creationYear", label: "创作年代", type: "range", placeholders: ["yyyymm", "yyyymm"] },
-    { key: "source", label: "来源", type: "select", placeholder: "请选择", options: sourceOptions },
-    { key: "collectionSource", label: "藏品来源", type: "input", placeholder: "输入相关键词" },
-    { key: "storageDate", label: "入库日期", type: "range", placeholders: ["yyyymm", "yyyymm"] },
-    { key: "registerNo", label: "藏品登记号", type: "input", placeholder: "输入相关键词" },
-    { key: "author", label: "作者", type: "input", placeholder: "输入相关键词" },
-    { key: "form", label: "形态分类", type: "input", placeholder: "输入相关键词" },
-    { key: "subject", label: "题材", type: "input", placeholder: "输入相关键词" },
-    { key: "platformOpen", label: "平台开放", type: "select", placeholder: "请选择", options: openOptions },
-    { key: "socialOpen", label: "社会开放", type: "select", placeholder: "请选择", options: openOptions },
-    { key: "valueLevel", label: "价值等级", type: "select", placeholder: "请选择", options: valueLevelOptions },
-    { key: "storageStatus", label: "库存状态", type: "select", placeholder: "请选择", options: statusOptions }
-];
-
-const collectionLibraryRows = [];
-
-const collectionListSeed = [];
-
-const buildDetailMap = () => ({
-    "list-1": collectionLibraryRows.slice(1, 10).map((item) => ({ ...item })),
-    "list-2": collectionLibraryRows.slice(0, 10).map((item) => ({ ...item })),
-    "list-3": collectionLibraryRows.slice(1, 6).map((item) => ({ ...item })),
-    "list-4": collectionLibraryRows.slice(0, 8).map((item) => ({ ...item })),
-    "list-5": collectionLibraryRows.slice(2, 10).map((item) => ({ ...item })),
-    "list-6": collectionLibraryRows.slice(0, 2).map((item) => ({ ...item })),
-    "list-7": collectionLibraryRows.slice(0, 10).map((item) => ({ ...item })),
-    "list-8": collectionLibraryRows.slice(3, 5).map((item) => ({ ...item })),
-    "list-9": collectionLibraryRows.slice(0, 1).map((item) => ({ ...item }))
-});
-
-const emptyPickerFilters = () => ({
-    collectionName: "",
-    category: undefined,
-    creationYearStart: "",
-    creationYearEnd: "",
-    source: undefined,
-    collectionSource: "",
-    storageDateStart: "",
-    storageDateEnd: "",
-    registerNo: "",
-    author: "",
-    form: "",
-    subject: "",
-    platformOpen: undefined,
-    socialOpen: undefined,
-    valueLevel: undefined,
-    storageStatus: undefined
-});
-
-const normalizePickerRows = (rows = []) =>
-    rows.map((item) => ({
-        ...item,
-        name: item.name || item.collectionName,
-        displayCode: item.displayCode || item.display_code || item.registerNo || item.code,
-        categoryLevel1: item.categoryLevel1 || item.category1,
-        categoryLevel2: item.categoryLevel2 || item.category2,
-        categoryLevel3: item.categoryLevel3 || item.category3
-    }));
+        return {
+            ...detail,
+            collectionId: detail.collectionId || detail.collectionDetailId || detail.id || item.collectionDetailId || detail.displayCode || detail.display_code || detail.registerNo || detail.name || '',
+            name: detail.name || detail.collectionName || '',
+            categoryLevel1: detail.categoryLevel1 || detail.category1 || '',
+            categoryLevel2: detail.categoryLevel2 || detail.category2 || '',
+            categoryLevel3: detail.categoryLevel3 || detail.category3 || '',
+            displayCode: detail.displayCode || detail.display_code || detail.collectionCode || detail.registerNo || detail.code || ''
+        }
+    })
+}
 
 export default {
-    name: "CollectionList",
+    name: 'QdList',
     data() {
         return {
-            listColumns,
-            detailColumns,
-            pickerColumns,
             pickerFilterFields,
-            listRows: collectionListSeed.map((item) => ({ ...item })),
-            detailRowsMap: buildDetailMap(),
-            listKeyword: "",
-            selectedListRowKeys: [],
+            listLoading: false,
+            detailLoading: false,
+            pickerLoading: false,
+            listKeyword: '',
+            projects: normalizeInventoryRows(collectionListSeed),
+            selectedListRows: [],
+            detailRowsMap: {},
             detailVisible: false,
-            activeListKey: "",
-            detailDraftKey: "",
-            detailDraftName: "",
+            activeListKey: '',
+            detailDraftKey: '',
+            detailDraftName: '',
             detailDraftRows: [],
-            detailMode: "view",
-            selectedDetailRowKeys: [],
+            detailMode: 'view',
+            selectedDetailRows: [],
             pickerVisible: false,
             pickerFilters: emptyPickerFilters(),
-            selectedPickerRowKeys: [],
-            pickerLibraryRows: [],
-            listCurrentPage: 1,
-            listPageSize: 20,
-            pickerCurrentPage: 1,
-            pickerPageSize: 20,
-            pickerTotal: 0,
-            projects: [],
-            // ==================== 分页 ====================
+            selectedPickerRows: [],
+            pickerLibraryRows: normalizePickerRows(collectionLibraryRows),
             pageSize: 20,
             pageSizes: [20, 50, 100, 500],
             currentPage: 1,
-            pageCount: 0,
-
-        };
-    },
-    computed: {
-        filteredListRows() {
-            const keyword = this.listKeyword.trim().toLowerCase();
-            if (!keyword) {
-                return this.listRows;
-            }
-            return this.listRows.filter((item) => String(item.name).toLowerCase().includes(keyword));
-        },
-        listPagination() {
-            return {
-                current: this.listCurrentPage,
-                pageSize: this.listPageSize,
-                total: this.filteredListRows.length,
-                showSizeChanger: true,
-                showQuickJumper: true,
-                pageSizeOptions: ["20", "50", "100"],
-                showTotal: (total) => `共${total}条`,
-                onChange: (page, pageSize) => {
-                    this.listCurrentPage = page;
-                    this.listPageSize = pageSize;
-                },
-                onShowSizeChange: (page, pageSize) => {
-                    this.listCurrentPage = 1;
-                    this.listPageSize = pageSize;
-                }
-            };
-        },
-        listRowSelection() {
-            return {
-                selectedRowKeys: this.selectedListRowKeys,
-                onChange: (keys) => {
-                    this.selectedListRowKeys = keys;
-                }
-            };
-        },
-        activeListName() {
-            const row = this.listRows.find((item) => item.key === this.activeListKey);
-            return row ? row.name : "";
-        },
-        activeDetailRows() {
-            let dayi=[]
-
-            if( this.detailDraftRows.itemList){
-                this.detailDraftRows.itemList.forEach(item=>{
-                dayi.push(item.collectionDetail)
-                
-                this.detailDraftRows=dayi
-            })
-            }
-   
-            return dayi;
-        },
-        detailModalTitle() {
-            if (this.detailMode === "create") {
-                return "新建清单";
-            }
-            if (this.detailMode === "edit") {
-                return "修改清单";
-            }
-            return "清单明细";
-        },
-        detailRowSelection() {
-            return {
-                selectedRowKeys: this.selectedDetailRowKeys,
-                onChange: (keys) => {
-                    this.selectedDetailRowKeys = keys;
-                }
-            };
-        },
-        filteredPickerRows() {
-            return this.pickerLibraryRows;
-        },
-        pickerPagination() {
-            return {
-                current: this.pickerCurrentPage,
-                pageSize: this.pickerPageSize,
-                total: this.pickerTotal,
-                showSizeChanger: true,
-                showQuickJumper: true,
-                pageSizeOptions: ["20", "50", "100"],
-                showTotal: (total) => `共${total}条`,
-                onChange: (page, pageSize) => {
-                    this.pickerCurrentPage = page;
-                    this.pickerPageSize = pageSize;
-                    this.pickerQuery();
-                },
-                onShowSizeChange: (page, pageSize) => {
-                    this.pickerCurrentPage = 1;
-                    this.pickerPageSize = pageSize;
-                    this.pickerQuery();
-                }
-            };
-        },
-        pickerRowSelection() {
-            return {
-                selectedRowKeys: this.selectedPickerRowKeys,
-                onChange: (keys) => {
-                    this.selectedPickerRowKeys = keys;
-                }
-            };
+            pageCount: collectionListSeed.length,
+            pickerCurrentPage: 1,
+            pickerPageSize: 20,
+            pickerTotal: collectionLibraryRows.length
         }
     },
-
-
+    computed: {
+        detailModalTitle() {
+            if (this.detailMode === 'create') {
+                return '新建清单'
+            }
+            if (this.detailMode === 'edit') {
+                return '修改清单'
+            }
+            return '清单明细'
+        }
+    },
     mounted() {
-        this.listQuery();
+        this.listQuery()
     },
     methods: {
-        // ==================== 分页 ====================
+        getListId(row) {
+            if (!row) {
+                return ''
+            }
+            return row.id || row.tempId || row.name || ''
+        },
+        getCollectionId(row) {
+            if (!row) {
+                return ''
+            }
+            return row.collectionId || row.collectionDetailId || row.id || row.displayCode || row.registerNo || row.name || ''
+        },
+        createLocalListId() {
+            return 'list-' + Date.now() + '-' + Math.random().toString(16).slice(2, 6)
+        },
+        getListCreatedAt(row) {
+            if (!row) {
+                return ''
+            }
+            return row.createdAt || row.createTime || row.createDate || ''
+        },
+        getListCount(row) {
+            if (!row) {
+                return 0
+            }
+
+            var count = row.collectionCount
+            if (count === undefined || count === null || count === '') {
+                count = row.count
+            }
+            if ((count === undefined || count === null || count === '') && Array.isArray(row.itemList)) {
+                count = row.itemList.length
+            }
+
+            return count === undefined || count === null || count === '' ? 0 : count
+        },
+        clearSelection(refName) {
+            var self = this
+            this.$nextTick(function () {
+                var table = self.$refs[refName]
+                if (table && table.clearSelection) {
+                    table.clearSelection()
+                }
+            })
+        },
+        setSelection(refName, rows) {
+            var self = this
+            this.$nextTick(function () {
+                var table = self.$refs[refName]
+                if (!table || !table.clearSelection || !table.toggleRowSelection) {
+                    return
+                }
+
+                table.clearSelection()
+                    ; (rows || []).forEach(function (row) {
+                        table.toggleRowSelection(row, true)
+                    })
+            })
+        },
+        handleListSelectionChange(rows) {
+            this.selectedListRows = rows
+        },
+        handleDetailSelectionChange(rows) {
+            this.selectedDetailRows = rows
+        },
+        handlePickerSelectionChange(rows) {
+            this.selectedPickerRows = rows
+        },
         pageSizeChange(val) {
-            this.pageSize = val;
-            this.currentPage = 1;
-            this.listQuery();
+            this.pageSize = val
+            this.currentPage = 1
+            this.listQuery()
         },
         currentPageChange(val) {
-            this.currentPage = val;
-            this.listQuery();
+            this.currentPage = val
+            this.listQuery()
+        },
+        pickerPageSizeChange(val) {
+            this.pickerPageSize = val
+            this.pickerCurrentPage = 1
+            this.pickerQuery()
+        },
+        pickerCurrentPageChange(val) {
+            this.pickerCurrentPage = val
+            this.pickerQuery()
+        },
+        handleListSearch() {
+            this.currentPage = 1
+            this.listQuery()
+        },
+        getSelectedListRows() {
+            return this.selectedListRows.slice()
+        },
+        normalizeRangeValue(value) {
+            return String(value || '').replace(/[^\d]/g, '')
+        },
+        matchesPickerField(item, field) {
+            if (field.type === 'range') {
+                var start = this.normalizeRangeValue(this.pickerFilters[field.key + 'Start'])
+                var end = this.normalizeRangeValue(this.pickerFilters[field.key + 'End'])
+
+                if (!start && !end) {
+                    return true
+                }
+
+                var current = this.normalizeRangeValue(item[field.key])
+                return !!current && (!start || current >= start) && (!end || current <= end)
+            }
+
+            var value = this.pickerFilters[field.key]
+            if (value === undefined || value === null || value === '') {
+                return true
+            }
+
+            var currentValue = item[field.key] || ''
+            if (field.type === 'select') {
+                return String(currentValue) === String(value)
+            }
+
+            return String(currentValue).toLowerCase().includes(String(value).toLowerCase())
+        },
+        applyPickerFilters(rows) {
+            var self = this
+            return (rows || []).filter(function (item) {
+                return self.pickerFilterFields.every(function (field) {
+                    return self.matchesPickerField(item, field)
+                })
+            })
         },
         listQuery() {
-            let data = {
+            var self = this
+            var data = {
                 pageNum: this.currentPage,
-                pageSize: this.pageSize,
-
+                pageSize: this.pageSize
             }
-            inventoryList(data).then(res => {
-                this.projects = res.rows
-                this.pageCount = res.total
-            })
 
+            if (this.listKeyword) {
+                data.name = this.listKeyword
+            }
+
+            this.listLoading = true
+            inventoryList(data)
+                .then(function (res) {
+                    var rows = normalizeInventoryRows((res && res.rows) || [])
+                    self.projects = rows
+                    self.pageCount = res && res.total !== undefined ? res.total : rows.length
+                    self.selectedListRows = []
+                    self.clearSelection('mainTable')
+                })
+                .catch(function () {
+                    if (!self.projects.length) {
+                        var fallbackRows = normalizeInventoryRows(collectionListSeed)
+                        self.projects = fallbackRows
+                        self.pageCount = fallbackRows.length
+                    }
+                    self.selectedListRows = []
+                    self.clearSelection('mainTable')
+                })
+                .finally(function () {
+                    self.listLoading = false
+                })
         },
         pickerQuery() {
-            const data = {
+            var self = this
+            var data = {
                 pageNum: this.pickerCurrentPage,
                 pageSize: this.pickerPageSize,
                 ...this.pickerFilters
-            };
-            collectionList(data).then(res => {
-                const rows = normalizePickerRows(res.rows || []);
-                this.pickerLibraryRows = rows;
-                this.pickerTotal = res.total || rows.length;
-            }).catch(() => {
-                const fallbackRows = normalizePickerRows(collectionLibraryRows.map((item) => ({ ...item })));
-                this.pickerLibraryRows = fallbackRows;
-                this.pickerTotal = fallbackRows.length;
-            });
-        },
-        recordKey(record) {
-            return record.id || record.recordKey || record.key || record.name;
-        },
-        handleListSearch() {
-            this.listCurrentPage = 1;
-        },
-        getSelectedListRows() {
-            return this.listRows.filter((item) => this.selectedListRowKeys.includes(item.key));
-        },
-        createListKey() {
-            return `list-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`;
-        },
-        hydrateDetailDraft(row, mode = "view") {
-            this.detailMode = mode;
-            this.activeListKey = row ? (row.id || row.key) : "";
-            this.detailDraftKey = row ? (row.id || row.key) : this.createListKey();
-            this.detailDraftName = row ? row.name : "";
-            this.selectedDetailRowKeys = [];
-
-            if (row && (row.id || row.key)) {
-                this.detailDraftRows = [];
-                inventoryDetail({ id: row.id || row.key }).then(res => {
-                    this.detailDraftRows = res.data || [];
-                    
-                    this.detailVisible = true;
-                }).catch(() => {
-                    this.detailDraftRows = (this.detailRowsMap[row.key] || []).map((item) => ({ ...item }));
-                    this.detailVisible = true;
-                });
-            } else {
-                this.detailDraftRows = [];
-                this.detailVisible = true;
             }
+
+            this.pickerLoading = true
+            collectionList(data)
+                .then(function (res) {
+                    var rows = normalizePickerRows((res && res.rows) || [])
+                    self.pickerLibraryRows = rows
+                    self.pickerTotal = res && res.total !== undefined ? res.total : rows.length
+                    self.selectedPickerRows = []
+                    self.clearSelection('pickerTable')
+                })
+                .catch(function () {
+                    var fallbackRows = normalizePickerRows(self.applyPickerFilters(collectionLibraryRows))
+                    var start = (self.pickerCurrentPage - 1) * self.pickerPageSize
+                    var end = start + self.pickerPageSize
+
+                    self.pickerLibraryRows = fallbackRows.slice(start, end)
+                    self.pickerTotal = fallbackRows.length
+                    self.selectedPickerRows = []
+                    self.clearSelection('pickerTable')
+                })
+                .finally(function () {
+                    self.pickerLoading = false
+                })
+        },
+        resolveDetailRows(row, forceRemote) {
+            var self = this
+            var listId = this.getListId(row)
+            var cachedRows = listId ? this.detailRowsMap[listId] : null
+
+            if (!forceRemote && cachedRows) {
+                return Promise.resolve(cloneRows(cachedRows))
+            }
+
+            if (!forceRemote && row && Array.isArray(row.itemList)) {
+                var normalizedByRow = normalizeDetailRows(row.itemList)
+                if (listId) {
+                    this.$set(this.detailRowsMap, listId, cloneRows(normalizedByRow))
+                }
+                return Promise.resolve(normalizedByRow)
+            }
+
+            if (!row || (!row.id && !listId)) {
+                return Promise.resolve([])
+            }
+
+            return inventoryDetail({ id: row.id })
+                .then(function (res) {
+                    var payload = (res && res.data) || res || {}
+                    var rows = normalizeDetailRows(payload)
+
+                    if (listId) {
+                        self.$set(self.detailRowsMap, listId, cloneRows(rows))
+                    }
+                    if (payload && payload.name && !row.name) {
+                        row.name = payload.name
+                    }
+
+                    return rows
+                })
+                .catch(function () {
+                    if (cachedRows) {
+                        return cloneRows(cachedRows)
+                    }
+                    if (row && Array.isArray(row.itemList)) {
+                        return normalizeDetailRows(row.itemList)
+                    }
+                    return []
+                })
+        },
+        hydrateDetailDraft(row, mode) {
+            var self = this
+
+            this.detailMode = mode
+            this.activeListKey = row ? this.getListId(row) : ''
+            this.detailDraftKey = this.activeListKey || this.createLocalListId()
+            this.detailDraftName = row && row.name ? row.name : ''
+            this.detailDraftRows = []
+            this.selectedDetailRows = []
+            this.detailVisible = true
+            this.clearSelection('detailTable')
+
+            if (!row) {
+                return
+            }
+
+            this.detailLoading = true
+            this.resolveDetailRows(row, !!row.id)
+                .then(function (rows) {
+                    self.detailDraftRows = rows
+                    if (!self.detailDraftName && row.name) {
+                        self.detailDraftName = row.name
+                    }
+                    if (self.detailDraftKey) {
+                        self.$set(self.detailRowsMap, self.detailDraftKey, cloneRows(rows))
+                    }
+                })
+                .finally(function () {
+                    self.detailLoading = false
+                })
         },
         openCreateModal() {
-            this.hydrateDetailDraft(null, "create");
+            this.hydrateDetailDraft(null, 'create')
         },
         openEditModal(row) {
-            if (row && (row.id || row.key)) {
-                this.hydrateDetailDraft(row, "edit");
-                return;
+            if (row && this.getListId(row)) {
+                this.hydrateDetailDraft(row, 'edit')
+                return
             }
-            const selected = this.getSelectedListRows();
+
+            var selected = this.getSelectedListRows()
             if (selected.length !== 1) {
-                this.$message.warning("请选择一个清单数据进行修改");
-                return;
+                this.$message.warning('请选择一条清单数据进行修改')
+                return
             }
-            this.hydrateDetailDraft(selected[0], "edit");
+
+            this.hydrateDetailDraft(selected[0], 'edit')
         },
         openDetailModal(row) {
-            if (row && (row.id || row.key)) {
-                this.hydrateDetailDraft(row, "view");
-                return;
+            if (row && this.getListId(row)) {
+                this.hydrateDetailDraft(row, 'view')
+                return
             }
-            const selected = this.getSelectedListRows();
+
+            var selected = this.getSelectedListRows()
             if (selected.length !== 1) {
-                this.$message.warning("请选择一个清单数据查看明细");
-                return;
+                this.$message.warning('请选择一条清单数据查看明细')
+                return
             }
-            this.hydrateDetailDraft(selected[0], "view");
+
+            this.hydrateDetailDraft(selected[0], 'view')
         },
         closeDetailModal() {
-            this.detailVisible = false;
-            this.selectedDetailRowKeys = [];
-            this.pickerVisible = false;
-            this.detailDraftName = "";
-            this.detailDraftRows = [];
-            this.detailDraftKey = "";
-            this.detailMode = "view";
+            this.detailVisible = false
+            this.detailLoading = false
+            this.selectedDetailRows = []
+            this.detailDraftRows = []
+            this.detailDraftName = ''
+            this.detailDraftKey = ''
+            this.activeListKey = ''
+            this.detailMode = 'view'
+            this.closePickerModal()
+            this.clearSelection('detailTable')
+        },
+        openPickerModal() {
+            this.selectedPickerRows = []
+            this.pickerCurrentPage = 1
+            this.pickerVisible = true
+            this.pickerQuery()
+        },
+        closePickerModal() {
+            this.pickerVisible = false
+            this.selectedPickerRows = []
+            this.clearSelection('pickerTable')
         },
         copySelectedList(asDuplicate) {
-            const selected = this.getSelectedListRows();
+            var self = this
+            var selected = this.getSelectedListRows()
+
             if (!selected.length) {
-                this.$message.warning("请先勾选要复制的清单");
-                return;
+                this.$message.warning('请先勾选要复制的清单')
+                return
             }
 
-            const createdRows = selected.map((item) => {
-                const nextKey = `list-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`;
-                const name = asDuplicate ? `${item.name}.副本` : `${item.name}-复制`;
-                const duplicated = {
-                    ...item,
-                    key: nextKey,
-                    name,
-                    createdAt: new Date().toISOString().slice(0, 10)
-                };
-                const detailRows = (this.detailRowsMap[item.key] || []).map((row) => ({ ...row }));
-                this.$set(this.detailRowsMap, nextKey, detailRows);
-                return duplicated;
-            });
+            Promise.all(
+                selected.map(function (item) {
+                    return self.resolveDetailRows(item, false).then(function (detailRows) {
+                        var nextKey = self.createLocalListId()
+                        var duplicated = normalizeInventoryRows([
+                            {
+                                ...item,
+                                id: '',
+                                tempId: nextKey,
+                                name: asDuplicate ? item.name + '副本' : item.name + '-复制',
+                                createdAt: formatDate(new Date()),
+                                collectionCount: detailRows.length || self.getListCount(item)
+                            }
+                        ])[0]
 
-            this.listRows = createdRows.concat(this.listRows);
-            this.selectedListRowKeys = createdRows.map((item) => item.key);
-            this.$message.success(asDuplicate ? "清单副本已创建" : "清单已复制");
+                        self.$set(self.detailRowsMap, nextKey, cloneRows(detailRows))
+                        return duplicated
+                    })
+                })
+            ).then(function (createdRows) {
+                self.projects = createdRows.concat(self.projects)
+                self.pageCount += createdRows.length
+                self.selectedListRows = createdRows
+                self.setSelection('mainTable', createdRows)
+                self.$message.success(asDuplicate ? '清单副本已创建' : '清单已复制')
+            })
+        },
+        removeLists(targetRows) {
+            var removeMap = {}
+
+            targetRows.forEach(
+                function (item) {
+                    var key = this.getListId(item)
+                    if (!key) {
+                        return
+                    }
+                    removeMap[key] = true
+                    this.$delete(this.detailRowsMap, key)
+                }.bind(this)
+            )
+
+            this.projects = this.projects.filter(
+                function (item) {
+                    return !removeMap[this.getListId(item)]
+                }.bind(this)
+            )
+            this.selectedListRows = []
+            this.clearSelection('mainTable')
         },
         deleteSelectedList(row) {
-            let ids = [];
-            if (row && (row.id || row.key)) {
-                ids = [row.id || row.key];
-            } else {
-                if (!this.selectedListRowKeys.length) {
-                    this.$message.warning("请先勾选要删除的清单");
-                    return;
-                }
-                ids = this.selectedListRowKeys;
+            var self = this
+            var targets = row ? [row] : this.getSelectedListRows()
+
+            if (!targets.length) {
+                this.$message.warning('请先勾选要删除的清单')
+                return
             }
 
             this.$confirm('是否确认删除选中的清单?', '提示', {
                 confirmButtonText: '确定',
                 cancelButtonText: '取消',
                 type: 'warning'
-            }).then(() => {
-                return inventoryDelete({ id: row.id });
-            }).then(() => {
-                this.listQuery();
-                const removeKeys = new Set(ids);
-                this.listRows = this.listRows.filter((item) => !removeKeys.has(item.key));
-                ids.forEach((key) => {
-                    this.$delete(this.detailRowsMap, key);
-                });
-                if (!row) {
-                    this.selectedListRowKeys = [];
-                }
-                this.$message.success("删除成功");
-            }).catch(() => { });
+            })
+                .then(function () {
+                    var serverRows = targets.filter(function (item) {
+                        return !!item.id
+                    })
+
+                    if (!serverRows.length) {
+                        self.removeLists(targets)
+                        self.pageCount = Math.max(0, self.pageCount - targets.length)
+                        self.$message.success('删除成功')
+                        return
+                    }
+
+                    Promise.all(
+                        serverRows.map(function (item) {
+                            return inventoryDelete({ id: item.id })
+                        })
+                    )
+                        .then(function () {
+                            self.removeLists(targets)
+                            self.$message.success('删除成功')
+                            self.listQuery()
+                        })
+                        .catch(function () { })
+                })
+                .catch(function () { })
         },
         saveSelectedList() {
-            const selected = this.getSelectedListRows();
+            var selected = this.getSelectedListRows()
             if (!selected.length) {
-                this.$message.warning("请先勾选要保存的清单");
-                return;
+                this.$message.warning('请先勾选要保存的清单')
+                return
             }
 
-            const selectedSet = new Set(selected.map((item) => item.key));
-            this.listRows = this.listRows.map((item) =>
-                selectedSet.has(item.key)
-                    ? {
-                        ...item,
-                        count: (this.detailRowsMap[item.key] || []).length
+            var selectedMap = {}
+            selected.forEach(
+                function (item) {
+                    selectedMap[this.getListId(item)] = true
+                }.bind(this)
+            )
+
+            this.projects = this.projects.map(
+                function (item) {
+                    var key = this.getListId(item)
+                    if (!selectedMap[key]) {
+                        return item
                     }
-                    : item
-            );
-            this.$message.success(`已保存 ${selected.length} 条清单`);
-        },
-        printDetail() {
-            this.$message.success("打印 / 导出为PDF功能已触发");
-        },
-        exportWord() {
-            this.$message.success("Word导出功能已触发");
-        },
-        openPickerModal() {
-            this.selectedPickerRowKeys = [];
-            this.pickerCurrentPage = 1;
-            this.pickerVisible = true;
-            this.pickerQuery();
-        },
-        closePickerModal() {
-            this.pickerVisible = false;
-            this.selectedPickerRowKeys = [];
+
+                    var detailRows = this.detailRowsMap[key] || normalizeDetailRows(item.itemList)
+                    return normalizeInventoryRows([
+                        {
+                            ...item,
+                            collectionCount: detailRows.length
+                        }
+                    ])[0]
+                }.bind(this)
+            )
+            this.$message.success('已更新选中清单的藏品数量')
         },
         deleteSelectedDetailRows() {
-            if (!this.selectedDetailRowKeys.length) {
-                this.$message.warning("请先勾选要删除的产品");
-                return;
+            if (!this.selectedDetailRows.length) {
+                this.$message.warning('请先勾选要删除的藏品')
+                return
             }
 
-            const removeKeys = new Set(this.selectedDetailRowKeys);
-            const nextRows = this.activeDetailRows.filter((item) => !removeKeys.has(this.recordKey(item)));
-            this.detailDraftRows = nextRows;
-            this.selectedDetailRowKeys = [];
-            this.$message.success("清单明细已更新");
+            var removeMap = {}
+            this.selectedDetailRows.forEach(
+                function (item) {
+                    removeMap[this.getCollectionId(item)] = true
+                }.bind(this)
+            )
+
+            this.detailDraftRows = this.detailDraftRows.filter(
+                function (item) {
+                    return !removeMap[this.getCollectionId(item)]
+                }.bind(this)
+            )
+
+            if (this.detailDraftKey) {
+                this.$set(this.detailRowsMap, this.detailDraftKey, cloneRows(this.detailDraftRows))
+            }
+            this.selectedDetailRows = []
+            this.clearSelection('detailTable')
+            this.$message.success('清单明细已更新')
         },
         resetPickerFilters() {
-            this.pickerFilters = emptyPickerFilters();
-            this.pickerCurrentPage = 1;
-            this.selectedPickerRowKeys = [];
-            this.pickerQuery();
+            this.pickerFilters = emptyPickerFilters()
+            this.pickerCurrentPage = 1
+            this.selectedPickerRows = []
+            this.clearSelection('pickerTable')
+            this.pickerQuery()
         },
         handlePickerSearch() {
-            this.pickerCurrentPage = 1;
-            this.pickerQuery();
-        },
-        normalizeRangeValue(value) {
-            return String(value || "").replace(/[^\d]/g, "");
-        },
-        matchesPickerField(item, field) {
-            if (field.type === "range") {
-                const start = this.normalizeRangeValue(this.pickerFilters[`${field.key}Start`]);
-                const end = this.normalizeRangeValue(this.pickerFilters[`${field.key}End`]);
-                if (!start && !end) {
-                    return true;
-                }
-
-                const current = this.normalizeRangeValue(item[field.key]);
-                return current && (!start || current >= start) && (!end || current <= end);
-            }
-
-            const value = this.pickerFilters[field.key];
-            if (value === undefined || value === null || value === "") {
-                return true;
-            }
-
-            const current = item[field.key] || "";
-            if (field.type === "select") {
-                return String(current) === String(value);
-            }
-            return String(current).toLowerCase().includes(String(value).toLowerCase());
+            this.pickerCurrentPage = 1
+            this.pickerQuery()
         },
         confirmPickerSelection() {
-            if (!this.selectedPickerRowKeys.length) {
-                this.$message.warning("请先勾选要添加的产品");
-                return;
+            if (!this.selectedPickerRows.length) {
+                this.$message.warning('请先勾选要添加的藏品')
+                return
             }
 
-            const selectedRows = this.pickerLibraryRows.filter((item) => this.selectedPickerRowKeys.includes(this.recordKey(item)));
-            const exists = new Set(this.activeDetailRows.map((item) => this.recordKey(item)));
-            const nextRows = this.activeDetailRows.concat(selectedRows.filter((item) => !exists.has(this.recordKey(item))).map((item) => ({ ...item })));
-            this.detailDraftRows = nextRows;
-            this.closePickerModal();
-            this.$message.success("产品已添加到清单");
+            var nextRows = cloneRows(this.detailDraftRows)
+            var existsIds = nextRows.map(this.getCollectionId).filter(Boolean)
+
+            this.selectedPickerRows.forEach(function (item) {
+                var collectionId = this.getCollectionId(item)
+
+                if (!collectionId || existsIds.indexOf(collectionId) === -1) {
+                    nextRows.push({ ...item })
+                    if (collectionId) {
+                        existsIds.push(collectionId)
+                    }
+                }
+            }.bind(this))
+
+            this.detailDraftRows = nextRows
+            if (this.detailDraftKey) {
+                this.$set(this.detailRowsMap, this.detailDraftKey, cloneRows(nextRows))
+            }
+            this.closePickerModal()
+            this.$message.success('藏品已添加到清单')
+        },
+        printDetail() {
+            this.$message.success('打印 / 导出 PDF 功能已触发')
+        },
+        exportWord() {
+            this.$message.success('Word 导出功能已触发')
         },
         saveDetailList() {
-            const name = this.detailDraftName.trim();
+            var self = this
+            var name = (this.detailDraftName || '').trim()
+
             if (!name) {
-                this.$message.warning("请输入清单名");
-                return;
+                this.$message.warning('请输入清单名称')
+                return
             }
-            // const detailRows = this.detailDraftRows.map((item) => ({ ...item }));
-            // const count = detailRows.length;
-            // const itemList = detailRows.map(item => item.id || item.key);
-            let itemList = []
-            console.log( this.detailDraftRows)
-            this.detailDraftRows.forEach(item => {
-                itemList.push({
-                    collectionDetailId: item.id,
-                    collectionDetail: item
-                })
-            })
-            let data = {
+
+            var detailRows = cloneRows(this.detailDraftRows)
+            var count = detailRows.length
+            var itemList = detailRows.map(
+                function (item) {
+                    return {
+                        collectionDetailId: item.id || item.collectionDetailId || this.getCollectionId(item),
+                        collectionDetail: item
+                    }
+                }.bind(this)
+            )
+
+            var data = {
                 name: name,
                 itemList: itemList,
-                count: itemList.length
-            };
-
-            if (this.detailMode === "create") {
-                inventorySave(data).then(response => {
-                    this.$message.success("清单保存成功");
-                    this.listQuery();
-                    this.closeDetailModal();
-                }).catch(() => {
-                    const newRow = {
-                        key: this.detailDraftKey,
-                        name,
-                        createdAt: new Date().toISOString().slice(0, 10),
-                        count
-                    };
-                    this.listRows = [newRow].concat(this.listRows);
-                    this.$set(this.detailRowsMap, this.detailDraftKey, detailRows);
-                    this.selectedListRowKeys = [this.detailDraftKey];
-                    this.$message.success("清单已保存(Mock)");
-                    this.closeDetailModal();
-                });
-            } else {
-                data.id = this.activeListKey;
-                inventoryUpdate(data).then(response => {
-                    this.$message.success("清单更新成功");
-                    this.listQuery();
-                    this.closeDetailModal();
-                }).catch(() => {
-                    this.listRows = this.listRows.map((item) =>
-                        item.key === this.activeListKey
-                            ? {
-                                ...item,
-                                name,
-                                count
-                            }
-                            : item
-                    );
-                    this.$set(this.detailRowsMap, this.activeListKey, detailRows);
-                    this.selectedListRowKeys = [this.activeListKey];
-                    this.$message.success("清单已保存(Mock)");
-                    this.closeDetailModal();
-                });
+                count: count
             }
-        },
-        syncListCount(listKey, count) {
-            this.listRows = this.listRows.map((item) => (item.key === listKey ? { ...item, count } : item));
+
+            if (this.detailDraftKey) {
+                this.$set(this.detailRowsMap, this.detailDraftKey, cloneRows(detailRows))
+            }
+
+            if (this.detailMode === 'create') {
+                inventorySave(data)
+                    .then(function () {
+                        self.$message.success('清单保存成功')
+                        self.listQuery()
+                        self.closeDetailModal()
+                    })
+                    .catch(function () {
+                        var draftKey = self.detailDraftKey || self.createLocalListId()
+                        var newRow = normalizeInventoryRows([
+                            {
+                                tempId: draftKey,
+                                name: name,
+                                createdAt: formatDate(new Date()),
+                                collectionCount: count
+                            }
+                        ])[0]
+
+                        self.projects = [newRow].concat(self.projects)
+                        self.pageCount += 1
+                        self.$set(self.detailRowsMap, draftKey, cloneRows(detailRows))
+                        self.selectedListRows = [newRow]
+                        self.setSelection('mainTable', [newRow])
+                        self.$message.success('清单已保存(Mock)')
+                        self.closeDetailModal()
+                    })
+                return
+            }
+
+            data.id = this.activeListKey
+            inventoryUpdate(data)
+                .then(function () {
+                    self.$message.success('清单更新成功')
+                    self.listQuery()
+                    self.closeDetailModal()
+                })
+                .catch(function () {
+                    self.projects = self.projects.map(function (item) {
+                        if (self.getListId(item) !== self.activeListKey) {
+                            return item
+                        }
+
+                        return normalizeInventoryRows([
+                            {
+                                ...item,
+                                name: name,
+                                collectionCount: count
+                            }
+                        ])[0]
+                    })
+
+                    self.$set(self.detailRowsMap, self.activeListKey, cloneRows(detailRows))
+                    var updatedRow = self.projects.find(function (item) {
+                        return self.getListId(item) === self.activeListKey
+                    })
+                    if (updatedRow) {
+                        self.selectedListRows = [updatedRow]
+                        self.setSelection('mainTable', [updatedRow])
+                    }
+                    self.$message.success('清单已保存(Mock)')
+                    self.closeDetailModal()
+                })
         }
     }
-};
+}
 </script>
 
 <style scoped>
+.collection-list-page {
+    padding: 20px;
+    background: #f5f8fc;
+    min-height: calc(100vh - 84px);
+}
+
 .collection-list-card {
     border-radius: 10px;
 }
@@ -753,7 +994,7 @@ export default {
     align-items: center;
     justify-content: space-between;
     gap: 16px;
-    margin-bottom: 12px;
+    margin-bottom: 16px;
 }
 
 .collection-list-toolbar__actions {
@@ -765,6 +1006,18 @@ export default {
 
 .collection-list-toolbar__search {
     width: 320px;
+    max-width: 100%;
+}
+
+.collection-result-footer {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 16px;
+}
+
+.collection-table {
+    border-radius: 8px;
+    overflow: hidden;
 }
 
 .collection-detail-modal__toolbar {
@@ -772,12 +1025,12 @@ export default {
     align-items: center;
     justify-content: space-between;
     gap: 16px;
-    margin-bottom: 12px;
+    margin-bottom: 16px;
 }
 
 .collection-detail-modal__title {
     display: grid;
-    grid-template-columns: auto 380px;
+    grid-template-columns: auto minmax(320px, 420px);
     align-items: center;
     gap: 12px;
 }
@@ -795,26 +1048,18 @@ export default {
     justify-content: flex-end;
 }
 
-.collection-detail-modal__footer,
-.collection-picker-modal__footer {
-    display: flex;
-    justify-content: flex-end;
-    gap: 10px;
-    margin-top: 16px;
-}
-
 .collection-picker-filter {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 12px 16px;
-    margin-bottom: 12px;
+    margin-bottom: 14px;
 }
 
 .collection-picker-filter__item {
     display: grid;
-    grid-template-columns: 84px minmax(0, 1fr);
-    align-items: center;
+    grid-template-columns: 88px minmax(0, 1fr);
     gap: 10px;
+    align-items: center;
 }
 
 .collection-picker-filter__label {
@@ -823,11 +1068,15 @@ export default {
     text-align: right;
 }
 
+.collection-picker-filter__control {
+    min-width: 0;
+}
+
 .collection-picker-range {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    align-items: center;
     gap: 8px;
+    align-items: center;
 }
 
 .collection-picker-range__divider {
@@ -844,6 +1093,7 @@ export default {
 .collection-thumb {
     width: 88px;
     height: 62px;
+    margin: 0 auto;
     border-radius: 6px;
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
 }
@@ -874,13 +1124,14 @@ export default {
 }
 
 .collection-link {
-    color: var(--brand-color);
+    color: #2d6cdf;
     font-weight: 600;
 }
 
 .collection-status {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     padding: 2px 10px;
     border-radius: 999px;
     font-size: 12px;
@@ -895,5 +1146,82 @@ export default {
 .collection-status--warning {
     color: #d46b08;
     background: #fff7e6;
+}
+
+.dialog-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.danger-text {
+    color: #f56c6c;
+}
+
+.collection-list-page ::v-deep .el-card__body {
+    padding: 20px;
+}
+
+.collection-list-page ::v-deep .el-table th {
+    background: #f4f8ff;
+    color: #35506f;
+    font-weight: 600;
+}
+
+.collection-list-page ::v-deep .el-dialog {
+    border-radius: 10px;
+}
+
+.collection-list-page ::v-deep .el-dialog__body {
+    padding-top: 14px;
+}
+
+@media (max-width: 1440px) {
+    .collection-picker-filter {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 1200px) {
+
+    .collection-list-toolbar,
+    .collection-detail-modal__toolbar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .collection-list-toolbar__search {
+        width: 100%;
+    }
+
+    .collection-detail-modal__title {
+        grid-template-columns: 1fr;
+    }
+
+    .collection-detail-modal__actions {
+        justify-content: flex-start;
+    }
+
+    .collection-picker-filter {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 768px) {
+    .collection-list-page {
+        padding: 12px;
+    }
+
+    .collection-picker-filter {
+        grid-template-columns: 1fr;
+    }
+
+    .collection-picker-filter__item {
+        grid-template-columns: 1fr;
+    }
+
+    .collection-picker-filter__label {
+        text-align: left;
+    }
 }
 </style>
