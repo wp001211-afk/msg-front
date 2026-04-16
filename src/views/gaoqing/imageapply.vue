@@ -1,167 +1,131 @@
 <template>
   <div class="image-apply-page">
-    <el-card class="image-apply-card" shadow="never">
-      <div class="image-apply-toolbar">
-        <div class="image-apply-toolbar__actions">
-          <el-button type="primary" @click="openCreateDialog">新增</el-button>
-          <el-button @click="openSelectedRequest">下一步</el-button>
-          <el-button @click="removeSelected">删除</el-button>
+    <el-card class="image-apply-filter-card" shadow="never">
+      <el-form :inline="true" :model="filters" class="image-apply-filter-form" @submit.native.prevent>
+        <el-form-item label="单号">
+          <el-input v-model.trim="filters.requestNo" clearable placeholder="单号 / 关键字"
+            @keyup.enter.native="handleSearch" />
+        </el-form-item>
+
+        <el-form-item label="馆内/外">
+          <el-select v-model="filters.requestType" clearable placeholder="馆内/外">
+            <el-option label="馆内" value="馆内" />
+            <el-option label="馆外" value="馆外" />
+          </el-select>
+        </el-form-item>
+
+        <el-form-item label="状态">
+          <el-select v-model="filters.approvalStatus" clearable placeholder="状态">
+            <el-option v-for="item in approvalStatusOptions" :key="item" :label="item" :value="item" />
+          </el-select>
+        </el-form-item>
+
+        <el-form-item label="调用单位">
+          <el-input v-model.trim="filters.unitName" clearable placeholder="调用单位" @keyup.enter.native="handleSearch" />
+        </el-form-item>
+
+        <el-form-item class="image-apply-filter-form__submit">
+          <el-button type="primary" icon="el-icon-search" @click="handleSearch">查询</el-button>
+        </el-form-item>
+      </el-form>
+    </el-card>
+
+    <el-card class="image-apply-table-card" shadow="never">
+      <div class="image-apply-table-card__toolbar">
+        <div class="image-apply-table-card__summary">
+          当前命中 {{ filteredRows.length }} 条记录，可直接新增、查看并维护高清图像调用信息。
         </div>
-
-        <el-form
-          :inline="true"
-          :model="filters"
-          class="image-apply-toolbar__filters"
-          @submit.native.prevent
-        >
-          <el-form-item label="单号">
-            <el-input
-              v-model.trim="filters.requestNo"
-              clearable
-              placeholder="请输入关键字"
-              @keyup.enter.native="handleSearch"
-            />
-          </el-form-item>
-
-          <el-form-item label="审批状态">
-            <el-select
-              v-model="filters.approvalStatus"
-              clearable
-              placeholder="请选择"
-            >
-              <el-option
-                v-for="item in approvalStatusOptions"
-                :key="item"
-                :label="item"
-                :value="item"
-              />
-            </el-select>
-          </el-form-item>
-
-          <el-form-item label="调用事由">
-            <el-input
-              v-model.trim="filters.reason"
-              clearable
-              placeholder="请输入关键字"
-              @keyup.enter.native="handleSearch"
-            />
-          </el-form-item>
-
-          <el-form-item class="image-apply-toolbar__submit">
-            <el-button type="primary" icon="el-icon-search" @click="handleSearch">查询</el-button>
-          </el-form-item>
-        </el-form>
+        <el-button type="primary" icon="el-icon-plus" @click="openCreateDialog">新增</el-button>
       </div>
 
-      <el-table
-        ref="listTable"
-        :data="pagedRows"
-        border
-        class="image-apply-table"
-        empty-text="暂无数据"
-        @selection-change="handleSelectionChange"
-      >
-        <el-table-column type="selection" width="38" align="center" />
+      <div class="image-apply-table-wrap">
+        <el-table ref="listTable" :data="pagedRows" style="height: calc(100vh - 352px)" class="image-apply-table"
+          empty-text="暂无高清图像调用申请">
+          <el-table-column label="序号" align="center" type="index">
 
-        <el-table-column label="序" width="54" align="center">
-          <template slot-scope="scope">
-            {{ (currentPage - 1) * pageSize + scope.$index + 1 }}
-          </template>
-        </el-table-column>
+          </el-table-column>
 
-        <el-table-column prop="requestNo" label="申请编号" min-width="160" show-overflow-tooltip />
-        <el-table-column prop="unitName" label="申请单位" min-width="120" show-overflow-tooltip />
-        <el-table-column prop="department" label="申请部门" width="90" show-overflow-tooltip />
-        <el-table-column prop="applicant" label="申请人" width="100" show-overflow-tooltip />
-        <el-table-column prop="requestType" label="馆内/外" width="78" align="center" />
-        <el-table-column prop="reason" label="调用事由" min-width="340" show-overflow-tooltip />
-        <el-table-column prop="manager" label="图像数据管理员" width="110" show-overflow-tooltip />
-        <el-table-column prop="expectedAt" label="预计办理调用手续时间" width="150" align="center" />
-        <el-table-column label="状态" width="96" align="center">
-          <template slot-scope="scope">
-            <el-tag :type="approvalTagType(scope.row.approvalStatus)" effect="plain">
-              {{ scope.row.approvalStatus }}
-            </el-tag>
-          </template>
-        </el-table-column>
-      </el-table>
+          <el-table-column prop="requestNo" label="单号" min-width="140"  show-overflow-tooltip />
+
+          <el-table-column label=" 馆内/外" width="110" align="center">
+            <template slot-scope="scope">
+              <el-tag :type="requestTypeTagType(scope.row.requestType)" effect="plain">
+                {{ scope.row.requestType || "--" }}
+              </el-tag>
+            </template>
+          </el-table-column>
+
+          <el-table-column prop="unitName" label="调用单位" min-width="140" show-overflow-tooltip />
+          <el-table-column prop="department" label="调用部门" width="120" show-overflow-tooltip />
+          <el-table-column prop="applicant" label="申请人" width="120" show-overflow-tooltip />
+          <el-table-column prop="reason" label="调用事由" min-width="230" show-overflow-tooltip />
+          <el-table-column prop="manager" label="图像数据管理员" width="140" show-overflow-tooltip />
+          <!-- <el-table-column prop="expectedAt" label="预计办理时间" width="160" align="center" /> -->
+
+          <el-table-column label="状态" width="110" align="center">
+            <template slot-scope="scope">
+              <el-tag :type="approvalTagType(scope.row.approvalStatus)" effect="plain">
+                {{ scope.row.approvalStatus }}
+              </el-tag>
+            </template>
+          </el-table-column>
+
+          <el-table-column label="操作" width="150" align="center">
+            <template slot-scope="scope">
+              <div class="image-apply-table-actions">
+                <el-button size="mini" type="primary" @click="handleView(scope.row)">查看</el-button>
+                <el-button size="mini" type="danger" plain @click="removeRow(scope.row)">删除</el-button>
+              </div>
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
 
       <div class="image-apply-pagination">
-        <el-pagination
-          :current-page="currentPage"
-          :page-size="pageSize"
-          :page-sizes="pageSizes"
-          :total="filteredRows.length"
-          background
-          layout="total, sizes, prev, pager, next, jumper"
-          @current-change="handleCurrentChange"
-          @size-change="handleSizeChange"
-        />
+        <el-pagination :current-page="currentPage" :page-size="pageSize" :page-sizes="pageSizes"
+          :total="filteredRows.length" background layout="total, sizes, prev, pager, next, jumper"
+          @current-change="handleCurrentChange" @size-change="handleSizeChange" />
       </div>
     </el-card>
 
-    <el-dialog
-      :visible.sync="dialogVisible"
-      :close-on-click-modal="false"
-      custom-class="image-apply-dialog"
-      title="申请"
-      top="18px"
-      width="96%"
-      @closed="resetMainDialog"
-    >
+    <el-dialog :visible.sync="dialogVisible" :close-on-click-modal="false" custom-class="image-apply-dialog" title="申请"
+      top="18px" width="96%" @closed="resetMainDialog">
       <div class="image-apply-dialog__content">
         <el-steps :active="dialogStep" align-center class="image-apply-dialog__steps">
-          <el-step v-for="item in steps" :key="item" :title="item" />
+          <el-step v-for="item in dialogSteps" :key="item" :title="item" />
         </el-steps>
 
         <div class="image-apply-dialog__panel">
-          <el-form
-            ref="requestFormRef"
-            :model="requestForm"
-            :rules="requestFormRules"
-            class="image-request-form"
-            label-width="82px"
-          >
+          <el-form ref="requestFormRef" :model="requestForm" :rules="requestFormRules" class="image-request-form"
+            label-width="82px">
             <div class="image-request-form__grid">
               <el-form-item label="申请编号" prop="requestNo">
-                <el-input
-                  v-model="requestForm.requestNo"
-                  disabled
-                  placeholder="系统自动生成"
-                />
+                <el-input v-model="requestForm.requestNo" disabled placeholder="系统自动生成" />
+              </el-form-item>
+
+              <el-form-item label="馆内/外" prop="requestType">
+                <el-select v-model="requestForm.requestType" placeholder="请选择馆内/馆外">
+                  <el-option label="馆内" value="馆内" />
+                  <el-option label="馆外" value="馆外" />
+                </el-select>
               </el-form-item>
 
               <el-form-item label="调用单位" prop="unitName">
-                <el-input
-                  v-model.trim="requestForm.unitName"
-                  placeholder="调用单位"
-                />
+                <el-input v-model.trim="requestForm.unitName" placeholder="调用单位" />
               </el-form-item>
 
               <el-form-item label="调用部门" prop="department">
-                <el-input
-                  v-model.trim="requestForm.department"
-                  placeholder="调用部门"
-                />
+                <el-input v-model.trim="requestForm.department" placeholder="调用部门" />
               </el-form-item>
 
               <el-form-item label="申请人" prop="applicant">
-                <el-input
-                  v-model.trim="requestForm.applicant"
-                  placeholder="申请人"
-                />
+                <el-input v-model.trim="requestForm.applicant" placeholder="申请人" />
               </el-form-item>
             </div>
 
             <el-form-item label="调用事由" prop="reason">
-              <el-input
-                v-model.trim="requestForm.reason"
-                :rows="3"
-                maxlength="300"
-                placeholder="调用事由"
-                show-word-limit
-                type="textarea"
-              />
+              <el-input v-model.trim="requestForm.reason" :rows="3" maxlength="300" placeholder="调用事由" show-word-limit
+                type="textarea" />
             </el-form-item>
           </el-form>
 
@@ -171,12 +135,7 @@
               <el-button type="primary" plain @click="openListDialog">添加</el-button>
             </div>
 
-            <el-table
-              :data="requestItems"
-              border
-              class="image-request-items__table"
-              empty-text="暂无数据"
-            >
+            <el-table :data="requestItems"  class="image-request-items__table" empty-text="暂无数据">
               <el-table-column label="序" width="56" align="center">
                 <template slot-scope="scope">
                   {{ scope.$index + 1 }}
@@ -209,29 +168,14 @@
       </div>
     </el-dialog>
 
-    <el-dialog
-      :visible.sync="listDialogVisible"
-      :close-on-click-modal="false"
-      append-to-body
-      custom-class="image-list-select-dialog"
-      title="高清图像调用清单"
-      top="4vh"
-      width="1500px"
-    >
+    <el-dialog :visible.sync="listDialogVisible" :close-on-click-modal="false" append-to-body
+      custom-class="image-list-select-dialog" title="高清图像调用清单" top="4vh" width="1500px">
       <div class="image-list-select">
         <div class="image-list-select__block">
           <div class="image-list-select__title">藏品清单</div>
-          <el-table
-            ref="dialogListTable"
-            :data="listPageRows"
-            border
-            class="image-list-select__table"
-            height="235"
-            highlight-current-row
-            row-key="id"
-            @current-change="handleCurrentListChange"
-            @row-click="handleCurrentListChange"
-          >
+          <el-table ref="dialogListTable" :data="listPageRows"  class="image-list-select__table" height="235"
+            highlight-current-row row-key="id" @current-change="handleCurrentListChange"
+            @row-click="handleCurrentListChange">
             <el-table-column type="index" label="序" width="60" align="center" />
             <el-table-column prop="name" label="清单名" min-width="320" show-overflow-tooltip />
             <el-table-column prop="createdAt" label="创建时间" width="180" align="center" />
@@ -240,27 +184,15 @@
 
           <div class="image-list-select__pagination">
             <span class="image-list-select__total">共 {{ collectionLists.length }} 条</span>
-            <el-pagination
-              :current-page="listPage"
-              :page-size="listPageSize"
-              :page-sizes="[2, 5, 10, 20, 100]"
-              layout="prev, pager, next, sizes"
-              small
-              :total="collectionLists.length"
-              @current-change="handleListPageChange"
-              @size-change="handleListSizeChange"
-            />
+            <el-pagination :current-page="listPage" :page-size="listPageSize" :page-sizes="[2, 5, 10, 20, 100]"
+              layout="prev, pager, next, sizes" small :total="collectionLists.length"
+              @current-change="handleListPageChange" @size-change="handleListSizeChange" />
           </div>
         </div>
 
         <div class="image-list-select__block image-list-select__block--detail">
           <div class="image-list-select__title">清单详情</div>
-          <el-table
-            :data="currentListDetails"
-            border
-            class="image-list-select__table"
-            height="365"
-          >
+          <el-table :data="currentListDetails"  class="image-list-select__table" height="365">
             <el-table-column type="index" label="序" width="56" align="center" />
             <el-table-column prop="name" label="藏品名称" min-width="220" show-overflow-tooltip />
             <el-table-column prop="category1" label="类别一级" width="110" align="center" />
@@ -481,8 +413,9 @@ export default {
     return {
       filters: {
         requestNo: "",
+        requestType: "",
         approvalStatus: "",
-        reason: ""
+        unitName: ""
       },
       rows,
       selectedRequestNos: [],
@@ -493,7 +426,6 @@ export default {
       dialogVisible: false,
       dialogMode: "create",
       dialogStep: 0,
-      steps: ["填写申请表", "审批流程", "通知图像数据管理员"],
       requestForm: createDefaultForm(rows),
       requestItems: [],
       selectedListId: "",
@@ -503,6 +435,9 @@ export default {
       currentDialogListId: "list-1",
       collectionLists,
       requestFormRules: {
+        requestType: [
+          { required: true, message: "请选择馆内或馆外", trigger: "change" }
+        ],
         unitName: [
           { required: true, message: "请输入调用单位", trigger: "blur" }
         ],
@@ -523,7 +458,8 @@ export default {
       return this.rows.filter((item) => {
         return (
           this.includes(item.requestNo, this.filters.requestNo) &&
-          this.includes(item.reason, this.filters.reason) &&
+          this.includes(item.unitName, this.filters.unitName) &&
+          this.equals(item.requestType, this.filters.requestType) &&
           this.equals(item.approvalStatus, this.filters.approvalStatus)
         );
       });
@@ -531,6 +467,13 @@ export default {
     pagedRows() {
       const start = (this.currentPage - 1) * this.pageSize;
       return this.filteredRows.slice(start, start + this.pageSize);
+    },
+    dialogSteps() {
+      const requestType = (this.requestForm && this.requestForm.requestType) || "馆内";
+      if (requestType === "馆外") {
+        return ["填写申请表", "审批流程", "签订并上传调用协议", "通知图像数据管理员"];
+      }
+      return ["填写申请表", "审批流程", "通知图像数据管理员"];
     },
     selectedListName() {
       const matched = this.collectionLists.find((item) => item.id === this.selectedListId);
@@ -559,6 +502,12 @@ export default {
         已归档: "success"
       }[status] || "info";
     },
+    requestTypeTagType(type) {
+      return {
+        馆内: "primary",
+        馆外: "info"
+      }[type] || "info";
+    },
     syncCurrentPage() {
       const total = this.filteredRows.length;
       const maxPage = Math.max(1, Math.ceil(total / this.pageSize));
@@ -577,17 +526,14 @@ export default {
     },
     handleSearch() {
       this.currentPage = 1;
-      this.clearTableSelection();
-      this.$message.success("已按当前条件筛选高清图像调用申请");
+      this.syncCurrentPage();
     },
     handleCurrentChange(page) {
       this.currentPage = page;
-      this.clearTableSelection();
     },
     handleSizeChange(size) {
       this.pageSize = size;
       this.currentPage = 1;
-      this.clearTableSelection();
       this.syncCurrentPage();
     },
     openCreateDialog() {
@@ -651,6 +597,9 @@ export default {
         }
       });
     },
+    handleView(record) {
+      this.openEditDialog(record);
+    },
     closeMainDialog() {
       this.dialogVisible = false;
     },
@@ -696,10 +645,25 @@ export default {
 
         this.currentPage = 1;
         this.syncCurrentPage();
-        this.clearTableSelection();
         this.closeMainDialog();
         this.$message.success("申请表已保存，可继续进入审批流程");
       });
+    },
+    async removeRow(record) {
+      if (!record || !record.requestNo) {
+        return;
+      }
+      try {
+        await this.$confirm(`确定删除 ${record.requestNo} 吗？`, "提示", {
+          type: "warning"
+        });
+      } catch (error) {
+        return;
+      }
+
+      this.rows = this.rows.filter((item) => item.requestNo !== record.requestNo);
+      this.syncCurrentPage();
+      this.$message.success("申请记录已删除");
     },
     removeSelected() {
       if (!this.selectedRequestNos.length) {
@@ -761,83 +725,103 @@ export default {
 
 <style scoped>
 .image-apply-page {
-  min-height: calc(100vh - 84px);
-  padding: 4px;
-  background: #f2f5fa;
+  padding: 15px;
+  background: #eef4fb;
   box-sizing: border-box;
 }
 
-.image-apply-card,
+.image-apply-filter-card,
+.image-apply-table-card,
 .image-request-items,
 .image-list-select__block {
-  border: 1px solid #dbe4ee;
-  border-radius: 4px;
+  border: 1px solid #d9e1ec;
+  border-radius: 10px;
   background: #ffffff;
 }
 
-.image-apply-card /deep/ .el-card__body {
-  padding: 10px 6px 8px;
+.image-apply-filter-card,
+.image-apply-table-card {
+  margin-bottom: 16px;
 }
 
-.image-apply-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 10px;
+.image-apply-filter-card /deep/ .el-card__body,
+.image-apply-table-card /deep/ .el-card__body {
+  padding: 18px 20px;
 }
 
-.image-apply-toolbar__actions {
+.image-apply-filter-form {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.image-apply-toolbar__filters {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  flex: 1;
   flex-wrap: wrap;
-  gap: 10px 0;
+  gap: 12px 0;
 }
 
-.image-apply-toolbar__filters /deep/ .el-form-item {
+.image-apply-filter-form /deep/ .el-form-item {
   margin-bottom: 0;
-  margin-left: 12px;
+  margin-right: 14px;
 }
 
-.image-apply-toolbar__filters /deep/ .el-form-item__label {
-  padding-right: 8px;
-  color: #2c3f57;
+.image-apply-filter-form /deep/ .el-form-item__label {
+  padding-right: 10px;
+  color: #17365d;
   font-weight: 600;
 }
 
-.image-apply-toolbar__filters /deep/ .el-input,
-.image-apply-toolbar__filters /deep/ .el-select {
-  width: 208px;
+.image-apply-filter-form /deep/ .el-input,
+.image-apply-filter-form /deep/ .el-select {
+  width: 210px;
+}
+
+.image-apply-filter-form__submit {
+  margin-right: 0;
+}
+
+.image-apply-table-card__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.image-apply-table-card__summary {
+  flex: 1;
+  min-width: 260px;
+  color: #667085;
+  line-height: 1.6;
+}
+
+.image-apply-table-wrap {
+  overflow-x: auto;
 }
 
 .image-apply-table /deep/ th {
-  background: #ffffff;
-  color: #2c3f57;
-  font-weight: 700;
+  background: #f7faff;
+  color: #17365d;
 }
 
 .image-apply-table /deep/ td,
 .image-apply-table /deep/ th {
-  padding: 12px 0;
+  padding: 10px 0;
 }
 
-.image-apply-table /deep/ .el-table__empty-block {
-  min-height: 480px;
+.image-apply-table {
+  /* min-width: 1600px; */
+}
+
+.image-apply-table-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
 }
 
 .image-apply-pagination {
   display: flex;
   justify-content: flex-end;
-  padding-top: 10px;
+  margin-top: 16px;
 }
 
 .image-apply-pagination /deep/ .el-pagination {
@@ -899,6 +883,11 @@ export default {
   font-weight: 600;
 }
 
+.image-request-form /deep/ .el-input,
+.image-request-form /deep/ .el-select {
+  width: 100%;
+}
+
 .image-request-items {
   padding: 0;
 }
@@ -930,7 +919,7 @@ export default {
 }
 
 .image-request-items__table /deep/ .el-table__empty-block {
-  min-height: 380px;
+  max-height: 280px;
 }
 
 .image-column-check {
@@ -1031,53 +1020,49 @@ export default {
 }
 
 @media (max-width: 1200px) {
-  .image-apply-toolbar {
+  .image-apply-table-card__toolbar {
     flex-direction: column;
-    align-items: stretch;
+    align-items: flex-start;
   }
 
-  .image-apply-toolbar__filters {
-    justify-content: flex-start;
-  }
-
-  .image-apply-toolbar__filters /deep/ .el-form-item {
-    margin-left: 0;
-    margin-right: 12px;
+  .image-apply-filter-form {
+    display: block;
   }
 }
 
 @media (max-width: 768px) {
   .image-apply-page {
-    padding: 0;
+    padding: 12px;
   }
 
-  .image-apply-card /deep/ .el-card__body {
-    padding: 10px;
+  .image-apply-filter-card /deep/ .el-card__body,
+  .image-apply-table-card /deep/ .el-card__body {
+    padding: 14px;
   }
 
-  .image-apply-toolbar__actions {
-    width: 100%;
-  }
-
-  .image-apply-toolbar__actions .el-button {
-    flex: 1;
-  }
-
-  .image-apply-toolbar__filters {
+  .image-apply-filter-form {
     display: block;
     width: 100%;
   }
 
-  .image-apply-toolbar__filters /deep/ .el-form-item {
+  .image-apply-filter-form /deep/ .el-form-item {
     display: block;
     width: 100%;
     margin: 0 0 12px;
   }
 
-  .image-apply-toolbar__filters /deep/ .el-form-item__content,
-  .image-apply-toolbar__filters /deep/ .el-input,
-  .image-apply-toolbar__filters /deep/ .el-select {
+  .image-apply-filter-form /deep/ .el-form-item__content,
+  .image-apply-filter-form /deep/ .el-input,
+  .image-apply-filter-form /deep/ .el-select {
     width: 100%;
+  }
+
+  .image-apply-table-actions {
+    flex-direction: column;
+  }
+
+  .image-apply-table-card__summary {
+    min-width: 100%;
   }
 
   .image-request-form__grid {

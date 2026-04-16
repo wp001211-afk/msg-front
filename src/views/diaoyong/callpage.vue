@@ -1,6 +1,6 @@
 <template>
-    <div class="collection-call-page">
-        <el-card shadow="never" class="call-header-card">
+    <div :class="['collection-call-page', { 'collection-call-page--embedded': embedded }]">
+        <el-card v-if="showHeader" shadow="never" class="call-header-card">
             <div class="call-header">
                 <div class="call-header__title">调用申请</div>
                 <div class="call-header__actions">
@@ -16,7 +16,7 @@
             </div>
         </el-card>
 
-        <el-card shadow="never" class="step-card">
+        <el-card v-if="showStepCard" shadow="never" class="step-card">
             <el-steps :active="activeStep" finish-status="success" align-center>
                 <el-step v-for="item in steps" :key="item" :title="item" />
             </el-steps>
@@ -27,13 +27,24 @@
                 <el-card shadow="never" class="panel-card info-card">
                     <div slot="header" class="panel-title">调用信息</div>
                     <el-form :model="form" label-width="80px" class="call-form">
-                        <!-- Row 1: 调用单号 | 单位/个人 | 调用单位 | 调用人 -->
+                        <!-- Row 1: 调用单号 | 馆内/外 -->
                         <el-row :gutter="14">
                             <el-col :span="12">
                                 <el-form-item label="调用单号">
                                     <el-input v-model="form.recordNo" disabled placeholder="系统自动生成" />
                                 </el-form-item>
                             </el-col>
+                            <el-col :span="12">
+                                <el-form-item label="馆内/外">
+                                    <el-select v-model="form.requestType" :disabled="isViewMode" placeholder="请选择"
+                                        style="width:100%" @change="handleRequestTypeChange">
+                                        <el-option label="馆内" value="inside" />
+                                        <el-option label="馆外" value="outside" />
+                                    </el-select>
+                                </el-form-item>
+                            </el-col>
+                        </el-row>
+                        <el-row :gutter="14">
                             <el-col :span="12">
                                 <el-form-item label="单位/个人">
                                     <el-select v-model="form.unitType" :disabled="isViewMode" placeholder="请选择"
@@ -43,34 +54,32 @@
                                     </el-select>
                                 </el-form-item>
                             </el-col>
-                        </el-row>
-                        <el-row :gutter="14">
                             <el-col :span="12">
                                 <el-form-item label="调用单位">
                                     <el-input v-model="form.callingUnit" :disabled="isViewMode" placeholder="请选调用单位" />
                                 </el-form-item>
                             </el-col>
+                        </el-row>
+                        <el-row :gutter="14">
                             <el-col :span="12">
                                 <el-form-item label="调用人">
                                     <el-input v-model="form.caller" :disabled="isViewMode" placeholder="调用人" />
                                 </el-form-item>
                             </el-col>
-                        </el-row>
-                        <!-- Row 2: 经办人 | 调用时间 | 预计入库时间 -->
-                        <el-row :gutter="14">
                             <el-col :span="12">
                                 <el-form-item label="经办人">
                                     <el-input v-model="form.handler" :disabled="isViewMode" placeholder="经办人" />
                                 </el-form-item>
                             </el-col>
+                        </el-row>
+                        <!-- Row 2: 调用时间 | 预计入库时间 -->
+                        <el-row :gutter="14">
                             <el-col :span="12">
                                 <el-form-item label="调用时间">
                                     <el-date-picker v-model="form.callTime" type="datetime" :disabled="isViewMode"
                                         placeholder="请选择调用时间" style="width:100%" value-format="yyyy-MM-dd HH:mm:ss" />
                                 </el-form-item>
                             </el-col>
-                        </el-row>
-                        <el-row :gutter="14">
                             <el-col :span="12">
                                 <el-form-item label="预计入库">
                                     <el-date-picker v-model="form.expectedInTime" type="datetime" :disabled="isViewMode"
@@ -103,9 +112,9 @@
                             <span v-if="selectedListName" class="list-source">来源清单：{{ selectedListName }}</span>
                         </div>
                         <div v-if="!isViewMode" class="list-header__actions">
-                            <el-button size="small" type="primary" plain @click="goCollectionSearch">
+                            <!-- <el-button size="small" type="primary" plain @click="goCollectionSearch">
                                 从查询页添加
-                            </el-button>
+                            </el-button> -->
                             <el-button size="small" @click="openListDialog">
                                 从清单选择
                             </el-button>
@@ -228,22 +237,37 @@ import {
     collectionCallDetail
 } from "@/api/yewu/sumapi";
 
-const DEFAULT_ATTACHMENTS = [
+const INSIDE_ATTACHMENTS = [
+    { key: "request", name: "调用申请函", desc: "上传签字或盖章后的馆内调用申请函。", status: "待上传" },
+    { key: "note", name: "馆内流转说明", desc: "可补充上传流转说明或交接记录。", status: "待上传" }
+];
+
+const OUTSIDE_ATTACHMENTS = [
     { key: "request", name: "调用申请函", desc: "上传签字或盖章后的调用申请函。", status: "待上传" },
     { key: "agreement", name: "调用协议", desc: "审批通过后补充上传调用协议。", status: "待上传" },
     { key: "insurance", name: "保险材料", desc: "可上传保单或承保书面说明。", status: "待上传" }
 ];
 
-const DEFAULT_TIMELINE = [
+const INSIDE_TIMELINE = [
+    { title: "申请创建", desc: "馆内调用申请单已保存，待补齐附件。", status: "done" },
+    { title: "待馆部审批", desc: "等待馆部领导审核调用必要性与时间安排。", status: "active" },
+    { title: "通知库房", desc: "审批通过后同步库房安排出入库流转。", status: "pending" }
+];
+
+const OUTSIDE_TIMELINE = [
     { title: "申请创建", desc: "调用申请单已保存，待补齐附件。", status: "done" },
     { title: "待馆部审批", desc: "等待馆部领导审核调用必要性与时间安排。", status: "active" },
     { title: "待上传协议", desc: "审批通过后上传外借协议和保险资料。", status: "pending" }
 ];
 
+const INSIDE_STEPS = ["填写申请", "选择调用清单", "上传附件", "提交审批", "通知库房"];
+const OUTSIDE_STEPS = ["填写申请", "选择调用清单", "上传附件", "提交审批", "上传协议与保单", "通知库房"];
+
 function createEmptyForm() {
     return {
         id: null,
         recordNo: "",
+        requestType: "inside",
         unitType: "unit",
         callingUnit: "",
         caller: "",
@@ -257,12 +281,18 @@ function createEmptyForm() {
     };
 }
 
-function cloneDefaultAttachments() {
-    return DEFAULT_ATTACHMENTS.map((item) => ({ ...item }));
+function buildStepsByRequestType(type) {
+    return (type === "inside" ? INSIDE_STEPS : OUTSIDE_STEPS).slice();
 }
 
-function cloneDefaultTimeline() {
-    return DEFAULT_TIMELINE.map((item) => ({ ...item }));
+function buildAttachmentsByRequestType(type) {
+    var source = type === "inside" ? INSIDE_ATTACHMENTS : OUTSIDE_ATTACHMENTS;
+    return source.map((item) => ({ ...item }));
+}
+
+function buildTimelineByRequestType(type) {
+    var source = type === "inside" ? INSIDE_TIMELINE : OUTSIDE_TIMELINE;
+    return source.map((item) => ({ ...item }));
 }
 
 function normalizeInventoryRows(rows) {
@@ -314,6 +344,32 @@ function normalizeDetailRows(source) {
 
 export default {
     name: "CollectionCall",
+    props: {
+        recordId: {
+            type: [String, Number],
+            default: ""
+        },
+        recordNoValue: {
+            type: String,
+            default: ""
+        },
+        mode: {
+            type: String,
+            default: ""
+        },
+        showHeader: {
+            type: Boolean,
+            default: true
+        },
+        showStepCard: {
+            type: Boolean,
+            default: true
+        },
+        embedded: {
+            type: Boolean,
+            default: false
+        }
+    },
     data() {
         return {
             isViewMode: false,
@@ -322,7 +378,7 @@ export default {
             listLoading: false,
             detailLoading: false,
             activeStep: 2,
-            steps: ["填写申请", "选择调用清单", "上传附件", "提交审批", "上传协议与保单", "通知库房"],
+            steps: buildStepsByRequestType("inside"),
             form: createEmptyForm(),
             selectedListId: null,
             selectedCollections: [],
@@ -333,11 +389,32 @@ export default {
             currentListDetails: [],
             collectionLists: [],
             detailCacheMap: {},
-            attachments: cloneDefaultAttachments(),
-            timeline: cloneDefaultTimeline()
+            attachments: buildAttachmentsByRequestType("inside"),
+            timeline: buildTimelineByRequestType("inside")
         };
     },
     computed: {
+        resolvedMode() {
+            if (this.mode) {
+                return this.mode;
+            }
+            return ((this.$route && this.$route.query) || {}).mode || "";
+        },
+        resolvedRecordId() {
+            if (this.recordId !== "" && this.recordId !== null && this.recordId !== undefined) {
+                return this.recordId;
+            }
+            return ((this.$route && this.$route.query) || {}).id || "";
+        },
+        resolvedRecordNo() {
+            if (this.recordNoValue) {
+                return this.recordNoValue;
+            }
+            return ((this.$route && this.$route.query) || {}).record || "";
+        },
+        contextSignature() {
+            return [this.resolvedMode || "", this.resolvedRecordId || "", this.resolvedRecordNo || ""].join("|");
+        },
         selectedListName() {
             const matched = this.collectionLists.find((item) => String(item.id) === String(this.selectedListId));
             return matched ? matched.name : (this.form.selectedInventoryName || "");
@@ -347,17 +424,44 @@ export default {
             return this.collectionLists.slice(start, start + this.listPageSize);
         }
     },
-    created() {
-        this.initPage();
+    watch: {
+        contextSignature: {
+            immediate: true,
+            handler() {
+                this.initPage();
+            }
+        }
     },
     methods: {
+        resetPageState() {
+            this.isViewMode = false;
+            this.recordNo = "";
+            this.saveLoading = false;
+            this.listLoading = false;
+            this.detailLoading = false;
+            this.form = createEmptyForm();
+            this.selectedListId = null;
+            this.selectedCollections = [];
+            this.listDialogVisible = false;
+            this.listPage = 1;
+            this.listPageSize = 2;
+            this.currentDialogListId = "";
+            this.currentListDetails = [];
+            this.collectionLists = [];
+            this.detailCacheMap = {};
+            this.steps = buildStepsByRequestType(this.form.requestType);
+            this.attachments = buildAttachmentsByRequestType(this.form.requestType);
+            this.timeline = buildTimelineByRequestType(this.form.requestType);
+        },
         async initPage() {
-            const { mode, record, id } = this.$route.query || {};
-            this.isViewMode = mode === "view";
-            this.recordNo = record || "";
+            const recordId = this.resolvedRecordId;
+            const recordNo = this.resolvedRecordNo;
+            this.resetPageState();
+            this.isViewMode = this.resolvedMode === "view";
+            this.recordNo = recordNo || "";
             await this.loadCollectionLists();
-            if (id || this.recordNo) {
-                await this.loadDraftDetail({ id: id || undefined, recordNo: this.recordNo || undefined });
+            if (recordId || this.recordNo) {
+                await this.loadDraftDetail({ id: recordId || undefined, recordNo: this.recordNo || undefined });
                 return;
             }
             if (!this.currentDialogListId && this.collectionLists.length) {
@@ -387,10 +491,9 @@ export default {
                     ...data
                 };
                 this.recordNo = this.form.recordNo || "";
+                this.syncRequestTypePresentation(this.form.requestType);
                 this.selectedListId = data.selectedInventoryId || null;
                 this.currentDialogListId = this.selectedListId || this.currentDialogListId;
-                this.attachments = cloneDefaultAttachments();
-                this.timeline = cloneDefaultTimeline();
                 if (this.selectedListId) {
                     await this.applySelectedList(this.selectedListId);
                 } else {
@@ -455,6 +558,15 @@ export default {
                 }
             });
         },
+        handleRequestTypeChange(value) {
+            this.syncRequestTypePresentation(value);
+        },
+        syncRequestTypePresentation(type) {
+            var targetType = type || "inside";
+            this.steps = buildStepsByRequestType(targetType);
+            this.attachments = buildAttachmentsByRequestType(targetType);
+            this.timeline = buildTimelineByRequestType(targetType);
+        },
         async saveDraft() {
             if (!this.selectedListId) {
                 this.$message.warning("请先选择调用清单");
@@ -464,6 +576,7 @@ export default {
             const payload = {
                 id: this.form.id,
                 recordNo: this.form.recordNo,
+                requestType: this.form.requestType,
                 unitType: this.form.unitType,
                 callingUnit: this.form.callingUnit,
                 caller: this.form.caller,
@@ -477,6 +590,7 @@ export default {
             };
 
             this.saveLoading = true;
+            this.$emit("saving-change", true);
             try {
                 const request = payload.id ? collectionCallUpdate : collectionCallSave;
                 const res = await request(payload);
@@ -490,17 +604,28 @@ export default {
                     this.recordNo = data.recordNo || this.recordNo;
                     this.selectedListId = data.selectedInventoryId || this.selectedListId;
                     this.currentDialogListId = this.selectedListId || this.currentDialogListId;
-                    this.$router.replace({
-                        path: this.$route.path,
-                        query: {
-                            id: data.id,
-                            record: data.recordNo
-                        }
-                    });
+                    if (!this.embedded && this.$route && this.$route.path) {
+                        this.$router.replace({
+                            path: this.$route.path,
+                            query: {
+                                id: data.id,
+                                record: data.recordNo
+                            }
+                        });
+                    }
                 }
                 this.$message.success((res && res.msg) || "草稿已保存");
+                this.$emit("saved", {
+                    data: { ...this.form },
+                    response: res
+                });
+                return {
+                    data: { ...this.form },
+                    response: res
+                };
             } finally {
                 this.saveLoading = false;
+                this.$emit("saving-change", false);
             }
         },
         submitApply() {
@@ -583,6 +708,11 @@ export default {
 .collection-call-page {
     padding: 16px;
     background: #eef4fb;
+}
+
+.collection-call-page--embedded {
+    padding: 0;
+    background: transparent;
 }
 
 .call-header-card,
@@ -923,6 +1053,12 @@ export default {
     .call-header__actions {
         width: 100%;
         justify-content: flex-end;
+    }
+}
+
+@media (max-width: 768px) {
+    .collection-call-page--embedded .call-header__actions {
+        justify-content: flex-start;
     }
 }
 </style>

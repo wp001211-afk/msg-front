@@ -1,12 +1,17 @@
 <template>
   <div class="collection-call-archive-page">
-    
-
     <el-card class="archive-filter-card" shadow="never">
       <el-form :inline="true" :model="filters" class="archive-filter-form" @submit.native.prevent>
         <el-form-item label="单号">
           <el-input v-model.trim="filters.recordNo" clearable placeholder="单号 / 关键字"
             @keyup.enter.native="handleSearch" />
+        </el-form-item>
+
+        <el-form-item label="馆内/外">
+          <el-select v-model="filters.requestType" clearable placeholder="馆内/外">
+            <el-option label="馆内" value="inside" />
+            <el-option label="馆外" value="outside" />
+          </el-select>
         </el-form-item>
 
         <el-form-item label="单位/个人">
@@ -38,11 +43,14 @@
 
     <el-card class="archive-table-card" shadow="never">
       <div class="archive-table-card__toolbar">
-        当前命中 {{ total }} 条记录，可直接跳转查看调用详情。
+        <div class="archive-table-card__toolbar-text">
+          当前命中 {{ total }} 条记录，可直接新增、查看并维护调用信息。
+        </div>
+        <el-button type="primary" icon="el-icon-plus" @click="openCreateDialog">新增</el-button>
       </div>
 
       <div class="archive-table-wrap">
-        <el-table v-loading="loading" :data="rows" style="height: calc(100vh - 342px)" empty-text="暂无调用记录">
+        <el-table v-loading="loading" :data="rows" style="height: calc(100vh - 362px)" empty-text="暂无调用记录">
           <el-table-column label="序号" width="72" align="center" fixed="left">
             <template slot-scope="scope">
               {{ (currentPage - 1) * pageSize + scope.$index + 1 }}
@@ -50,6 +58,14 @@
           </el-table-column>
 
           <el-table-column prop="recordNo" label="单号" min-width="190" show-overflow-tooltip />
+
+          <el-table-column label="馆内/外" width="100" align="center">
+            <template slot-scope="scope">
+              <el-tag :type="scope.row.requestType === 'inside' ? 'primary' : 'warning'" effect="plain">
+                {{ requestTypeLabel(scope.row.requestType) }}
+              </el-tag>
+            </template>
+          </el-table-column>
 
           <el-table-column label="单位/个人" width="110" align="center">
             <template slot-scope="scope">
@@ -78,10 +94,11 @@
 
           <el-table-column prop="updateTime" label="最近更新" width="170" align="center" />
 
-          <el-table-column label="操作" align="center" fixed="right">
+          <el-table-column label="操作" align="center" width="170" fixed="right">
             <template slot-scope="scope">
               <div class="archive-table-actions">
-                <el-button size="mini" type="primary" @click="goView(scope.row)">查看</el-button>
+                <el-button size="mini" type="primary" @click="openViewDialog(scope.row)">查看</el-button>
+                <el-button size="mini" type="danger" plain @click="handleDelete(scope.row)">删除</el-button>
               </div>
             </template>
           </el-table-column>
@@ -94,20 +111,38 @@
           @current-change="handleCurrentChange" @size-change="handleSizeChange" />
       </div>
     </el-card>
+
+    <el-dialog :title="editorDialogTitle" :visible.sync="editorDialogVisible" width="1600px" top="3vh"
+      :close-on-click-modal="false" append-to-body destroy-on-close class="archive-editor-dialog"
+      @closed="handleEditorClosed">
+      <call-page v-if="editorDialogVisible" ref="callEditor" :record-id="editorDialogRecordId"
+        :record-no-value="editorDialogRecordNo" mode="edit" :show-header="false" :show-step-card="true"
+        :embedded="true" @saved="handleDialogSaved" @saving-change="handleEditorSavingChange" />
+
+      <span slot="footer" class="archive-editor-dialog__footer">
+        <el-button @click="editorDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="dialogSaveLoading" @click="handleDialogSave">
+          {{ editorDialogRecordId ? "保存修改" : "保存" }}
+        </el-button>
+      </span>
+    </el-dialog>
   </div>
 </template>
 
 <script>
-import { collectionCallList } from "@/api/yewu/sumapi";
-
-const CALL_APPLY_ROUTE = "/diaoyong/callpage";
+import { collectionCallDelete, collectionCallList } from "@/api/yewu/sumapi";
+import CallPage from "./callpage.vue";
 
 export default {
   name: "CollectionCallArchive",
+  components: {
+    CallPage
+  },
   data() {
     return {
       filters: {
         recordNo: "",
+        requestType: "",
         unitType: "",
         approvalStatus: "",
         callingUnit: ""
@@ -117,13 +152,24 @@ export default {
       total: 0,
       currentPage: 1,
       pageSize: 8,
-      pageSizes: [8, 16, 24]
+      pageSizes: [8, 16, 24],
+      editorDialogVisible: false,
+      editorDialogTitle: "新增调用申请",
+      editorDialogRecordId: "",
+      editorDialogRecordNo: "",
+      dialogSaveLoading: false
     };
   },
   created() {
     this.fetchList();
   },
   methods: {
+    requestTypeLabel(type) {
+      return {
+        inside: "馆内",
+        outside: "馆外"
+      }[type] || "--";
+    },
     unitTypeLabel(type) {
       return {
         unit: "单位",
@@ -156,7 +202,10 @@ export default {
           pageSize: this.pageSize,
           ...this.filters
         });
-        this.rows = (res && res.rows) || [];
+        this.rows = ((res && res.rows) || []).map((item) => ({
+          ...item,
+          requestType: item.requestType || "inside"
+        }));
         this.total = res && res.total !== undefined ? res.total : this.rows.length;
       } catch (error) {
         this.rows = [];
@@ -177,11 +226,53 @@ export default {
       this.currentPage = 1;
       this.fetchList();
     },
-    goView(record) {
-      this.$router.push({
-        path: CALL_APPLY_ROUTE,
-        query: { mode: "view", id: record.id, record: record.recordNo, from: "archive" }
-      });
+    openCreateDialog() {
+      this.editorDialogTitle = "新增调用申请";
+      this.editorDialogRecordId = "";
+      this.editorDialogRecordNo = "";
+      this.editorDialogVisible = true;
+    },
+    openViewDialog(record) {
+      this.editorDialogTitle = "查看/编辑调用信息";
+      this.editorDialogRecordId = (record && record.id) || "";
+      this.editorDialogRecordNo = (record && record.recordNo) || "";
+      this.editorDialogVisible = true;
+    },
+    async handleDialogSave() {
+      if (!this.$refs.callEditor) {
+        return;
+      }
+      await this.$refs.callEditor.saveDraft();
+    },
+    handleDialogSaved() {
+      this.editorDialogVisible = false;
+      this.fetchList();
+    },
+    handleEditorSavingChange(loading) {
+      this.dialogSaveLoading = loading;
+    },
+    handleEditorClosed() {
+      this.dialogSaveLoading = false;
+      this.editorDialogTitle = "新增调用申请";
+      this.editorDialogRecordId = "";
+      this.editorDialogRecordNo = "";
+    },
+    async handleDelete(record) {
+      const targetNo = (record && record.recordNo) || "当前记录";
+      try {
+        await this.$confirm(`确定删除 ${targetNo} 吗？`, "提示", {
+          type: "warning"
+        });
+        await collectionCallDelete({
+          id: record && record.id,
+          recordNo: record && record.recordNo
+        });
+        this.$message.success("删除成功");
+        if (this.rows.length === 1 && this.currentPage > 1) {
+          this.currentPage -= 1;
+        }
+        this.fetchList();
+      } catch (error) { }
     }
   }
 };
@@ -315,9 +406,19 @@ export default {
 }
 
 .archive-table-card__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
   margin-bottom: 12px;
   color: #667085;
   line-height: 1.6;
+}
+
+.archive-table-card__toolbar-text {
+  flex: 1;
+  min-width: 260px;
 }
 
 .archive-table-wrap {
@@ -354,6 +455,22 @@ export default {
 
 .archive-table-card__pagination /deep/ .el-pagination {
   padding: 0;
+}
+
+.archive-editor-dialog /deep/ .el-dialog {
+  border-radius: 10px;
+}
+
+.archive-editor-dialog /deep/ .el-dialog__body {
+  padding: 16px 20px 10px;
+  max-height: calc(100vh - 180px);
+  overflow-y: auto;
+}
+
+.archive-editor-dialog__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
 }
 
 @media (max-width: 1400px) {
@@ -413,6 +530,10 @@ export default {
 
   .archive-table-actions {
     flex-direction: column;
+  }
+
+  .archive-table-card__toolbar-text {
+    min-width: 100%;
   }
 }
 </style>

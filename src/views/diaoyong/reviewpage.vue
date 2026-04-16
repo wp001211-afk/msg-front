@@ -82,7 +82,7 @@
           <el-table-column label="操作" align="center" fixed="right">
             <template slot-scope="scope">
               <div class="review-table-actions">
-                <el-button size="mini" type="primary" @click="goView(scope.row)">查看</el-button>
+                <el-button size="mini" type="primary" @click="openReviewDialog(scope.row)">审批</el-button>
               </div>
             </template>
           </el-table-column>
@@ -95,16 +95,38 @@
           @current-change="handleCurrentChange" @size-change="handleSizeChange" />
       </div>
     </el-card>
+
+    <el-dialog :title="reviewDialogTitle" :visible.sync="reviewDialogVisible" width="1600px" top="3vh"
+      :close-on-click-modal="false" append-to-body destroy-on-close class="review-editor-dialog"
+      @closed="handleReviewDialogClosed">
+      <call-page v-if="reviewDialogVisible" ref="callReview" :record-id="reviewDialogRecordId"
+        :record-no-value="reviewDialogRecordNo" mode="view" :show-header="false" :show-step-card="true"
+        :embedded="true" />
+
+      <span slot="footer" class="review-editor-dialog__footer">
+        <el-button @click="reviewDialogVisible = false">关闭</el-button>
+        <el-button type="danger" plain :loading="reviewActionLoading && reviewActionType === 'reject'"
+          @click="submitReview('draft')">
+          退回
+        </el-button>
+        <el-button type="primary" :loading="reviewActionLoading && reviewActionType === 'approve'"
+          @click="submitReview('approved')">
+          通过
+        </el-button>
+      </span>
+    </el-dialog>
   </div>
 </template>
 
 <script>
-import { collectionCallList } from "@/api/yewu/sumapi";
-
-const CALL_APPLY_ROUTE = "/diaoyong/callpage";
+import { collectionCallList, collectionCallUpdate } from "@/api/yewu/sumapi";
+import CallPage from "./callpage.vue";
 
 export default {
   name: "CollectionCallReview",
+  components: {
+    CallPage
+  },
   data() {
     return {
       filters: {
@@ -118,7 +140,13 @@ export default {
       total: 0,
       currentPage: 1,
       pageSize: 8,
-      pageSizes: [8, 16, 24]
+      pageSizes: [8, 16, 24],
+      reviewDialogVisible: false,
+      reviewDialogTitle: "调用信息审核",
+      reviewDialogRecordId: "",
+      reviewDialogRecordNo: "",
+      reviewActionLoading: false,
+      reviewActionType: ""
     };
   },
   created() {
@@ -178,11 +206,75 @@ export default {
       this.currentPage = 1;
       this.fetchList();
     },
-    goView(record) {
-      this.$router.push({
-        path: CALL_APPLY_ROUTE,
-        query: { mode: "view", id: record.id, record: record.recordNo, from: "review" }
-      });
+    openReviewDialog(record) {
+      this.reviewDialogTitle = "调用信息审核";
+      this.reviewDialogRecordId = (record && record.id) || "";
+      this.reviewDialogRecordNo = (record && record.recordNo) || "";
+      this.reviewDialogVisible = true;
+    },
+    handleReviewDialogClosed() {
+      this.reviewDialogTitle = "调用信息审核";
+      this.reviewDialogRecordId = "";
+      this.reviewDialogRecordNo = "";
+      this.reviewActionLoading = false;
+      this.reviewActionType = "";
+    },
+    getReviewPayload(nextStatus) {
+      const child = this.$refs.callReview;
+      if (!child || !child.form) {
+        return null;
+      }
+
+      const form = child.form || {};
+      return {
+        id: form.id || this.reviewDialogRecordId,
+        recordNo: form.recordNo || this.reviewDialogRecordNo,
+        unitType: form.unitType,
+        callingUnit: form.callingUnit,
+        caller: form.caller,
+        handler: form.handler,
+        callTime: form.callTime,
+        expectedInTime: form.expectedInTime,
+        reason: form.reason,
+        remarks: form.remarks,
+        selectedInventoryId: child.selectedListId,
+        approvalStatus: nextStatus
+      };
+    },
+    async submitReview(nextStatus) {
+      const payload = this.getReviewPayload(nextStatus);
+      if (!payload || !payload.id) {
+        this.$message.warning("调用信息尚未加载完成，请稍后再试");
+        return;
+      }
+      if (!payload.selectedInventoryId) {
+        this.$message.warning("当前调用清单信息缺失，暂时无法审核");
+        return;
+      }
+
+      const isApprove = nextStatus === "approved";
+      const actionText = isApprove ? "通过" : "退回";
+      const targetNo = payload.recordNo || "当前记录";
+
+      try {
+        await this.$confirm(`确定将 ${targetNo} 审核${actionText}吗？`, "提示", {
+          type: isApprove ? "success" : "warning"
+        });
+      } catch (error) {
+        return;
+      }
+
+      this.reviewActionLoading = true;
+      this.reviewActionType = isApprove ? "approve" : "reject";
+      try {
+        await collectionCallUpdate(payload);
+        this.$message.success(isApprove ? "审核已通过" : "审核已退回");
+        this.reviewDialogVisible = false;
+        await this.fetchList();
+      } finally {
+        this.reviewActionLoading = false;
+        this.reviewActionType = "";
+      }
     }
   }
 };
@@ -373,6 +465,22 @@ export default {
 
 .review-table-card__pagination /deep/ .el-pagination {
   padding: 0;
+}
+
+.review-editor-dialog /deep/ .el-dialog {
+  border-radius: 10px;
+}
+
+.review-editor-dialog /deep/ .el-dialog__body {
+  padding: 16px 20px 10px;
+  max-height: calc(100vh - 180px);
+  overflow-y: auto;
+}
+
+.review-editor-dialog__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
 }
 
 @media (max-width: 1400px) {

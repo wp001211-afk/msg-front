@@ -130,6 +130,15 @@ export function collectionCallUpdate(data) {
     })
 }
 
+// 删除调用申请
+export function collectionCallDelete(data) {
+    return request({
+        url: '/collection/call/delete',
+        method: 'post',
+        data: data
+    })
+}
+
 // 储藏柜查询列表
 export function storageCabinetList(data) {
     return request({

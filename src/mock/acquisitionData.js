@@ -1,4 +1,5 @@
 const STORAGE_KEY = "zj-art-acquisition-projects";
+const DELETED_STORAGE_KEY = "zj-art-acquisition-projects-deleted";
 
 export const acquisitionWorkflowSteps = [
   "组建征集档案",
@@ -260,15 +261,44 @@ function writeStoredProjects(projects) {
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
 }
 
+function readDeletedCodes() {
+  if (!canUseStorage()) {
+    return [];
+  }
+
+  try {
+    const raw = window.localStorage.getItem(DELETED_STORAGE_KEY);
+    if (!raw) {
+      return [];
+    }
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (error) {
+    return [];
+  }
+}
+
+function writeDeletedCodes(codes) {
+  if (!canUseStorage()) {
+    return;
+  }
+  window.localStorage.setItem(DELETED_STORAGE_KEY, JSON.stringify(codes));
+}
+
 export function getAcquisitionProjects() {
   const merged = new Map();
+  const deletedCodes = new Set(readDeletedCodes());
 
   baseAcquisitionProjects.forEach((item) => {
-    merged.set(item.code, clone(item));
+    if (!deletedCodes.has(item.code)) {
+      merged.set(item.code, clone(item));
+    }
   });
 
   readStoredProjects().forEach((item) => {
-    merged.set(item.code, clone(item));
+    if (!deletedCodes.has(item.code)) {
+      merged.set(item.code, clone(item));
+    }
   });
 
   return Array.from(merged.values()).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
@@ -280,10 +310,29 @@ export function getAcquisitionProjectByCode(code) {
 
 export function saveAcquisitionProject(project) {
   const stored = readStoredProjects();
+  const deletedCodes = readDeletedCodes().filter((item) => item !== project.code);
   const next = stored.filter((item) => item.code !== project.code);
   next.unshift(clone(project));
   writeStoredProjects(next);
+  writeDeletedCodes(deletedCodes);
   return clone(project);
+}
+
+export function deleteAcquisitionProjects(codes) {
+  const targetCodes = Array.isArray(codes) ? codes : [codes];
+  const uniqueCodes = Array.from(new Set(targetCodes.filter(Boolean)));
+
+  if (!uniqueCodes.length) {
+    return getAcquisitionProjects();
+  }
+
+  const deletedCodeSet = new Set(readDeletedCodes());
+  uniqueCodes.forEach((item) => deletedCodeSet.add(item));
+
+  const stored = readStoredProjects().filter((item) => !deletedCodeSet.has(item.code));
+  writeStoredProjects(stored);
+  writeDeletedCodes(Array.from(deletedCodeSet));
+  return getAcquisitionProjects();
 }
 
 function createTimeline(method, stage, approvalStatus, updatedAt) {

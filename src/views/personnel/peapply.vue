@@ -1,69 +1,129 @@
 <template>
   <div class="person-access-page">
-    <el-card class="person-access-card" shadow="never">
-      <div class="person-access-toolbar">
-        <div class="person-access-toolbar__actions">
-          <el-button type="primary" @click="openCreateDialog">新增</el-button>
-          <el-button @click="removeSelected">删除</el-button>
+    <el-card class="person-access-filter-card" shadow="never">
+      <el-form :inline="true" :model="filters" class="person-access-filter-form" @submit.native.prevent>
+        <el-form-item label="单号">
+          <el-input
+            v-model.trim="filters.recordNo"
+            clearable
+            placeholder="单号 / 关键字"
+            @keyup.enter.native="handleSearch"
+          />
+        </el-form-item>
+
+        <el-form-item label="状态">
+          <el-select v-model="filters.status" clearable placeholder="状态">
+            <el-option v-for="item in statusOptions" :key="item" :label="item" :value="item" />
+          </el-select>
+        </el-form-item>
+
+        <el-form-item label="人员">
+          <el-input
+            v-model.trim="filters.personName"
+            clearable
+            placeholder="入库人员"
+            @keyup.enter.native="handleSearch"
+          />
+        </el-form-item>
+
+        <el-form-item label="事由">
+          <el-input
+            v-model.trim="filters.reason"
+            clearable
+            placeholder="事由关键词"
+            @keyup.enter.native="handleSearch"
+          />
+        </el-form-item>
+
+        <el-form-item class="person-access-filter-form__submit">
+          <el-button type="primary" icon="el-icon-search" @click="handleSearch">查询</el-button>
+        </el-form-item>
+      </el-form>
+    </el-card>
+
+    <el-card class="person-access-table-card" shadow="never">
+      <div class="person-access-table-card__toolbar">
+        <div class="person-access-table-card__summary">
+          当前命中 {{ filteredRows.length }} 条记录，可直接新增、查看并维护人员进出库申请信息。
         </div>
-
-        <el-form :inline="true" :model="filters" class="person-access-toolbar__filters" @submit.native.prevent>
-          <el-form-item label="单号">
-            <el-input v-model.trim="filters.recordNo" clearable placeholder="请输入关键字"
-              @keyup.enter.native="handleSearch" />
-          </el-form-item>
-
-          <el-form-item label="审批状态">
-            <el-select v-model="filters.status" clearable placeholder="请选择">
-              <el-option v-for="item in statusOptions" :key="item" :label="item" :value="item" />
-            </el-select>
-          </el-form-item>
-
-          <el-form-item label="事由">
-            <el-input v-model.trim="filters.reason" clearable placeholder="请输入关键字" @keyup.enter.native="handleSearch" />
-          </el-form-item>
-
-          <el-form-item class="person-access-toolbar__search">
-            <el-button type="primary" icon="el-icon-search" @click="handleSearch">查询</el-button>
-          </el-form-item>
-        </el-form>
+        <el-button type="primary" icon="el-icon-plus" @click="openCreateDialog">新增</el-button>
       </div>
 
-      <el-table ref="listTable" :data="pagedRows"  class="person-access-table" empty-text="暂无申请数据"
-        @selection-change="handleSelectionChange" style="height: calc(100vh - 282px)">
-        <el-table-column type="selection" width="52" align="center" />
+      <div class="person-access-table-wrap">
+        <el-table
+          :data="pagedRows"
+          class="person-access-table"
+          empty-text="暂无人员进出库申请"
+          style="height: calc(100vh - 352px)"
+        >
+          <el-table-column label="序号" width="72" align="center">
+            <template slot-scope="scope">
+              {{ (currentPage - 1) * pageSize + scope.$index + 1 }}
+            </template>
+          </el-table-column>
 
-        <el-table-column label="序号" width="72" align="center">
-          <template slot-scope="scope">
-            {{ (currentPage - 1) * pageSize + scope.$index + 1 }}
-          </template>
-        </el-table-column>
+          <el-table-column prop="recordNo" label="单号" min-width="210" show-overflow-tooltip />
+          <el-table-column prop="personName" label="入库人员" min-width="120" show-overflow-tooltip />
+          <el-table-column prop="reason" label="事由" min-width="260" show-overflow-tooltip />
+          <el-table-column prop="entryTime" label="进库时间" width="130" align="center" />
+          <el-table-column prop="leaveTime" label="离库时间" width="130" align="center" />
 
-        <el-table-column prop="recordNo" label="申请单号" min-width="220" show-overflow-tooltip />
-        <el-table-column prop="personName" label="入库人员" min-width="140" show-overflow-tooltip />
-        <el-table-column prop="reason" label="事由" min-width="260" show-overflow-tooltip />
-        <el-table-column prop="entryTime" label="进库时间" width="130" align="center" />
-        <el-table-column prop="leaveTime" label="离库时间" width="130" align="center" />
-        <el-table-column prop="status" label="状态" width="110" align="center" />
-      </el-table>
+          <el-table-column label="状态" width="110" align="center">
+            <template slot-scope="scope">
+              <el-tag :type="statusTagType(scope.row.status)" effect="plain">
+                {{ scope.row.status || "--" }}
+              </el-tag>
+            </template>
+          </el-table-column>
+
+          <el-table-column label="操作" width="150" align="center">
+            <template slot-scope="scope">
+              <div class="person-access-table-actions">
+                <el-button size="mini" type="primary" @click="handleView(scope.row)">查看</el-button>
+                <el-button size="mini" type="danger" plain @click="removeRow(scope.row)">删除</el-button>
+              </div>
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
 
       <div class="person-access-pagination">
-        <el-pagination :current-page="currentPage" :page-size="pageSize" :page-sizes="pageSizes"
-          :total="filteredRows.length" background layout="total, sizes, prev, pager, next, jumper"
-          @current-change="handleCurrentChange" @size-change="handleSizeChange" />
+        <el-pagination
+          :current-page="currentPage"
+          :page-size="pageSize"
+          :page-sizes="pageSizes"
+          :total="filteredRows.length"
+          background
+          layout="total, sizes, prev, pager, next, jumper"
+          @current-change="handleCurrentChange"
+          @size-change="handleSizeChange"
+        />
       </div>
     </el-card>
 
-    <el-dialog :visible.sync="createDialogVisible" :close-on-click-modal="false" :destroy-on-close="true"
-      custom-class="person-access-dialog" title="申请" top="18px" width="96%" @closed="resetCreateDialog">
+    <el-dialog
+      :visible.sync="dialogVisible"
+      :close-on-click-modal="false"
+      :destroy-on-close="true"
+      custom-class="person-access-dialog"
+      :title="dialogTitle"
+      top="18px"
+      width="96%"
+      @closed="resetDialog"
+    >
       <div class="person-access-dialog__content">
-        <el-steps :active="createDialogStep" align-center class="person-access-dialog__steps">
+        <el-steps :active="dialogStep" align-center class="person-access-dialog__steps">
           <el-step v-for="item in steps" :key="item" :title="item" />
         </el-steps>
 
         <div class="person-access-dialog__panel">
-          <el-form ref="createFormRef" :model="createForm" :rules="createFormRules" class="person-access-form"
-            label-width="84px">
+          <el-form
+            ref="createFormRef"
+            :model="createForm"
+            :rules="createFormRules"
+            class="person-access-form"
+            label-width="84px"
+          >
             <div class="person-access-form__grid">
               <el-form-item label="单号" prop="recordNo">
                 <el-input v-model="createForm.recordNo" disabled placeholder="系统自动生成" />
@@ -74,27 +134,43 @@
               </el-form-item>
 
               <el-form-item label="进库时间" prop="entryTime">
-                <el-date-picker class="person-access-date-picker" v-model="createForm.entryTime" placeholder="进库时间"
-                  type="date" value-format="yyyy-MM-dd" />
+                <el-date-picker
+                  v-model="createForm.entryTime"
+                  class="person-access-date-picker"
+                  placeholder="进库时间"
+                  type="date"
+                  value-format="yyyy-MM-dd"
+                />
               </el-form-item>
 
               <el-form-item label="离库时间" prop="leaveTime">
-                <el-date-picker class="person-access-date-picker" v-model="createForm.leaveTime" placeholder="离库时间"
-                  type="date" value-format="yyyy-MM-dd" />
+                <el-date-picker
+                  v-model="createForm.leaveTime"
+                  class="person-access-date-picker"
+                  placeholder="离库时间"
+                  type="date"
+                  value-format="yyyy-MM-dd"
+                />
               </el-form-item>
             </div>
 
             <el-form-item class="person-access-form__reason" label="事由" prop="reason">
-              <el-input v-model.trim="createForm.reason" :rows="8" maxlength="500" placeholder="事由" show-word-limit
-                type="textarea" />
+              <el-input
+                v-model.trim="createForm.reason"
+                :rows="8"
+                maxlength="500"
+                placeholder="事由"
+                show-word-limit
+                type="textarea"
+              />
             </el-form-item>
           </el-form>
         </div>
       </div>
 
       <div slot="footer" class="person-access-dialog__footer">
-        <el-button @click="closeCreateDialog">取消</el-button>
-        <el-button type="primary" @click="submitCreateForm">下一步</el-button>
+        <el-button @click="closeDialog">取消</el-button>
+        <el-button type="primary" @click="submitCreateForm">保存</el-button>
       </div>
     </el-dialog>
   </div>
@@ -116,31 +192,24 @@ export default {
       filters: {
         recordNo: "",
         status: "",
+        personName: "",
         reason: ""
       },
       rows: [],
-      selectedRecordNos: [],
       currentPage: 1,
       pageSize: 20,
       pageSizes: [20, 50, 100],
       statusOptions: personAccessStatusOptions,
-      createDialogVisible: false,
-      createDialogStep: 0,
+      dialogVisible: false,
+      dialogMode: "create",
+      dialogStep: 0,
       steps: ["填写申请表", "审批流程", "打印并上传审批表"],
       createForm: createPersonAccessForm(),
       createFormRules: {
-        personName: [
-          { required: true, message: "请输入入库人员", trigger: "blur" }
-        ],
-        entryTime: [
-          { required: true, message: "请选择进库时间", trigger: "change" }
-        ],
-        leaveTime: [
-          { required: true, message: "请选择离库时间", trigger: "change" }
-        ],
-        reason: [
-          { required: true, message: "请输入事由", trigger: "blur" }
-        ]
+        personName: [{ required: true, message: "请输入入库人员", trigger: "blur" }],
+        entryTime: [{ required: true, message: "请选择进库时间", trigger: "change" }],
+        leaveTime: [{ required: true, message: "请选择离库时间", trigger: "change" }],
+        reason: [{ required: true, message: "请输入事由", trigger: "blur" }]
       }
     };
   },
@@ -149,6 +218,7 @@ export default {
       return this.rows.filter((item) => {
         return (
           this.includes(item.recordNo, this.filters.recordNo) &&
+          this.includes(item.personName, this.filters.personName) &&
           this.includes(item.reason, this.filters.reason) &&
           this.equals(item.status, this.filters.status)
         );
@@ -157,6 +227,9 @@ export default {
     pagedRows() {
       const start = (this.currentPage - 1) * this.pageSize;
       return this.filteredRows.slice(start, start + this.pageSize);
+    },
+    dialogTitle() {
+      return this.dialogMode === "edit" ? "查看申请" : "新增申请";
     }
   },
   created() {
@@ -173,6 +246,26 @@ export default {
     equals(source, target) {
       return !target || source === target;
     },
+    statusTagType(status) {
+      if (!status) {
+        return "info";
+      }
+
+      const [draftStatus, reviewingStatus, completedStatus, returnedStatus] = this.statusOptions;
+      if (status === draftStatus) {
+        return "warning";
+      }
+      if (status === reviewingStatus) {
+        return "info";
+      }
+      if (status === completedStatus) {
+        return "success";
+      }
+      if (status === returnedStatus) {
+        return "danger";
+      }
+      return "info";
+    },
     syncCurrentPage() {
       const total = this.filteredRows.length;
       const maxPage = Math.max(1, Math.ceil(total / this.pageSize));
@@ -180,45 +273,50 @@ export default {
         this.currentPage = maxPage;
       }
     },
-    clearTableSelection() {
-      this.selectedRecordNos = [];
-      if (this.$refs.listTable) {
-        this.$refs.listTable.clearSelection();
-      }
-    },
-    handleSelectionChange(selection) {
-      this.selectedRecordNos = selection.map((item) => item.recordNo);
-    },
     handleSearch() {
       this.currentPage = 1;
-      this.clearTableSelection();
-      this.$message.success("已按当前条件筛选人员进出库申请");
+      this.syncCurrentPage();
     },
     handleCurrentChange(page) {
       this.currentPage = page;
-      this.clearTableSelection();
     },
     handleSizeChange(size) {
       this.pageSize = size;
       this.currentPage = 1;
-      this.clearTableSelection();
       this.syncCurrentPage();
     },
     openCreateDialog() {
-      this.createDialogStep = 0;
+      this.dialogMode = "create";
+      this.dialogStep = 0;
       this.createForm = createPersonAccessForm();
-      this.createDialogVisible = true;
+      this.dialogVisible = true;
       this.$nextTick(() => {
         if (this.$refs.createFormRef) {
           this.$refs.createFormRef.clearValidate();
         }
       });
     },
-    closeCreateDialog() {
-      this.createDialogVisible = false;
+    handleView(record) {
+      this.dialogMode = "edit";
+      this.dialogStep = 0;
+      this.createForm = {
+        ...createPersonAccessForm(),
+        ...record,
+        attachments: (record.attachments || []).map((item) => ({ ...item }))
+      };
+      this.dialogVisible = true;
+      this.$nextTick(() => {
+        if (this.$refs.createFormRef) {
+          this.$refs.createFormRef.clearValidate();
+        }
+      });
     },
-    resetCreateDialog() {
-      this.createDialogStep = 0;
+    closeDialog() {
+      this.dialogVisible = false;
+    },
+    resetDialog() {
+      this.dialogMode = "create";
+      this.dialogStep = 0;
       this.createForm = createPersonAccessForm();
     },
     submitCreateForm() {
@@ -236,26 +334,34 @@ export default {
           return;
         }
 
+        const previous = this.rows.find((item) => item.recordNo === this.createForm.recordNo) || {};
+        const mode = this.dialogMode;
         savePersonAccessApplication({
+          ...previous,
           ...this.createForm,
-          status: "新增"
+          status: this.createForm.status || previous.status || this.statusOptions[0]
         });
         this.currentPage = 1;
         this.loadRows();
-        this.clearTableSelection();
-        this.closeCreateDialog();
-        this.$message.success("申请表已保存，可继续进入审批流程");
+        this.closeDialog();
+        this.$message.success(mode === "edit" ? "申请信息已更新" : "申请表已保存，可继续进入审批流程");
       });
     },
-    removeSelected() {
-      if (!this.selectedRecordNos.length) {
-        this.$message.warning("请先勾选需要删除的申请");
+    async removeRow(record) {
+      if (!record || !record.recordNo) {
         return;
       }
 
-      deletePersonAccessApplications(this.selectedRecordNos);
+      try {
+        await this.$confirm(`确定删除 ${record.recordNo} 吗？`, "提示", {
+          type: "warning"
+        });
+      } catch (error) {
+        return;
+      }
+
+      deletePersonAccessApplications([record.recordNo]);
       this.loadRows();
-      this.clearTableSelection();
       this.$message.success("人员进出库申请已删除");
     }
   }
@@ -265,63 +371,72 @@ export default {
 <style scoped>
 .person-access-page {
   min-height: calc(100vh - 84px);
-  padding: 20px;
-  background: #f5f7fa;
+  padding: 15px;
+  background: #eef4fb;
   box-sizing: border-box;
 }
 
-.person-access-card {
+.person-access-filter-card,
+.person-access-table-card {
   border: 1px solid #d9e1ec;
-  border-radius: 8px;
+  border-radius: 10px;
   background: #ffffff;
 }
 
-.person-access-card /deep/ .el-card__body {
-  padding: 18px 20px 20px;
-}
-
-.person-access-toolbar {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
+.person-access-filter-card {
   margin-bottom: 16px;
 }
 
-.person-access-toolbar__actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
+.person-access-filter-card /deep/ .el-card__body,
+.person-access-table-card /deep/ .el-card__body {
+  padding: 18px 20px;
 }
 
-.person-access-toolbar__filters {
+.person-access-filter-form {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 12px 0;
   flex-wrap: wrap;
-  flex: 1;
+  gap: 12px 0;
 }
 
-.person-access-toolbar__filters /deep/ .el-form-item {
+.person-access-filter-form /deep/ .el-form-item {
   margin-bottom: 0;
-  margin-left: 12px;
+  margin-right: 14px;
 }
 
-.person-access-toolbar__filters /deep/ .el-form-item__label {
+.person-access-filter-form /deep/ .el-form-item__label {
   padding-right: 10px;
   color: #17365d;
   font-weight: 600;
 }
 
-.person-access-toolbar__filters /deep/ .el-input,
-.person-access-toolbar__filters /deep/ .el-select {
-  width: 220px;
+.person-access-filter-form /deep/ .el-input,
+.person-access-filter-form /deep/ .el-select {
+  width: 210px;
 }
 
-.person-access-toolbar__search {
-  margin-left: 4px;
+.person-access-filter-form__submit {
+  margin-right: 0;
+}
+
+.person-access-table-card__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.person-access-table-card__summary {
+  flex: 1;
+  min-width: 260px;
+  color: #667085;
+  line-height: 1.6;
+}
+
+.person-access-table-wrap {
+  overflow-x: auto;
 }
 
 .person-access-table /deep/ th {
@@ -332,6 +447,14 @@ export default {
 .person-access-table /deep/ td,
 .person-access-table /deep/ th {
   padding: 10px 0;
+}
+
+.person-access-table-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
 }
 
 .person-access-pagination {
@@ -419,17 +542,13 @@ export default {
 }
 
 @media (max-width: 1200px) {
-  .person-access-toolbar {
+  .person-access-table-card__toolbar {
     flex-direction: column;
+    align-items: flex-start;
   }
 
-  .person-access-toolbar__filters {
-    justify-content: flex-start;
-  }
-
-  .person-access-toolbar__filters /deep/ .el-form-item {
-    margin-left: 0;
-    margin-right: 12px;
+  .person-access-filter-form {
+    display: block;
   }
 }
 
@@ -438,33 +557,34 @@ export default {
     padding: 12px;
   }
 
-  .person-access-card /deep/ .el-card__body {
+  .person-access-filter-card /deep/ .el-card__body,
+  .person-access-table-card /deep/ .el-card__body {
     padding: 14px;
   }
 
-  .person-access-toolbar__actions {
-    width: 100%;
-  }
-
-  .person-access-toolbar__actions .el-button {
-    flex: 1;
-  }
-
-  .person-access-toolbar__filters {
+  .person-access-filter-form {
     display: block;
     width: 100%;
   }
 
-  .person-access-toolbar__filters /deep/ .el-form-item {
+  .person-access-filter-form /deep/ .el-form-item {
     display: block;
     width: 100%;
     margin: 0 0 12px;
   }
 
-  .person-access-toolbar__filters /deep/ .el-form-item__content,
-  .person-access-toolbar__filters /deep/ .el-input,
-  .person-access-toolbar__filters /deep/ .el-select {
+  .person-access-filter-form /deep/ .el-form-item__content,
+  .person-access-filter-form /deep/ .el-input,
+  .person-access-filter-form /deep/ .el-select {
     width: 100%;
+  }
+
+  .person-access-table-actions {
+    flex-direction: column;
+  }
+
+  .person-access-table-card__summary {
+    min-width: 100%;
   }
 
   .person-access-dialog__steps {

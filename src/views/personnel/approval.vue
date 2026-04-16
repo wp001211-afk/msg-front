@@ -1,86 +1,99 @@
 <template>
   <div class="person-access-approval-page">
-    <el-card class="person-access-approval-card" shadow="never">
-      <div class="person-access-approval-toolbar">
-        <div class="person-access-approval-toolbar__actions">
-          <el-button type="primary" @click="openSelectedRecord">审批</el-button>
-          <el-button @click="exportRows">导出</el-button>
+    <el-card class="person-access-approval-filter-card" shadow="never">
+      <el-form
+        :inline="true"
+        :model="filters"
+        class="person-access-approval-filter-form"
+        @submit.native.prevent
+      >
+        <el-form-item label="单号">
+          <el-input
+            v-model.trim="filters.recordNo"
+            clearable
+            placeholder="单号 / 关键字"
+            @keyup.enter.native="handleSearch"
+          />
+        </el-form-item>
+
+        <el-form-item label="人员">
+          <el-input
+            v-model.trim="filters.personName"
+            clearable
+            placeholder="入库人员"
+            @keyup.enter.native="handleSearch"
+          />
+        </el-form-item>
+
+        <el-form-item label="状态">
+          <el-select v-model="filters.approvalStatus" clearable placeholder="状态">
+            <el-option
+              v-for="item in approvalStatusOptions"
+              :key="item"
+              :label="item"
+              :value="item"
+            />
+          </el-select>
+        </el-form-item>
+
+        <el-form-item label="事由">
+          <el-input
+            v-model.trim="filters.reason"
+            clearable
+            placeholder="事由关键词"
+            @keyup.enter.native="handleSearch"
+          />
+        </el-form-item>
+
+        <el-form-item class="person-access-approval-filter-form__submit">
+          <el-button type="primary" icon="el-icon-search" @click="handleSearch">查询</el-button>
+        </el-form-item>
+      </el-form>
+    </el-card>
+
+    <el-card class="person-access-approval-table-card" shadow="never">
+      <div class="person-access-approval-table-card__toolbar">
+        <div class="person-access-approval-table-card__summary">
+          当前命中 {{ filteredRows.length }} 条记录。
         </div>
-
-        <el-form
-          :inline="true"
-          :model="filters"
-          class="person-access-approval-toolbar__filters"
-          @submit.native.prevent
-        >
-          <el-form-item label="单号">
-            <el-input
-              v-model.trim="filters.recordNo"
-              clearable
-              placeholder="请输入关键字"
-              @keyup.enter.native="handleSearch"
-            />
-          </el-form-item>
-
-          <el-form-item label="审批状态">
-            <el-select
-              v-model="filters.approvalStatus"
-              clearable
-              placeholder="请选择"
-            >
-              <el-option
-                v-for="item in approvalStatusOptions"
-                :key="item"
-                :label="item"
-                :value="item"
-              />
-            </el-select>
-          </el-form-item>
-
-          <el-form-item label="调用事由">
-            <el-input
-              v-model.trim="filters.reason"
-              clearable
-              placeholder="请输入关键字"
-              @keyup.enter.native="handleSearch"
-            />
-          </el-form-item>
-
-          <el-form-item class="person-access-approval-toolbar__search">
-            <el-button type="primary" icon="el-icon-search" @click="handleSearch">查询</el-button>
-          </el-form-item>
-        </el-form>
       </div>
 
-      <el-table
-        ref="listTable"
-        :data="pagedRows"
-        class="person-access-approval-table"
-        empty-text="暂无审批记录"
-        style="height: calc(100vh - 282px)"
-        @selection-change="handleSelectionChange"
-      >
-        <el-table-column type="selection" width="52" align="center" />
+      <div class="person-access-approval-table-wrap">
+        <el-table
+          :data="pagedRows"
+          class="person-access-approval-table"
+          empty-text="暂无审批记录"
+          style="height: calc(100vh - 352px)"
+        >
+          <el-table-column label="序号" width="72" align="center">
+            <template slot-scope="scope">
+              {{ (currentPage - 1) * pageSize + scope.$index + 1 }}
+            </template>
+          </el-table-column>
 
-        <el-table-column label="序号" width="72" align="center">
-          <template slot-scope="scope">
-            {{ (currentPage - 1) * pageSize + scope.$index + 1 }}
-          </template>
-        </el-table-column>
+          <el-table-column prop="recordNo" label="单号" min-width="210" show-overflow-tooltip />
+          <el-table-column prop="personName" label="入库人员" min-width="140" show-overflow-tooltip />
+          <el-table-column prop="reason" label="事由" min-width="280" show-overflow-tooltip />
+          <el-table-column prop="entryTime" label="进库时间" width="140" align="center" />
+          <el-table-column prop="leaveTime" label="离库时间" width="140" align="center" />
 
-        <el-table-column prop="recordNo" label="调用单号" min-width="220" show-overflow-tooltip />
-        <el-table-column prop="personName" label="入库人员" min-width="140" show-overflow-tooltip />
-        <el-table-column prop="reason" label="事由" min-width="240" show-overflow-tooltip />
-        <el-table-column prop="entryTime" label="进库时间" width="130" align="center" />
-        <el-table-column prop="leaveTime" label="离库时间" width="130" align="center" />
-        <el-table-column label="状态" width="120" align="center">
-          <template slot-scope="scope">
-            <el-tag :type="statusTagTypeMap[scope.row.approvalStatus] || 'info'" effect="plain">
-              {{ scope.row.approvalStatus }}
-            </el-tag>
-          </template>
-        </el-table-column>
-      </el-table>
+          <el-table-column label="状态" width="110" align="center">
+            <template slot-scope="scope">
+              <el-tag :type="approvalTagType(scope.row.approvalStatus)" effect="plain">
+                {{ scope.row.approvalStatus || "--" }}
+              </el-tag>
+            </template>
+          </el-table-column>
+
+          <el-table-column label="操作" width="120" align="center">
+            <template slot-scope="scope">
+              <div class="person-access-approval-table-actions">
+                <el-button size="mini" type="primary" @click="openApprovalDialog(scope.row)">审批</el-button>
+              </div>
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
 
       <div class="person-access-approval-pagination">
         <el-pagination
@@ -102,7 +115,7 @@
       custom-class="person-access-approval-dialog"
       title="人员进出库审批"
       top="40px"
-      width="920px"
+      width="960px"
       @closed="resetDialog"
     >
       <div v-if="activeRecord" class="person-access-approval-dialog__content">
@@ -131,7 +144,7 @@
             </el-form-item>
           </div>
 
-          <el-form-item label="当前审批状态">
+          <el-form-item label="当前状态">
             <el-input :value="activeRecord.approvalStatus" disabled />
           </el-form-item>
 
@@ -174,14 +187,14 @@ export default {
     return {
       filters: {
         recordNo: "",
-        approvalStatus: "未审核",
+        personName: "",
+        approvalStatus: "",
         reason: ""
       },
       rows: [],
-      selectedRecordNos: [],
       currentPage: 1,
-      pageSize: 20,
-      pageSizes: [20, 50, 100],
+      pageSize: 8,
+      pageSizes: [8, 16, 24],
       approvalStatusOptions: personAccessApprovalStatusOptions,
       dialogVisible: false,
       activeRecord: null,
@@ -192,12 +205,6 @@ export default {
         approvalRemark: [
           { required: true, message: "请输入审批意见", trigger: "blur" }
         ]
-      },
-      statusTagTypeMap: {
-        未审核: "warning",
-        审批中: "",
-        已通过: "success",
-        已退回: "danger"
       }
     };
   },
@@ -206,6 +213,7 @@ export default {
       return this.rows.filter((item) => {
         return (
           this.includes(item.recordNo, this.filters.recordNo) &&
+          this.includes(item.personName, this.filters.personName) &&
           this.includes(item.reason, this.filters.reason) &&
           this.equals(item.approvalStatus, this.filters.approvalStatus)
         );
@@ -230,6 +238,14 @@ export default {
     equals(source, target) {
       return !target || source === target;
     },
+    approvalTagType(status) {
+      return {
+        未审核: "warning",
+        审批中: "info",
+        已通过: "success",
+        已退回: "danger"
+      }[status] || "info";
+    },
     syncCurrentPage() {
       const total = this.filteredRows.length;
       const maxPage = Math.max(1, Math.ceil(total / this.pageSize));
@@ -237,39 +253,20 @@ export default {
         this.currentPage = maxPage;
       }
     },
-    clearTableSelection() {
-      this.selectedRecordNos = [];
-      if (this.$refs.listTable) {
-        this.$refs.listTable.clearSelection();
-      }
-    },
-    handleSelectionChange(selection) {
-      this.selectedRecordNos = selection.map((item) => item.recordNo);
-    },
     handleSearch() {
       this.currentPage = 1;
-      this.clearTableSelection();
-      this.$message.success("已按当前条件筛选人员进出库审批记录");
+      this.syncCurrentPage();
     },
     handleCurrentChange(page) {
       this.currentPage = page;
-      this.clearTableSelection();
     },
     handleSizeChange(size) {
       this.pageSize = size;
       this.currentPage = 1;
-      this.clearTableSelection();
       this.syncCurrentPage();
     },
-    openSelectedRecord() {
-      if (this.selectedRecordNos.length !== 1) {
-        this.$message.warning("请选择一条申请记录后再进行审批");
-        return;
-      }
-
-      const record = this.rows.find((item) => item.recordNo === this.selectedRecordNos[0]);
+    openApprovalDialog(record) {
       if (!record) {
-        this.$message.warning("未找到对应的审批记录");
         return;
       }
 
@@ -283,9 +280,6 @@ export default {
           this.$refs.approvalFormRef.clearValidate();
         }
       });
-    },
-    exportRows() {
-      this.$message.success("人员进出库审批列表导出任务已创建");
     },
     closeDialog() {
       this.dialogVisible = false;
@@ -301,8 +295,19 @@ export default {
         return;
       }
 
-      this.$refs.approvalFormRef.validate((valid) => {
+      this.$refs.approvalFormRef.validate(async (valid) => {
         if (!valid) {
+          return;
+        }
+
+        const isApprove = nextStatus === "已通过";
+        const actionText = isApprove ? "通过" : "退回";
+
+        try {
+          await this.$confirm(`确定将 ${this.activeRecord.recordNo} 审批${actionText}吗？`, "提示", {
+            type: isApprove ? "success" : "warning"
+          });
+        } catch (error) {
           return;
         }
 
@@ -312,9 +317,8 @@ export default {
         });
         this.currentPage = 1;
         this.loadRows();
-        this.clearTableSelection();
         this.closeDialog();
-        this.$message.success(nextStatus === "已通过" ? "审批已通过" : "审批已退回");
+        this.$message.success(isApprove ? "审批已通过" : "审批已退回");
       });
     }
   }
@@ -324,63 +328,72 @@ export default {
 <style scoped>
 .person-access-approval-page {
   min-height: calc(100vh - 84px);
-  padding: 20px;
-  background: #f5f7fa;
+  padding: 15px;
+  background: #eef4fb;
   box-sizing: border-box;
 }
 
-.person-access-approval-card {
+.person-access-approval-filter-card,
+.person-access-approval-table-card {
   border: 1px solid #d9e1ec;
-  border-radius: 8px;
+  border-radius: 10px;
   background: #ffffff;
 }
 
-.person-access-approval-card /deep/ .el-card__body {
-  padding: 18px 20px 20px;
-}
-
-.person-access-approval-toolbar {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
+.person-access-approval-filter-card {
   margin-bottom: 16px;
 }
 
-.person-access-approval-toolbar__actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
+.person-access-approval-filter-card /deep/ .el-card__body,
+.person-access-approval-table-card /deep/ .el-card__body {
+  padding: 18px 20px;
 }
 
-.person-access-approval-toolbar__filters {
+.person-access-approval-filter-form {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 12px 0;
-  flex: 1;
   flex-wrap: wrap;
+  gap: 12px 0;
 }
 
-.person-access-approval-toolbar__filters /deep/ .el-form-item {
+.person-access-approval-filter-form /deep/ .el-form-item {
   margin-bottom: 0;
-  margin-left: 12px;
+  margin-right: 14px;
 }
 
-.person-access-approval-toolbar__filters /deep/ .el-form-item__label {
+.person-access-approval-filter-form /deep/ .el-form-item__label {
   padding-right: 10px;
   color: #17365d;
   font-weight: 600;
 }
 
-.person-access-approval-toolbar__filters /deep/ .el-input,
-.person-access-approval-toolbar__filters /deep/ .el-select {
-  width: 220px;
+.person-access-approval-filter-form /deep/ .el-input,
+.person-access-approval-filter-form /deep/ .el-select {
+  width: 210px;
 }
 
-.person-access-approval-toolbar__search {
-  margin-left: 4px;
+.person-access-approval-filter-form__submit {
+  margin-right: 0;
+}
+
+.person-access-approval-table-card__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.person-access-approval-table-card__summary {
+  flex: 1;
+  min-width: 260px;
+  color: #667085;
+  line-height: 1.6;
+}
+
+.person-access-approval-table-wrap {
+  overflow-x: auto;
 }
 
 .person-access-approval-table /deep/ th {
@@ -391,6 +404,14 @@ export default {
 .person-access-approval-table /deep/ td,
 .person-access-approval-table /deep/ th {
   padding: 10px 0;
+}
+
+.person-access-approval-table-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
 }
 
 .person-access-approval-pagination {
@@ -455,17 +476,13 @@ export default {
 }
 
 @media (max-width: 1200px) {
-  .person-access-approval-toolbar {
+  .person-access-approval-table-card__toolbar {
     flex-direction: column;
+    align-items: flex-start;
   }
 
-  .person-access-approval-toolbar__filters {
-    justify-content: flex-start;
-  }
-
-  .person-access-approval-toolbar__filters /deep/ .el-form-item {
-    margin-left: 0;
-    margin-right: 12px;
+  .person-access-approval-filter-form {
+    display: block;
   }
 }
 
@@ -474,33 +491,34 @@ export default {
     padding: 12px;
   }
 
-  .person-access-approval-card /deep/ .el-card__body {
+  .person-access-approval-filter-card /deep/ .el-card__body,
+  .person-access-approval-table-card /deep/ .el-card__body {
     padding: 14px;
   }
 
-  .person-access-approval-toolbar__actions {
-    width: 100%;
-  }
-
-  .person-access-approval-toolbar__actions .el-button {
-    flex: 1;
-  }
-
-  .person-access-approval-toolbar__filters {
+  .person-access-approval-filter-form {
     display: block;
     width: 100%;
   }
 
-  .person-access-approval-toolbar__filters /deep/ .el-form-item {
+  .person-access-approval-filter-form /deep/ .el-form-item {
     display: block;
     width: 100%;
     margin: 0 0 12px;
   }
 
-  .person-access-approval-toolbar__filters /deep/ .el-form-item__content,
-  .person-access-approval-toolbar__filters /deep/ .el-input,
-  .person-access-approval-toolbar__filters /deep/ .el-select {
+  .person-access-approval-filter-form /deep/ .el-form-item__content,
+  .person-access-approval-filter-form /deep/ .el-input,
+  .person-access-approval-filter-form /deep/ .el-select {
     width: 100%;
+  }
+
+  .person-access-approval-table-actions {
+    flex-direction: column;
+  }
+
+  .person-access-approval-table-card__summary {
+    min-width: 100%;
   }
 
   .person-access-approval-form__grid {

@@ -1,520 +1,1189 @@
 <template>
-    <div class="compact-form-page"  style="padding: 20px;">
-      <PageHeaderCard
-        title="征集项目申请"
-        description="围绕征集流程重建项目申请，先组建征集档案，再根据征集方式进入对应审批与归档链路。"
-      >
-        <template slot="extra">
-          <a-button class="soft-action" @click="resetForm">重置</a-button>
-          <a-button class="violet-action" @click="saveDraftProject">保存草稿</a-button>
-          <a-button type="primary" class="ocean-action" @click="submitProject">提交申请</a-button>
-        </template>
-      </PageHeaderCard>
-  
-      <a-row :gutter="16" class="summary-row">
-        <a-col v-for="card in summaryCards" :key="card.label" :xl="6" :md="12" :xs="24">
-          <a-card class="page-card summary-card" :bordered="false">
-            <div class="summary-label">{{ card.label }}</div>
-            <div class="summary-value">{{ card.value }}</div>
-            <div class="summary-meta">{{ card.meta }}</div>
-          </a-card>
-        </a-col>
-      </a-row>
-  
-      <a-row :gutter="16">
-        <a-col :xl="17" :lg="24">
-          <a-card class="page-card" :bordered="false">
-            <a-steps :current="0" size="small" class="apply-steps">
-              <a-step v-for="step in workflowSteps" :key="step" :title="step" />
-            </a-steps>
-  
-            <a-row :gutter="14" class="form-grid">
-              <a-col :xl="12" :md="24">
-                <div class="field-label">项目名称</div>
-                <a-input v-model="form.name" placeholder="请输入项目名称" />
-              </a-col>
-              <a-col :xl="12" :md="24">
-                <div class="field-label">项目编号</div>
-                <a-input v-model="form.code" placeholder="电脑自动选择" />
-              </a-col>
-              <a-col :xl="12" :md="24">
-                <div class="field-label">项目负责人</div>
-                <a-input v-model="form.manager" placeholder="请输入项目负责人" />
-              </a-col>
-              <a-col :xl="12" :md="24">
-                <div class="field-label">征集方式</div>
-                <a-select v-model="form.method" style="width: 100%" placeholder="请选择征集方式">
-                  <a-select-option v-for="item in methodOptions" :key="item" :value="item">{{ item }}</a-select-option>
-                </a-select>
-              </a-col>
-              <a-col :span="24">
-                <div class="field-label">项目简介</div>
-                <a-textarea v-model="form.projectIntro" :rows="3" placeholder="请输入项目简介" />
-              </a-col>
-              <a-col :span="24">
-                <div class="field-label">拟捐赠单位/人简介</div>
-                <a-textarea v-model="form.donorIntro" :rows="3" placeholder="请输入拟捐赠单位/人简介" />
-              </a-col>
-              <a-col :span="24">
-                <div class="field-label">征集方案</div>
-                <a-textarea
-                  v-model="form.plan"
-                  :rows="3"
-                  :disabled="isFreeMethod"
-                  :placeholder="isFreeMethod ? '无偿捐赠流程下可不填写征集方案' : '请输入征集方案'"
-                />
-              </a-col>
-            </a-row>
-          </a-card>
-  
-          <a-card class="page-card" :bordered="false">
-            <div class="page-toolbar">
-              <div class="page-toolbar-left">
-                <div class="page-section-title">拟征集作品清单</div>
+  <div class="acquisition-create-page">
+    <el-card class="acquisition-filter-card" shadow="never">
+      <el-form :inline="true" :model="filters" class="acquisition-filter-form" @submit.native.prevent>
+        <el-form-item label="项目编号">
+          <el-input
+            v-model.trim="filters.keyword"
+            clearable
+            placeholder="项目编号 / 关键字"
+            @keyup.enter.native="handleSearch"
+          />
+        </el-form-item>
+
+        <el-form-item label="征集方式">
+          <el-select v-model="filters.method" clearable placeholder="征集方式">
+            <el-option v-for="item in methodOptions" :key="item" :label="item" :value="item" />
+          </el-select>
+        </el-form-item>
+
+        <el-form-item label="状态">
+          <el-select v-model="filters.approvalStatus" clearable placeholder="状态">
+            <el-option v-for="item in approvalStatusOptions" :key="item" :label="item" :value="item" />
+          </el-select>
+        </el-form-item>
+
+        <el-form-item label="项目负责人">
+          <el-input
+            v-model.trim="filters.manager"
+            clearable
+            placeholder="项目负责人"
+            @keyup.enter.native="handleSearch"
+          />
+        </el-form-item>
+
+        <el-form-item class="acquisition-filter-form__submit">
+          <el-button type="primary" icon="el-icon-search" @click="handleSearch">查询</el-button>
+        </el-form-item>
+      </el-form>
+    </el-card>
+
+    <el-card class="acquisition-table-card" shadow="never">
+      <div class="acquisition-table-card__toolbar">
+        <div class="acquisition-table-card__summary">
+          当前命中 {{ filteredRows.length }} 条记录，可直接新增、查看并维护征集项目信息。
+        </div>
+        <el-button type="primary" icon="el-icon-plus" @click="openCreateDialog">新增</el-button>
+      </div>
+
+      <div class="acquisition-table-wrap">
+        <el-table
+          v-loading="loading"
+          :data="pagedRows"
+          row-key="code"
+          style="height: calc(100vh - 352px)"
+          class="acquisition-table"
+          empty-text="暂无数据"
+        >
+          <el-table-column label="序号" width="72" align="center">
+            <template slot-scope="scope">
+              {{ (currentPage - 1) * pageSize + scope.$index + 1 }}
+            </template>
+          </el-table-column>
+
+          <el-table-column prop="code" label="项目编号" min-width="180" show-overflow-tooltip />
+          <el-table-column prop="name" label="项目名称" min-width="180" show-overflow-tooltip />
+
+          <el-table-column label="征集方式" width="110" align="center">
+            <template slot-scope="scope">
+              <el-tag :type="methodTagType(scope.row.method)" effect="plain">
+                {{ scope.row.method || "--" }}
+              </el-tag>
+            </template>
+          </el-table-column>
+
+          <el-table-column prop="department" label="征集部门" width="140" show-overflow-tooltip />
+          <el-table-column prop="manager" label="项目负责人" width="120" show-overflow-tooltip />
+          <el-table-column prop="currentTask" label="当前节点" min-width="280" show-overflow-tooltip />
+          <el-table-column prop="storageManager" label="库房管理员" width="130" show-overflow-tooltip />
+
+          <el-table-column label="状态" width="108" align="center">
+            <template slot-scope="scope">
+              <el-tag :type="approvalStatusTagType(scope.row.approvalStatus)" effect="plain">
+                {{ scope.row.approvalStatus || "--" }}
+              </el-tag>
+            </template>
+          </el-table-column>
+
+          <el-table-column label="操作" width="160" align="center">
+            <template slot-scope="scope">
+              <div class="acquisition-table-actions">
+                <el-button size="mini" type="primary" @click="handleView(scope.row)">查看</el-button>
+                <el-button size="mini" type="danger" plain @click="removeRow(scope.row)">删除</el-button>
               </div>
-              <div class="page-toolbar-right table-toolbar">
-                <a-button class="ocean-action" @click="addArtwork">录入</a-button>
-                <a-button class="soft-action" :disabled="!artworks.length" @click="duplicateArtwork">复制</a-button>
-                <a-button class="sunset-action" :disabled="!artworks.length" @click="removeLastArtwork">删除</a-button>
-              </div>
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
+
+      <div class="acquisition-pagination">
+        <el-pagination
+          :current-page="currentPage"
+          :page-size="pageSize"
+          :page-sizes="pageSizes"
+          :total="filteredRows.length"
+          background
+          layout="total, sizes, prev, pager, next, jumper"
+          @current-change="handleCurrentChange"
+          @size-change="handleSizeChange"
+        />
+      </div>
+    </el-card>
+
+    <el-dialog
+      :visible.sync="dialogVisible"
+      :close-on-click-modal="false"
+      custom-class="acquisition-editor-dialog"
+      :title="dialogMode === 'edit' ? '继续办理征集项目' : '征集项目申请'"
+      top="18px"
+      width="96%"
+      @closed="handleDialogClosed"
+    >
+      <div class="acquisition-editor">
+        <div class="acquisition-flow-bar">
+          <div
+            v-for="(step, index) in workflowSteps"
+            :key="step"
+            :class="['acquisition-flow-step', { 'is-active': index === dialogStepIndex, 'is-done': index < dialogStepIndex }]"
+          >
+            <span class="acquisition-flow-step__text">{{ index + 1 }}.{{ step }}</span>
+            <i v-if="index < workflowSteps.length - 1" class="el-icon-right acquisition-flow-step__arrow" />
+          </div>
+        </div>
+
+        <div class="acquisition-form-panel">
+          <el-form ref="projectForm" :model="form" :rules="formRules" class="compact-project-form" label-width="78px">
+            <el-row :gutter="42">
+              <el-col :xl="12" :lg="12" :md="24">
+                <el-form-item label="项目名称" prop="name">
+                  <el-input v-model.trim="form.name" placeholder="请输入项目名称" />
+                </el-form-item>
+              </el-col>
+
+              <el-col :xl="12" :lg="12" :md="24">
+                <el-form-item label="项目编号" prop="code">
+                  <el-input v-model="form.code" placeholder="电脑自动选择" />
+                </el-form-item>
+              </el-col>
+
+              <el-col :xl="12" :lg="12" :md="24">
+                <el-form-item label="项目负责人" prop="manager">
+                  <el-input v-model.trim="form.manager" placeholder="请输入项目负责人" />
+                </el-form-item>
+              </el-col>
+
+              <el-col :xl="12" :lg="12" :md="24">
+                <el-form-item label="征集方式" prop="method">
+                  <el-select v-model="form.method" placeholder="请选择征集方式">
+                    <el-option v-for="item in methodSelectOptions" :key="item.value" :label="item.label" :value="item.value" />
+                  </el-select>
+                </el-form-item>
+              </el-col>
+
+              <el-col :span="24">
+                <el-form-item label="项目简介" prop="projectIntro">
+                  <el-input v-model.trim="form.projectIntro" placeholder="请输入项目简介" />
+                </el-form-item>
+              </el-col>
+
+              <el-col :span="24">
+                <el-form-item label="拟捐赠单位/人简介" prop="donorIntro">
+                  <el-input v-model.trim="form.donorIntro" placeholder="请输入拟捐赠单位/人简介" />
+                </el-form-item>
+              </el-col>
+
+              <el-col :span="24">
+                <el-form-item label="征集方案" prop="plan">
+                  <el-input
+                    v-model.trim="form.plan"
+                    :disabled="isFreeMethod"
+                    :placeholder="isFreeMethod ? '无偿捐赠流程下可不填写征集方案' : '请输入征集方案'"
+                  />
+                </el-form-item>
+              </el-col>
+            </el-row>
+          </el-form>
+        </div>
+
+        <div class="acquisition-section-block">
+          <div class="acquisition-section-block__header">
+            <div class="acquisition-section-block__title">拟征集作品清单</div>
+            <div class="acquisition-section-block__actions">
+              <el-button size="mini" @click="addArtwork">录入</el-button>
+              <el-button size="mini" :disabled="!selectedArtworkRows.length" @click="removeSelectedArtworks">删除</el-button>
+              <el-button size="mini" :disabled="!artworks.length" @click="fillArtworkSamples">录入样例</el-button>
+              <el-button size="mini" :disabled="!artworks.length" @click="duplicateArtwork">复制</el-button>
             </div>
-  
-            <a-table
-              row-key="key"
-              :data-source="artworks"
-              :columns="artworkColumns"
-              :pagination="false"
-              :scroll="{ x: 1320 }"
-              size="small"
-            >
-              <template slot="image" slot-scope="text">
-                <a-tag :color="text === '有' ? 'green' : 'default'">{{ text }}</a-tag>
+          </div>
+
+          <el-table
+            :data="artworks"
+            border
+            size="small"
+            row-key="key"
+            class="compact-editor-table"
+            empty-text="暂无数据"
+            @selection-change="handleArtworkSelectionChange"
+          >
+            <el-table-column type="selection" width="36" align="center" />
+
+            <el-table-column label="序" width="36" align="center">
+              <template slot-scope="scope">
+                {{ scope.$index + 1 }}
               </template>
-              <template slot="artworkAction" slot-scope="text, record">
-                <div class="table-actions">
-                  <a-button size="small" class="soft-action table-button" @click="fillSample(record)">填充样例</a-button>
-                  <a-button size="small" class="amber-action table-button" @click="removeArtwork(record.key)">删除</a-button>
+            </el-table-column>
+
+            <el-table-column label="作品名称" min-width="220">
+              <template slot-scope="scope">
+                <el-input v-model.trim="scope.row.name" size="mini" class="table-cell-input" placeholder="" />
+              </template>
+            </el-table-column>
+
+            <el-table-column label="实际数量" width="64" align="center">
+              <template slot-scope="scope">
+                <el-input v-model.trim="scope.row.quantity" size="mini" class="table-cell-input table-cell-input--center" />
+              </template>
+            </el-table-column>
+
+            <el-table-column label="类别" width="220">
+              <template slot-scope="scope">
+                <el-input v-model.trim="scope.row.category" size="mini" class="table-cell-input" placeholder="" />
+              </template>
+            </el-table-column>
+
+            <el-table-column label="作者" width="90">
+              <template slot-scope="scope">
+                <el-input v-model.trim="scope.row.author" size="mini" class="table-cell-input" placeholder="" />
+              </template>
+            </el-table-column>
+
+            <el-table-column label="尺寸(cm)" width="180">
+              <template slot-scope="scope">
+                <el-input v-model.trim="scope.row.size" size="mini" class="table-cell-input" placeholder="" />
+              </template>
+            </el-table-column>
+
+            <el-table-column label="创作年代" width="82">
+              <template slot-scope="scope">
+                <el-input v-model.trim="scope.row.year" size="mini" class="table-cell-input table-cell-input--center" placeholder="" />
+              </template>
+            </el-table-column>
+
+            <el-table-column label="形态形式" width="70">
+              <template slot-scope="scope">
+                <el-input v-model.trim="scope.row.form" size="mini" class="table-cell-input" placeholder="" />
+              </template>
+            </el-table-column>
+
+            <el-table-column label="来源" min-width="140">
+              <template slot-scope="scope">
+                <el-input v-model.trim="scope.row.source" size="mini" class="table-cell-input" placeholder="" />
+              </template>
+            </el-table-column>
+
+            <el-table-column label="图片" width="160" align="center">
+              <template slot-scope="scope">
+                <el-checkbox :value="scope.row.image === '有'" @input="scope.row.image = $event ? '有' : '无'" />
+              </template>
+            </el-table-column>
+          </el-table>
+        </div>
+
+        <div class="acquisition-upload-row">
+          <el-button type="primary" plain size="mini" icon="el-icon-upload2" @click="addAttachment">上传拟征集作品附件</el-button>
+        </div>
+
+        <div class="acquisition-section-block acquisition-section-block--attachment">
+          <el-table :data="attachments" border size="small" row-key="key" class="compact-editor-table" empty-text="暂无数据">
+            <el-table-column label="序" width="44" align="center">
+              <template slot-scope="scope">
+                {{ scope.$index + 1 }}
+              </template>
+            </el-table-column>
+
+            <el-table-column label="类型说明" width="140">
+              <template slot-scope="scope">
+                <el-input v-model.trim="scope.row.type" size="mini" class="table-cell-input" placeholder="" />
+              </template>
+            </el-table-column>
+
+            <el-table-column label="文件名称" min-width="420">
+              <template slot-scope="scope">
+                <el-input v-model.trim="scope.row.name" size="mini" class="table-cell-input" placeholder="" />
+              </template>
+            </el-table-column>
+
+            <el-table-column label="后缀名" width="78">
+              <template slot-scope="scope">
+                <el-input v-model.trim="scope.row.ext" size="mini" class="table-cell-input table-cell-input--center" placeholder="" />
+              </template>
+            </el-table-column>
+
+            <el-table-column label="大小" width="74">
+              <template slot-scope="scope">
+                <el-input v-model.trim="scope.row.size" size="mini" class="table-cell-input table-cell-input--center" placeholder="" />
+              </template>
+            </el-table-column>
+
+            <el-table-column label="操作" width="120" align="center">
+              <template slot-scope="scope">
+                <div class="table-action-buttons">
+                  <el-button type="text" size="mini" @click="mockUpload(scope.row)">上传</el-button>
+                  <el-button type="text" size="mini" @click="renameAttachment(scope.row)">重命名</el-button>
                 </div>
               </template>
-            </a-table>
-          </a-card>
-  
-          <a-card class="page-card" :bordered="false">
-            <div class="page-toolbar">
-              <div class="page-toolbar-left">
-                <div class="page-section-title">上传拟征集作品附件</div>
-              </div>
-              <div class="page-toolbar-right">
-                <a-button class="violet-action" @click="addAttachment">新增附件</a-button>
-              </div>
-            </div>
-  
-            <a-table row-key="key" :data-source="attachments" :columns="attachmentColumns" :pagination="false" size="small">
-              <template slot="status" slot-scope="text">
-                <a-tag :color="attachmentStatusColor(text)">{{ text }}</a-tag>
-              </template>
-              <template slot="attachmentAction" slot-scope="text, record">
-                <div class="table-actions">
-                  <a-button size="small" class="mint-action table-button" @click="mockUpload(record)">上传</a-button>
-                  <a-button size="small" class="soft-action table-button" @click="renameAttachment(record)">重命名</a-button>
-                </div>
-              </template>
-            </a-table>
-          </a-card>
-        </a-col>
-  
-        <a-col :xl="7" :lg="24">
-          <a-card class="page-card flow-card" :bordered="false">
-            <div class="page-section-title">流程理解</div>
-            <div class="flow-legend">已根据流程图区分公共准备环节与征集分支。</div>
-  
-            <div class="flow-group">
-              <div class="flow-group-title">公共准备</div>
-              <div v-for="item in flowBlueprint.common" :key="item" class="flow-node flow-node--common">{{ item }}</div>
-            </div>
-  
-            <div class="flow-group">
-              <div class="flow-group-title">{{ isFreeMethod ? "无偿捐赠流程" : "有偿捐赠 / 购买 / 其他流程" }}</div>
-              <div v-for="item in currentBranchFlow" :key="item" class="flow-node" :class="isFreeMethod ? 'flow-node--free' : 'flow-node--paid'">
-                {{ item }}
-              </div>
-            </div>
-          </a-card>
-  
-          <a-card class="page-card" :bordered="false">
-            <div class="page-section-title">本次申请提醒</div>
-            <div v-for="tip in currentTips" :key="tip.title" class="tip-row">
-              <div class="tip-row__title">{{ tip.title }}</div>
-              <div class="tip-row__desc">{{ tip.desc }}</div>
-            </div>
-          </a-card>
-        </a-col>
-      </a-row>
-    </div>
-  </template>
-  
-  <script>
-  import PageHeaderCard from "@/component/PageHeaderCard.vue";
-  import {
-    acquisitionWorkflowSteps,
-    acquisitionMethodOptions,
-    acquisitionFlowBlueprints,
-    createAcquisitionProjectDraft,
-    saveAcquisitionProject
-  } from "../../mock/acquisitionData";
-  
-  function createProjectCode() {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, "0");
-    const day = String(now.getDate()).padStart(2, "0");
-    const seed = String(now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds()).padStart(5, "0");
-    return `ZJMSGJ${year}${month}${day}${seed}`;
-  }
-  
-  function createArtwork(key) {
-    return {
-      key,
-      name: "",
-      category: "",
-      author: "",
-      size: "",
-      year: "",
-      form: "",
-      source: "",
-      quantity: 1,
-      image: "无"
-    };
-  }
-  
-  function createAttachment(key) {
-    return {
-      key,
-      type: "拟征集作品附件",
-      name: `待上传附件-${key}.pdf`,
-      ext: "pdf",
-      size: "--",
-      status: "待上传"
-    };
-  }
-  
-  export default {
-    name: "AcquisitionProjectForm",
-    components: {
-      PageHeaderCard
-    },
-    data() {
-      return {
-        workflowSteps: acquisitionWorkflowSteps,
-        methodOptions: acquisitionMethodOptions,
-        flowBlueprint: acquisitionFlowBlueprints,
-        form: {
-          name: "浙江近现代书画专题征集项目",
-          code: createProjectCode(),
-          manager: "王丽",
-          method: "无偿捐赠",
-          projectIntro: "面向近现代书画专题补充馆藏缺环，重点征集可形成系列研究价值的代表作品。",
-          donorIntro: "拟由艺术家家属及合作研究机构联合提供作品与相关文献。",
-          plan: ""
-        },
-        artworks: [
-          {
-            key: 1,
-            name: "江南清夏图",
-            category: "中国画",
-            author: "周沧米",
-            size: "68cm x 138cm",
-            year: "1991",
-            form: "立轴",
-            source: "家属捐赠",
-            quantity: 1,
-            image: "有"
-          },
-          {
-            key: 2,
-            name: "花鸟写生稿",
-            category: "中国画",
-            author: "周沧米",
-            size: "48cm x 69cm",
-            year: "1992",
-            form: "镜片",
-            source: "家属捐赠",
-            quantity: 2,
-            image: "有"
-          }
-        ],
-        attachments: [
-          { key: 1, type: "拟征集作品附件", name: "拟征集作品清单.pdf", ext: "pdf", size: "0.8 MB", status: "已上传" },
-          { key: 2, type: "证明材料", name: "捐赠人说明.docx", ext: "docx", size: "0.2 MB", status: "待上传" }
-        ],
-        artworkColumns: [
-          { title: "序", dataIndex: "key", width: 50 },
-          { title: "作品名称", dataIndex: "name", width: 180 },
-          { title: "类别", dataIndex: "category", width: 120 },
-          { title: "作者", dataIndex: "author", width: 120 },
-          { title: "尺寸(cm)", dataIndex: "size", width: 150 },
-          { title: "创作年代", dataIndex: "year", width: 100 },
-          { title: "形态形式", dataIndex: "form", width: 110 },
-          { title: "来源", dataIndex: "source", width: 120 },
-          { title: "实际数量", dataIndex: "quantity", width: 90 },
-          { title: "图片", dataIndex: "image", width: 80, scopedSlots: { customRender: "image" } },
-          { title: "操作", key: "artworkAction", width: 170, fixed: "right", scopedSlots: { customRender: "artworkAction" } }
-        ],
-        attachmentColumns: [
-          { title: "序", dataIndex: "key", width: 50 },
-          { title: "类型说明", dataIndex: "type", width: 180 },
-          { title: "文件名称", dataIndex: "name" },
-          { title: "后缀名", dataIndex: "ext", width: 90 },
-          { title: "大小", dataIndex: "size", width: 90 },
-          { title: "状态", dataIndex: "status", width: 100, scopedSlots: { customRender: "status" } },
-          { title: "操作", key: "attachmentAction", width: 160, scopedSlots: { customRender: "attachmentAction" } }
-        ]
-      };
-    },
-    computed: {
-      isFreeMethod() {
-        return this.form.method === "无偿捐赠";
-      },
-      currentBranchFlow() {
-        return this.isFreeMethod ? this.flowBlueprint.free : this.flowBlueprint.paid;
-      },
-      currentTips() {
-        if (this.isFreeMethod) {
-          return [
-            { title: "无偿捐赠重点", desc: "专家意见表和无偿捐赠审批表是当前分支的核心材料。" },
-            { title: "证书节点", desc: "捐赠证书需在后续阶段录入系统并完成签收留档。" },
-            { title: "入库前置", desc: "项目归档后再通知库房管理员安排作品入库。" }
-          ];
-        }
-        return [
-          { title: "有偿流程重点", desc: "需先完成立项申请、专家评估和申报文本审批，再签署协议。" },
-          { title: "协议材料", desc: "协议书签章扫描件会作为归档前的关键节点材料。" },
-          { title: "入库衔接", desc: "归档完成后统一向库房管理员移交纸质和电子档案。" }
-        ];
-      },
-      summaryCards() {
-        return [
-          { label: "当前方式", value: this.form.method, meta: "切换征集方式后，右侧流程分支会自动变化。" },
-          { label: "拟征集作品", value: this.artworks.length, meta: "建议先完善作品清单，再进入专家评估环节。" },
-          { label: "附件数量", value: this.attachments.length, meta: "附件包括作品清单、证明材料和后续审批材料。" },
-          { label: "下一节点", value: "上传专家意见表", meta: "提交后将进入审核链路，并可在审核列表中查看。" }
-        ];
-      }
-    },
-    methods: {
-      resetForm() {
-        this.form = {
-          name: "",
-          code: createProjectCode(),
-          manager: "",
-          method: "无偿捐赠",
-          projectIntro: "",
-          donorIntro: "",
-          plan: ""
-        };
-        this.artworks = [createArtwork(1)];
-        this.attachments = [createAttachment(1)];
-      },
-      addArtwork() {
-        this.artworks = [...this.artworks, createArtwork(this.artworks.length + 1)];
-      },
-      duplicateArtwork() {
-        if (!this.artworks.length) {
-          return;
-        }
-        const last = this.artworks[this.artworks.length - 1];
-        this.artworks = [...this.artworks, { ...last, key: this.artworks.length + 1, name: `${last.name || "新作品"}（复制）` }];
-      },
-      removeArtwork(key) {
-        this.artworks = this.artworks.filter((item) => item.key !== key).map((item, index) => ({ ...item, key: index + 1 }));
-      },
-      removeLastArtwork() {
-        if (!this.artworks.length) {
-          return;
-        }
-        this.removeArtwork(this.artworks[this.artworks.length - 1].key);
-      },
-      fillSample(record) {
-        record.name = record.name || "拟征集作品";
-        record.category = record.category || "中国画";
-        record.author = record.author || "待填写";
-        record.size = record.size || "待填写";
-        record.year = record.year || "待填写";
-        record.form = record.form || "镜片";
-        record.source = record.source || "征集项目";
-        record.image = "有";
-      },
-      addAttachment() {
-        this.attachments = [...this.attachments, createAttachment(this.attachments.length + 1)];
-      },
-      mockUpload(record) {
-        record.status = "已上传";
-        record.size = record.size === "--" ? "0.5 MB" : record.size;
-        this.$message.success(`已完成 ${record.name} 的模拟上传`);
-      },
-      renameAttachment(record) {
-        record.name = `${record.type}-${record.key}.pdf`;
-        this.$message.success("附件名称已按规范更新");
-      },
-      attachmentStatusColor(status) {
-        return {
-          已上传: "green",
-          待上传: "gold",
-          待审核: "processing"
-        }[status] || "default";
-      },
-      buildProject(approvalStatus, stage, stepIndex, currentTask) {
-        return createAcquisitionProjectDraft({
-          ...this.form,
-          approvalStatus,
-          stage,
-          stepIndex,
-          currentTask,
-          approvalNode: stage,
-          archiveStatus: approvalStatus === "草稿" ? "未归档" : "整理中",
-          artworks: this.artworks,
-          attachments: this.attachments
-        });
-      },
-      saveDraftProject() {
-        const project = this.buildProject("草稿", "组建征集档案", 0, "等待补充申请信息");
-        saveAcquisitionProject(project);
-        this.$message.success("征集项目草稿已保存");
-        this.$router.push({ path: "/acquisition/detail", query: { code: project.code, from: "create" } });
-      },
-      submitProject() {
-        const project = this.buildProject("待审核", "上传专家意见表", 1, "等待上传专家意见表并提交审核");
-        saveAcquisitionProject(project);
-        this.$message.success("征集项目已提交，已进入审核列表");
-        this.$router.push({ path: "/acquisition/detail", query: { code: project.code, from: "create" } });
-      }
-    }
+            </el-table-column>
+          </el-table>
+        </div>
+      </div>
+
+      <div slot="footer" class="acquisition-editor-dialog__footer">
+        <el-button @click="closeDialog">取消</el-button>
+        <el-button @click="resetEditor">重置</el-button>
+        <el-button @click="saveDraftProject">保存草稿</el-button>
+        <el-button type="primary" @click="submitProject">提交申请</el-button>
+      </div>
+    </el-dialog>
+  </div>
+</template>
+
+<script>
+import {
+  acquisitionWorkflowSteps,
+  acquisitionMethodOptions,
+  createAcquisitionProjectDraft,
+  deleteAcquisitionProjects,
+  getAcquisitionProjects,
+  saveAcquisitionProject
+} from "../../mock/acquisitionData";
+
+function createProjectCode() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  const seed = String(now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds()).padStart(5, "0");
+  return `ZJMSGJ${year}${month}${day}${seed}`;
+}
+
+function clone(data) {
+  return JSON.parse(JSON.stringify(data));
+}
+
+function createDefaultForm() {
+  return {
+    name: "",
+    code: createProjectCode(),
+    manager: "",
+    method: "无偿捐赠",
+    projectIntro: "",
+    donorIntro: "",
+    plan: ""
   };
-  </script>
-  
-  <style scoped>
-  .summary-row {
-    margin-bottom: 16px;
+}
+
+function createArtwork(key) {
+  return {
+    key,
+    name: "",
+    category: "",
+    author: "",
+    size: "",
+    year: "",
+    form: "",
+    source: "",
+    quantity: 1,
+    image: "无"
+  };
+}
+
+function createAttachment(key) {
+  return {
+    key,
+    type: "拟征集作品附件",
+    name: `待上传附件${key}.pdf`,
+    ext: "pdf",
+    size: "--",
+    status: "待上传"
+  };
+}
+
+export default {
+  name: "AcquisitionProjectCreateList",
+  data() {
+    return {
+      loading: false,
+      dialogVisible: false,
+      dialogMode: "create",
+      dialogStepIndex: 0,
+      filters: {
+        method: "",
+        approvalStatus: "",
+        keyword: "",
+        manager: ""
+      },
+      rows: [],
+      selectedArtworkRows: [],
+      currentPage: 1,
+      pageSize: 20,
+      pageSizes: [20, 50, 100],
+      workflowSteps: acquisitionWorkflowSteps,
+      methodOptions: acquisitionMethodOptions,
+      form: createDefaultForm(),
+      artworks: [],
+      attachments: [],
+      formRules: {
+        name: [{ required: true, message: "请输入项目名称", trigger: "blur" }],
+        code: [{ required: true, message: "项目编号不能为空", trigger: "blur" }],
+        manager: [{ required: true, message: "请输入项目负责人", trigger: "blur" }],
+        method: [{ required: true, message: "请选择征集方式", trigger: "change" }],
+        projectIntro: [{ required: true, message: "请输入项目简介", trigger: "blur" }],
+        donorIntro: [{ required: true, message: "请输入拟捐赠单位/人简介", trigger: "blur" }]
+      }
+    };
+  },
+  computed: {
+    methodSelectOptions() {
+      return this.methodOptions.map((item, index) => ({
+        label: String(index + 1).padStart(2, "0"),
+        value: item
+      }));
+    },
+    approvalStatusOptions() {
+      return Array.from(new Set(this.rows.map((item) => item.approvalStatus).filter(Boolean)));
+    },
+    filteredRows() {
+      const keyword = this.filters.keyword.trim().toLowerCase();
+      const managerKeyword = this.filters.manager.trim().toLowerCase();
+      return this.rows.filter((item) => {
+        const matchMethod = !this.filters.method || item.method === this.filters.method;
+        const matchStatus = !this.filters.approvalStatus || item.approvalStatus === this.filters.approvalStatus;
+        const matchManager = !managerKeyword || String(item.manager || "").toLowerCase().includes(managerKeyword);
+        const matchKeyword =
+          !keyword ||
+          String(item.code || "").toLowerCase().includes(keyword) ||
+          String(item.name || "").toLowerCase().includes(keyword);
+        return matchMethod && matchStatus && matchManager && matchKeyword;
+      });
+    },
+    pagedRows() {
+      const start = (this.currentPage - 1) * this.pageSize;
+      return this.filteredRows.slice(start, start + this.pageSize);
+    },
+    isFreeMethod() {
+      return this.form.method === "无偿捐赠";
+    }
+  },
+  created() {
+    this.fetchProjects();
+  },
+  methods: {
+    fetchProjects() {
+      this.loading = true;
+      try {
+        this.rows = getAcquisitionProjects().map((item) => ({
+          ...item,
+          code: item.code || "--",
+          name: item.name || "--",
+          department: item.department || "--",
+          manager: item.manager || "--",
+          method: item.method || "--",
+          currentTask: item.currentTask || item.stage || "--",
+          storageManager: item.storageManager || "--",
+          approvalStatus: item.approvalStatus || "草稿"
+        }));
+        this.ensureCurrentPageInRange();
+      } finally {
+        this.loading = false;
+      }
+    },
+    ensureCurrentPageInRange() {
+      const totalPages = Math.max(1, Math.ceil(this.filteredRows.length / this.pageSize));
+      if (this.currentPage > totalPages) {
+        this.currentPage = totalPages;
+      }
+      if (this.currentPage < 1) {
+        this.currentPage = 1;
+      }
+    },
+    handleSearch() {
+      this.currentPage = 1;
+      this.ensureCurrentPageInRange();
+    },
+    handleCurrentChange(page) {
+      this.currentPage = page;
+    },
+    handleSizeChange(size) {
+      this.pageSize = size;
+      this.currentPage = 1;
+      this.ensureCurrentPageInRange();
+    },
+    openCreateDialog() {
+      this.dialogMode = "create";
+      this.dialogStepIndex = 0;
+      this.resetEditor();
+      this.dialogVisible = true;
+    },
+    openEditDialog(row) {
+      this.dialogMode = "edit";
+      this.dialogStepIndex = Number.isInteger(row.stepIndex) ? row.stepIndex : 0;
+      this.form = {
+        name: row.name === "--" ? "" : row.name,
+        code: row.code === "--" ? createProjectCode() : row.code,
+        manager: row.manager === "--" ? "" : row.manager,
+        method: row.method === "--" ? "无偿捐赠" : row.method,
+        projectIntro: row.projectIntro === "--" ? "" : row.projectIntro,
+        donorIntro: row.donorIntro === "--" ? "" : row.donorIntro,
+        plan: row.plan === "--" ? "" : row.plan
+      };
+      this.artworks = Array.isArray(row.artworks) && row.artworks.length ? clone(row.artworks) : [];
+      this.attachments = Array.isArray(row.attachments) && row.attachments.length ? clone(row.attachments) : [];
+      this.selectedArtworkRows = [];
+      this.dialogVisible = true;
+      this.$nextTick(() => {
+        if (this.$refs.projectForm) {
+          this.$refs.projectForm.clearValidate();
+        }
+      });
+    },
+    closeDialog() {
+      this.dialogVisible = false;
+    },
+    handleDialogClosed() {
+      this.dialogMode = "create";
+      this.dialogStepIndex = 0;
+      this.resetEditor();
+    },
+    resetEditor() {
+      this.form = createDefaultForm();
+      this.artworks = [];
+      this.attachments = [];
+      this.selectedArtworkRows = [];
+      this.$nextTick(() => {
+        if (this.$refs.projectForm) {
+          this.$refs.projectForm.clearValidate();
+        }
+      });
+    },
+    handleView(row) {
+      this.openEditDialog(row);
+    },
+    removeRow(row) {
+      this.$confirm(`确认删除项目 ${row.code} 吗？`, "提示", {
+        type: "warning"
+      })
+        .then(() => {
+          deleteAcquisitionProjects(row.code);
+          this.$message.success("项目已删除");
+          this.fetchProjects();
+        })
+        .catch(() => {});
+    },
+    addArtwork() {
+      this.artworks = [...this.artworks, createArtwork(this.artworks.length + 1)];
+    },
+    handleArtworkSelectionChange(selection) {
+      this.selectedArtworkRows = selection;
+    },
+    removeSelectedArtworks() {
+      if (!this.selectedArtworkRows.length) {
+        return;
+      }
+      const selectedKeys = new Set(this.selectedArtworkRows.map((item) => item.key));
+      this.artworks = this.artworks
+        .filter((item) => !selectedKeys.has(item.key))
+        .map((item, index) => ({ ...item, key: index + 1 }));
+      this.selectedArtworkRows = [];
+    },
+    duplicateArtwork() {
+      if (!this.artworks.length) {
+        return;
+      }
+      const source = this.selectedArtworkRows[0] || this.artworks[this.artworks.length - 1];
+      const last = clone(source);
+      last.key = this.artworks.length + 1;
+      last.name = `${last.name || "新作品"}（复制）`;
+      this.artworks = [...this.artworks, last];
+    },
+    removeArtwork(key) {
+      this.artworks = this.artworks
+        .filter((item) => item.key !== key)
+        .map((item, index) => ({ ...item, key: index + 1 }));
+    },
+    removeLastArtwork() {
+      if (!this.artworks.length) {
+        return;
+      }
+      this.removeArtwork(this.artworks[this.artworks.length - 1].key);
+    },
+    fillSample(record) {
+      Object.assign(record, {
+        name: record.name || "拟征集作品",
+        category: record.category || "中国画",
+        author: record.author || "待填写",
+        size: record.size || "待填写",
+        year: record.year || "待填写",
+        form: record.form || "镜片",
+        source: record.source || "征集项目",
+        image: "有"
+      });
+    },
+    fillArtworkSamples() {
+      if (!this.artworks.length) {
+        return;
+      }
+      const targetRows = this.selectedArtworkRows.length ? this.selectedArtworkRows : [this.artworks[this.artworks.length - 1]];
+      targetRows.forEach((item) => this.fillSample(item));
+    },
+    addAttachment() {
+      this.attachments = [...this.attachments, createAttachment(this.attachments.length + 1)];
+    },
+    mockUpload(record) {
+      this.$set(record, "status", "已上传");
+      this.$set(record, "size", record.size === "--" ? "0.5 MB" : record.size);
+      this.$message.success(`已完成 ${record.name} 的模拟上传`);
+    },
+    renameAttachment(record) {
+      const ext = record.ext || "pdf";
+      this.$set(record, "name", `${record.type || "附件"}-${record.key}.${ext}`);
+      this.$message.success("附件名称已按规范更新");
+    },
+    attachmentStatusTagType(status) {
+      return {
+        已上传: "success",
+        待上传: "warning",
+        待审核: "info"
+      }[status] || "info";
+    },
+    approvalStatusTagType(status) {
+      return {
+        草稿: "info",
+        待审核: "warning",
+        审核中: "",
+        已通过: "success",
+        已归档: "success",
+        已退回: "danger"
+      }[status] || "info";
+    },
+    methodTagType(method) {
+      return {
+        无偿捐赠: "primary",
+        有偿捐赠: "warning",
+        购买: "danger",
+        其他: "success"
+      }[method] || "info";
+    },
+    buildProject(approvalStatus, stage, stepIndex, currentTask) {
+      return createAcquisitionProjectDraft({
+        ...this.form,
+        approvalStatus,
+        stage,
+        stepIndex,
+        currentTask,
+        approvalNode: stage,
+        archiveStatus: approvalStatus === "草稿" ? "未归档" : "整理中",
+        artworks: this.artworks,
+        attachments: this.attachments
+      });
+    },
+    persistProject(project, successMessage) {
+      saveAcquisitionProject(project);
+      this.$message.success(successMessage);
+      this.dialogVisible = false;
+      this.fetchProjects();
+      this.currentPage = 1;
+    },
+    saveDraftProject() {
+      const project = this.buildProject("草稿", "组建征集档案", 0, "等待补充申请信息");
+      this.persistProject(project, "征集项目草稿已保存");
+    },
+    submitProject() {
+      this.$refs.projectForm.validate((valid) => {
+        if (!valid) {
+          this.$message.warning("请先补全表单中的必填信息");
+          return;
+        }
+
+        const hasArtworkName = this.artworks.some((item) => item.name);
+        if (!hasArtworkName) {
+          this.$message.warning("请至少录入一条作品信息");
+          return;
+        }
+
+        const project = this.buildProject("待审核", "上传专家意见表", 1, "等待上传专家意见表并提交审核");
+        this.persistProject(project, "征集项目已提交，已进入审核列表");
+      });
+    }
   }
-  
-  .summary-card {
-    overflow: hidden;
-    border-radius: 9px;
-    background:
-      radial-gradient(circle at top right, rgba(79, 150, 255, 0.16), transparent 32%),
-      linear-gradient(145deg, #ffffff 0%, #f5faff 100%);
-  }
-  
-  .summary-label {
-    color: #6f8099;
-    font-size: 13px;
-  }
-  
-  .summary-value {
-    margin-top: 10px;
-    color: #173b67;
-    font-size: 26px;
-    font-weight: 700;
-  }
-  
-  .summary-meta {
-    margin-top: 8px;
-    color: #7f8fa8;
-    line-height: 1.6;
-  }
-  
-  .apply-steps {
-    margin-bottom: 16px;
-  }
-  
-  .form-grid {
-    row-gap: 12px;
-  }
-  
-  .field-label {
+};
+</script>
+
+<style scoped>
+.acquisition-create-page {
+  min-height: 100%;
+  padding: 16px 10px;
+  background: #edf3fb;
+}
+
+.acquisition-filter-card,
+.acquisition-table-card {
+  margin-bottom: 16px;
+  border: 1px solid #d9e1ec;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.acquisition-filter-card /deep/ .el-card__body,
+.acquisition-table-card /deep/ .el-card__body {
+  padding: 18px 20px;
+}
+
+.acquisition-filter-form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 0;
+  width: 100%;
+}
+
+.acquisition-filter-form /deep/ .el-form-item {
+  margin-bottom: 0;
+  margin-right: 14px;
+}
+
+.acquisition-filter-form /deep/ .el-form-item__label {
+  padding-right: 10px;
+  color: #17365d;
+  font-weight: 600;
+}
+
+.acquisition-filter-form /deep/ .el-input,
+.acquisition-filter-form /deep/ .el-select {
+  width: 220px;
+}
+
+.acquisition-filter-form__submit /deep/ .el-form-item__content {
+  margin-left: 0 !important;
+}
+
+.acquisition-table-card__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.acquisition-table-card__summary {
+  flex: 1;
+  min-width: 260px;
+  color: #667085;
+  line-height: 1.6;
+}
+
+.acquisition-table-wrap {
+  overflow-x: auto;
+}
+
+.acquisition-table /deep/ th {
+  background: #f7faff;
+  color: #17365d;
+  font-weight: 600;
+}
+
+.acquisition-table /deep/ td,
+.acquisition-table /deep/ th {
+  padding: 10px 0;
+}
+
+.acquisition-table /deep/ .el-table::before {
+  background-color: #e2e8f0;
+}
+
+.acquisition-table-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.acquisition-pagination {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+.acquisition-pagination /deep/ .el-pagination {
+  padding: 0;
+}
+
+.acquisition-editor {
+  max-height: calc(100vh - 170px);
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.acquisition-flow-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0;
+  margin-bottom: 14px;
+  padding: 2px 10px 12px;
+  border-bottom: 1px solid #e5eaf1;
+}
+
+.acquisition-flow-step {
+  display: inline-flex;
+  align-items: center;
+  color: #a5aeb9;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.acquisition-flow-step.is-active {
+  color: #2f87ff;
+}
+
+.acquisition-flow-step.is-done {
+  color: #6c7b8d;
+}
+
+.acquisition-flow-step__text {
+  white-space: nowrap;
+}
+
+.acquisition-flow-step__arrow {
+  margin: 0 14px;
+  color: #9aa5b2;
+  font-size: 14px;
+}
+
+.acquisition-form-panel,
+.acquisition-section-block {
+  border: 1px solid #dfe6ef;
+  background: #fff;
+}
+
+.acquisition-form-panel {
+  padding: 14px 18px 4px;
+}
+
+.compact-project-form /deep/ .el-form-item {
+  margin-bottom: 8px;
+}
+
+.compact-project-form /deep/ .el-form-item__label {
+  color: #555;
+  line-height: 28px;
+}
+
+.compact-project-form /deep/ .el-input__inner,
+.compact-project-form /deep/ .el-select .el-input__inner {
+  height: 28px;
+  line-height: 28px;
+  border-radius: 2px;
+}
+
+.acquisition-section-block {
+  margin-top: 12px;
+}
+
+.acquisition-section-block__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+  padding: 0 10px;
+  border-bottom: 1px solid #dfe6ef;
+  background: #fff;
+}
+
+.acquisition-section-block__title {
+  color: #4b5563;
+  font-size: 14px;
+}
+
+.acquisition-section-block__actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.acquisition-upload-row {
+  margin-top: 8px;
+}
+
+.compact-editor-table /deep/ .el-table__header th {
+  background: #fff;
+  color: #333;
+  font-weight: 600;
+}
+
+.compact-editor-table /deep/ .el-table td,
+.compact-editor-table /deep/ .el-table th {
+  padding: 0;
+}
+
+.compact-editor-table /deep/ .cell {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.table-cell-input /deep/ .el-input__inner {
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #606266;
+}
+
+.table-cell-input--center /deep/ .el-input__inner {
+  text-align: center;
+}
+
+.table-action-buttons {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.acquisition-editor__intro {
+  margin-bottom: 16px;
+}
+
+.acquisition-editor__title {
+  color: #1d3557;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.acquisition-editor__desc {
+  margin-top: 6px;
+  color: #70839e;
+  line-height: 1.7;
+}
+
+.acquisition-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.acquisition-summary-card {
+  padding: 18px 18px 16px;
+  border: 1px solid #e3ebf4;
+  border-radius: 10px;
+  background:
+    radial-gradient(circle at top right, rgba(79, 150, 255, 0.14), transparent 34%),
+    linear-gradient(145deg, #ffffff 0%, #f6fbff 100%);
+}
+
+.acquisition-summary-card__label {
+  color: #6a7d97;
+  font-size: 13px;
+}
+
+.acquisition-summary-card__value {
+  margin-top: 10px;
+  color: #173b67;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.acquisition-summary-card__meta {
+  margin-top: 8px;
+  color: #7f8fa8;
+  line-height: 1.7;
+}
+
+.editor-section-card,
+.editor-side-card {
+  margin-bottom: 16px;
+  border: 1px solid #e1e9f4;
+  border-radius: 10px;
+}
+
+.editor-section-card /deep/ .el-card__body,
+.editor-side-card /deep/ .el-card__body {
+  padding: 18px;
+}
+
+.editor-steps {
+  margin-bottom: 18px;
+}
+
+.project-form /deep/ .el-form-item {
+  margin-bottom: 16px;
+}
+
+.editor-section-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.editor-section-toolbar__title,
+.editor-side-card__title {
+  color: #26466f;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.editor-section-toolbar__actions,
+.editor-table-actions,
+.acquisition-editor-dialog__footer {
+  display: flex;
+  gap: 8px;
+}
+
+.editor-data-table /deep/ .el-input-number {
+  width: 100%;
+}
+
+.editor-data-table /deep/ .el-input-number .el-input__inner {
+  text-align: left;
+}
+
+.editor-table-actions {
+  justify-content: center;
+}
+
+.editor-side-card--flow {
+  background:
+    radial-gradient(circle at top right, rgba(255, 183, 77, 0.15), transparent 30%),
+    linear-gradient(180deg, #fffdfa 0%, #fff8ef 100%);
+}
+
+.editor-side-card__desc {
+  margin-top: 6px;
+  color: #7f725d;
+  line-height: 1.7;
+}
+
+.flow-group + .flow-group {
+  margin-top: 18px;
+}
+
+.flow-group__title {
+  margin-bottom: 10px;
+  color: #705948;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.flow-node {
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  border: 1px solid #e9d9ca;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #5f5248;
+  line-height: 1.65;
+}
+
+.flow-node--common {
+  border-color: #d8e5f8;
+  background: #f7fbff;
+  color: #45628a;
+}
+
+.flow-node--free {
+  border-color: #ffe0b6;
+}
+
+.flow-node--paid {
+  border-color: #d9dcff;
+  background: #fbfbff;
+}
+
+.tip-item + .tip-item {
+  margin-top: 12px;
+}
+
+.tip-item__title {
+  color: #27466f;
+  font-weight: 700;
+}
+
+.tip-item__desc {
+  margin-top: 4px;
+  color: #73839b;
+  line-height: 1.65;
+}
+
+.acquisition-editor-dialog__footer {
+  justify-content: flex-end;
+}
+
+.acquisition-editor-dialog /deep/ .el-dialog {
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.acquisition-editor-dialog /deep/ .el-dialog__header {
+  padding: 12px 18px;
+  border-bottom: 1px solid #e7eef7;
+  background: #fff;
+}
+
+.acquisition-editor-dialog /deep/ .el-dialog__title {
+  color: #303133;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.acquisition-editor-dialog /deep/ .el-dialog__body {
+  padding: 10px 14px 8px;
+  background: #fff;
+}
+
+.acquisition-editor-dialog /deep/ .el-dialog__footer {
+  padding: 12px 18px 16px;
+  border-top: 1px solid #e7eef7;
+  background: #fff;
+}
+
+@media (max-width: 1440px) {
+  .acquisition-flow-step {
     margin-bottom: 6px;
-    color: #4f607a;
-    font-size: 13px;
-    font-weight: 600;
   }
-  
-  .table-toolbar {
-    display: flex;
-    gap: 8px;
+}
+
+@media (max-width: 1200px) {
+  .acquisition-table-card__toolbar {
+    flex-direction: column;
+    align-items: flex-start;
   }
-  
-  .flow-card {
-    background:
-      radial-gradient(circle at top right, rgba(255, 183, 77, 0.16), transparent 28%),
-      linear-gradient(180deg, #fffdfa 0%, #fff8ef 100%);
+
+  .acquisition-filter-form {
+    display: block;
   }
-  
-  .flow-legend {
-    margin-bottom: 14px;
-    color: #7f725d;
-    line-height: 1.6;
+}
+
+@media (max-width: 768px) {
+  .acquisition-create-page {
+    padding: 12px;
   }
-  
-  .flow-group + .flow-group {
-    margin-top: 18px;
+
+  .acquisition-filter-card /deep/ .el-card__body,
+  .acquisition-table-card /deep/ .el-card__body {
+    padding: 14px;
   }
-  
-  .flow-group-title {
-    margin-bottom: 10px;
-    color: #705948;
-    font-size: 13px;
-    font-weight: 700;
+
+  .acquisition-filter-form {
+    display: block;
+    width: 100%;
   }
-  
-  .flow-node {
-    margin-bottom: 8px;
-    padding: 10px 12px;
-    border: 1px solid #e9d9ca;
-    border-radius: 7px;
-    background: rgba(255, 255, 255, 0.9);
-    color: #5f5248;
-    line-height: 1.6;
+
+  .acquisition-filter-form /deep/ .el-form-item {
+    display: block;
+    width: 100%;
+    margin: 0 0 12px;
   }
-  
-  .flow-node--common {
-    border-color: #d8e5f8;
-    background: #f7fbff;
-    color: #45628a;
+
+  .acquisition-filter-form /deep/ .el-form-item__content,
+  .acquisition-filter-form /deep/ .el-input,
+  .acquisition-filter-form /deep/ .el-select {
+    width: 100%;
   }
-  
-  .flow-node--free {
-    border-color: #ffe0b6;
+
+  .acquisition-table-actions {
+    flex-direction: column;
   }
-  
-  .flow-node--paid {
-    border-color: #d9dcff;
-    background: #fbfbff;
+
+  .acquisition-table-card__summary {
+    min-width: 100%;
   }
-  
-  .tip-row + .tip-row {
-    margin-top: 12px;
+
+  .acquisition-section-block__header {
+    flex-wrap: wrap;
   }
-  
-  .tip-row__title {
-    color: #27466f;
-    font-weight: 700;
-  }
-  
-  .tip-row__desc {
-    margin-top: 4px;
-    color: #73839b;
-    line-height: 1.6;
-  }
-  
-  .table-actions {
-    display: flex;
-    gap: 8px;
-    flex-wrap: nowrap;
-    white-space: nowrap;
-  }
-  
-  .table-button {
-    border: 0;
-  }
-  </style>
-  
+}
+</style>
