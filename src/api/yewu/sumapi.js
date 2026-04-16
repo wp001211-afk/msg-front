@@ -94,6 +94,42 @@ export function inventoryDelete(data) {
     })
 }
 
+// 调用申请列表
+export function collectionCallList(data) {
+    return request({
+        url: '/collection/call/list',
+        method: 'post',
+        data: data
+    })
+}
+
+// 调用申请详情
+export function collectionCallDetail(data) {
+    return request({
+        url: '/collection/call/queryDetail',
+        method: 'post',
+        data: data
+    })
+}
+
+// 保存调用申请草稿
+export function collectionCallSave(data) {
+    return request({
+        url: '/collection/call/save',
+        method: 'post',
+        data: data
+    })
+}
+
+// 更新调用申请草稿
+export function collectionCallUpdate(data) {
+    return request({
+        url: '/collection/call/update',
+        method: 'post',
+        data: data
+    })
+}
+
 // 储藏柜查询列表
 export function storageCabinetList(data) {
     return request({

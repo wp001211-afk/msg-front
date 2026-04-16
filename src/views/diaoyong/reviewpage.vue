@@ -1,7 +1,5 @@
 <template>
   <div class="collection-call-review-page">
-
-
     <el-card class="review-filter-card" shadow="never">
       <el-form :inline="true" :model="filters" class="review-filter-form" @submit.native.prevent>
         <el-form-item label="单号">
@@ -9,15 +7,16 @@
             @keyup.enter.native="handleSearch" />
         </el-form-item>
 
-        <el-form-item label="调用类型">
-          <el-select v-model="filters.loanType" clearable placeholder="调用类型">
-            <el-option label="馆内" value="internal" />
-            <el-option label="馆外" value="external" />
+        <el-form-item label="单位/个人">
+          <el-select v-model="filters.unitType" clearable placeholder="单位/个人">
+            <el-option label="单位" value="unit" />
+            <el-option label="个人" value="person" />
           </el-select>
         </el-form-item>
 
-        <el-form-item label="审核状态">
-          <el-select v-model="filters.approvalStatus" clearable placeholder="审核状态">
+        <el-form-item label="状态">
+          <el-select v-model="filters.approvalStatus" clearable placeholder="状态">
+            <el-option label="草稿" value="draft" />
             <el-option label="待审核" value="pending" />
             <el-option label="审核中" value="reviewing" />
             <el-option label="已通过" value="approved" />
@@ -25,8 +24,8 @@
           </el-select>
         </el-form-item>
 
-        <el-form-item label="调用部门">
-          <el-input v-model.trim="filters.department" clearable placeholder="调用部门 / 单位"
+        <el-form-item label="调用单位">
+          <el-input v-model.trim="filters.callingUnit" clearable placeholder="调用单位"
             @keyup.enter.native="handleSearch" />
         </el-form-item>
 
@@ -39,54 +38,36 @@
     <el-card class="review-table-card" shadow="never">
       <div class="review-table-card__toolbar">
         <div class="review-table-card__summary">
-          当前命中 {{ filteredRecords.length }} 条记录，其中 {{ pendingCount }} 条待处理。
+          当前命中 {{ total }} 条记录。
         </div>
-        <!-- <div class="review-table-card__actions">
-          <el-button type="primary" plain @click="remindBatch">一键催办</el-button>
-        </div> -->
       </div>
 
       <div class="review-table-wrap">
-        <el-table :data="pagedRecords" style="height: calc(100vh - 352px)" empty-text="暂无审批记录">
+        <el-table v-loading="loading" :data="rows" style="height: calc(100vh - 352px)" empty-text="暂无调用记录">
           <el-table-column label="序号" width="72" align="center" fixed="left">
             <template slot-scope="scope">
               {{ (currentPage - 1) * pageSize + scope.$index + 1 }}
             </template>
           </el-table-column>
 
-          <el-table-column  prop="recordNo"  label="单号" min-width="190" fixed="left">
-            <!-- <template slot-scope="scope">
-              <el-button type="text" class="record-link-button" @click="goView(scope.row)">
-                {{ scope.row.recordNo }}
-              </el-button>
-            </template> -->
-          </el-table-column>
+          <el-table-column prop="recordNo" label="单号" min-width="190" fixed="left" />
 
-          <el-table-column label="类型" width="90" align="center">
+          <el-table-column label="单位/个人" width="110" align="center">
             <template slot-scope="scope">
-              <el-tag :type="scope.row.loanType === 'internal' ? 'primary' : 'info'" effect="plain">
-                {{ loanTypeLabel(scope.row.loanType) }}
+              <el-tag :type="scope.row.unitType === 'unit' ? 'primary' : 'info'" effect="plain">
+                {{ unitTypeLabel(scope.row.unitType) }}
               </el-tag>
             </template>
           </el-table-column>
 
-          <el-table-column prop="unitName" label="调用单位" min-width="180" show-overflow-tooltip />
-          <el-table-column prop="department" label="调用部门" min-width="170" show-overflow-tooltip />
-          <el-table-column prop="applicant" label="调用人" width="120" show-overflow-tooltip />
-          <el-table-column prop="internalContact" label="馆内对接人" width="130" show-overflow-tooltip />
+          <el-table-column prop="callingUnit" label="调用单位" min-width="200" show-overflow-tooltip />
+          <el-table-column prop="caller" label="调用人" width="120" show-overflow-tooltip />
+          <el-table-column prop="handler" label="经办人" width="120" show-overflow-tooltip />
           <el-table-column prop="reason" label="调用原因" min-width="280" show-overflow-tooltip />
-          <el-table-column prop="loanDate" label="调用时间" width="120" align="center" />
-          <el-table-column prop="expectedReturnDate" label="预计归还" width="130" align="center" />
-          <el-table-column prop="storeKeeper" label="库房管理员" width="120" show-overflow-tooltip />
-          <el-table-column prop="plannedOutDate" label="拟定出库" width="130" align="center" />
-
-          <el-table-column label="优先级" width="96" align="center">
-            <template slot-scope="scope">
-              <el-tag :type="priorityTagType(scope.row.priority)" effect="plain">
-                {{ priorityLabel(scope.row.priority) }}
-              </el-tag>
-            </template>
-          </el-table-column>
+          <el-table-column prop="callTime" label="调用时间" width="170" align="center" />
+          <el-table-column prop="expectedInTime" label="预计入库" width="170" align="center" />
+          <el-table-column prop="selectedInventoryName" label="来源清单" min-width="180" show-overflow-tooltip />
+          <el-table-column prop="collectionCount" label="藏品数" width="90" align="center" />
 
           <el-table-column label="状态" width="110" align="center">
             <template slot-scope="scope">
@@ -96,19 +77,12 @@
             </template>
           </el-table-column>
 
+          <el-table-column prop="updateTime" label="最近更新" width="170" align="center" />
+
           <el-table-column label="操作" align="center" fixed="right">
             <template slot-scope="scope">
               <div class="review-table-actions">
                 <el-button size="mini" type="primary" @click="goView(scope.row)">查看</el-button>
-                <!-- <el-button size="mini" type="success" plain
-                  :disabled="['approved', 'archived'].includes(scope.row.approvalStatus)" @click="approve(scope.row)">
-                  通过
-                </el-button>
-                <el-button size="mini" type="warning" plain :disabled="scope.row.approvalStatus === 'archived'"
-                  @click="reject(scope.row)">
-                  退回
-                </el-button>
-                <el-button size="mini" type="info" plain @click="remind(scope.row)">催办</el-button> -->
               </div>
             </template>
           </el-table-column>
@@ -117,7 +91,7 @@
 
       <div class="review-table-card__pagination">
         <el-pagination :current-page="currentPage" :page-size="pageSize" :page-sizes="pageSizes"
-          :total="filteredRecords.length" background layout="total, sizes, prev, pager, next, jumper"
+          :total="total" background layout="total, sizes, prev, pager, next, jumper"
           @current-change="handleCurrentChange" @size-change="handleSizeChange" />
       </div>
     </el-card>
@@ -125,7 +99,9 @@
 </template>
 
 <script>
-import { collectionCallRecords } from "@/mock/collectionCallRecords";
+import { collectionCallList } from "@/api/yewu/sumapi";
+
+const CALL_APPLY_ROUTE = "/diaoyong/callpage";
 
 export default {
   name: "CollectionCallReview",
@@ -133,154 +109,80 @@ export default {
     return {
       filters: {
         recordNo: "",
-        loanType: "",
+        unitType: "",
         approvalStatus: "",
-        department: ""
+        callingUnit: ""
       },
-      sourceData: collectionCallRecords,
+      loading: false,
+      rows: [],
+      total: 0,
       currentPage: 1,
       pageSize: 8,
       pageSizes: [8, 16, 24]
     };
   },
-  computed: {
-    filteredRecords() {
-      return this.sourceData.filter((item) => {
-        return (
-          this.includes(item.recordNo, this.filters.recordNo) &&
-          this.includesAny([item.unitName, item.department], this.filters.department) &&
-          this.equals(item.loanType, this.filters.loanType) &&
-          this.equals(item.approvalStatus, this.filters.approvalStatus)
-        );
-      });
-    },
-    pagedRecords() {
-      const start = (this.currentPage - 1) * this.pageSize;
-      return this.filteredRecords.slice(start, start + this.pageSize);
-    },
-    pendingCount() {
-      return this.sourceData.filter((item) => ["pending", "reviewing"].includes(item.approvalStatus)).length;
-    },
-    summaryCards() {
-      return [
-        {
-          label: "待审核",
-          value: this.sourceData.filter((item) => item.approvalStatus === "pending").length,
-          meta: "优先处理高优先级和临近出库时间的单据。"
-        },
-        {
-          label: "审核中",
-          value: this.sourceData.filter((item) => item.approvalStatus === "reviewing").length,
-          meta: "等待部门负责人或典藏负责人进一步确认。"
-        },
-        {
-          label: "待归档",
-          value: this.sourceData.filter((item) => item.approvalStatus === "approved").length,
-          meta: "已通过的调用单仍需补齐协议和交接材料。"
-        },
-        {
-          label: "今日队列",
-          value: 6,
-          meta: "含馆内研究调用与馆外展览调用两类任务。"
-        }
-      ];
-    }
+  created() {
+    this.fetchList();
   },
   methods: {
-    includes(source, keyword) {
-      return !keyword || String(source || "").toLowerCase().includes(String(keyword).toLowerCase());
-    },
-    includesAny(sources, keyword) {
-      return !keyword || sources.some((item) => this.includes(item, keyword));
-    },
-    equals(source, target) {
-      return !target || source === target;
-    },
-    loanTypeLabel(type) {
-      return type === "internal" ? "馆内" : "馆外";
+    unitTypeLabel(type) {
+      return {
+        unit: "单位",
+        person: "个人"
+      }[type] || "--";
     },
     approvalLabel(status) {
       return {
+        draft: "草稿",
         pending: "待审核",
         reviewing: "审核中",
         approved: "已通过",
         archived: "已归档"
       }[status] || status;
     },
-    priorityLabel(priority) {
-      return {
-        high: "高",
-        medium: "中",
-        low: "低"
-      }[priority] || priority;
-    },
     statusTagType(status) {
       return {
+        draft: "info",
         pending: "warning",
         reviewing: "info",
         approved: "success",
         archived: "success"
       }[status] || "info";
     },
-    priorityTagType(priority) {
-      return {
-        high: "danger",
-        medium: "warning",
-        low: "info"
-      }[priority] || "info";
-    },
-    syncCurrentPage() {
-      const total = this.filteredRecords.length;
-      const maxPage = Math.max(1, Math.ceil(total / this.pageSize));
-      if (this.currentPage > maxPage) {
-        this.currentPage = maxPage;
+    async fetchList() {
+      this.loading = true;
+      try {
+        const res = await collectionCallList({
+          pageNum: this.currentPage,
+          pageSize: this.pageSize,
+          ...this.filters
+        });
+        this.rows = (res && res.rows) || [];
+        this.total = res && res.total !== undefined ? res.total : this.rows.length;
+      } catch (error) {
+        this.rows = [];
+        this.total = 0;
       }
+      this.loading = false;
     },
     handleSearch() {
       this.currentPage = 1;
-      this.$message.success("已按当前条件筛选调用审批记录");
-    },
-    resetFilters() {
-      this.filters = {
-        recordNo: "",
-        loanType: "",
-        approvalStatus: "",
-        department: ""
-      };
-      this.currentPage = 1;
-      this.$message.success("筛选条件已重置");
+      this.fetchList();
     },
     handleCurrentChange(page) {
       this.currentPage = page;
+      this.fetchList();
     },
     handleSizeChange(size) {
       this.pageSize = size;
       this.currentPage = 1;
-      this.syncCurrentPage();
-    },
-    goCreate() {
-      this.$router.push("/collections/call");
+      this.fetchList();
     },
     goView(record) {
       this.$router.push({
-        path: "/collections/call",
-        query: { mode: "view", record: record.recordNo, from: "review" }
+        path: CALL_APPLY_ROUTE,
+        query: { mode: "view", id: record.id, record: record.recordNo, from: "review" }
       });
-    },
-    approve(record) {
-      this.$message.success(`调用单 ${record.recordNo} 已审核通过。`);
-    },
-    reject(record) {
-      this.$message.warning(`调用单 ${record.recordNo} 已退回补充材料。`);
-    },
-    remind(record) {
-      this.$message.success(`已向 ${record.recordNo} 发送催办提醒。`);
-    },
-    remindBatch() {
-      this.$message.success("已对待审核记录发起批量催办。");
-    },
-    batchExport() {
-      this.$message.success("审核列表导出任务已创建。");
     }
   }
 };

@@ -115,6 +115,9 @@
                                     {{ showExtendedFilters ? "支持组合检索与模糊查询，筛选结果会实时联动下方列表。" : "已切换为精简检索，可点击“展开筛选”查看更多字段。" }}
                                 </div>
                                 <div class="query-actions" style="display:flex; gap:8px;">
+                                    <el-button v-if="fromCallApply" size="small" type="primary" plain @click="goCall">
+                                        返回调用申请
+                                    </el-button>
                                     <el-button type="text" @click="showExtendedFilters = !showExtendedFilters">
                                         {{ showExtendedFilters ? "收起筛选" : "展开筛选" }}
                                     </el-button>
@@ -230,6 +233,8 @@
 
 <script>
 import { collections } from "@/mock/data";
+
+const CALL_APPLY_ROUTE = "/diaoyong/callpage";
 
 const scopeOptions = ["省级馆藏", "馆内典藏", "专题征集", "外借回库"];
 const categoryOptions = ["绘画", "书画", "摄影", "文献"];
@@ -479,6 +484,20 @@ export default {
         };
     },
     computed: {
+        fromCallApply() {
+            return (this.$route.query || {}).from === "call";
+        },
+        returnCallQuery() {
+            const query = {};
+            const routeQuery = this.$route.query || {};
+            if (routeQuery.draftId) {
+                query.id = routeQuery.draftId;
+            }
+            if (routeQuery.record) {
+                query.record = routeQuery.record;
+            }
+            return query;
+        },
         filteredCollections() {
             return this.sourceData.filter((item) => {
                 return (
@@ -572,7 +591,10 @@ export default {
             this.$router.push({ path: "/collections/detail", query: { id: record.detailId } });
         },
         goCall() {
-            this.$router.push("/collections/call");
+            this.$router.push({
+                path: CALL_APPLY_ROUTE,
+                query: this.returnCallQuery
+            });
         }
     }
 };

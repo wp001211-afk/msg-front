@@ -9,23 +9,25 @@
             @keyup.enter.native="handleSearch" />
         </el-form-item>
 
-        <el-form-item label="调用类型">
-          <el-select v-model="filters.loanType" clearable placeholder="调用类型">
-            <el-option label="馆内" value="internal" />
-            <el-option label="馆外" value="external" />
+        <el-form-item label="单位/个人">
+          <el-select v-model="filters.unitType" clearable placeholder="单位/个人">
+            <el-option label="单位" value="unit" />
+            <el-option label="个人" value="person" />
           </el-select>
         </el-form-item>
 
-        <el-form-item label="归档状态">
-          <el-select v-model="filters.archiveStatus" clearable placeholder="归档状态">
-            <el-option label="待归档" value="pending" />
-            <el-option label="流转中" value="transferring" />
+        <el-form-item label="状态">
+          <el-select v-model="filters.approvalStatus" clearable placeholder="状态">
+            <el-option label="草稿" value="draft" />
+            <el-option label="待审核" value="pending" />
+            <el-option label="审核中" value="reviewing" />
+            <el-option label="已通过" value="approved" />
             <el-option label="已归档" value="archived" />
           </el-select>
         </el-form-item>
 
         <el-form-item label="调用单位">
-          <el-input v-model.trim="filters.unitName" clearable placeholder="调用单位" @keyup.enter.native="handleSearch" />
+          <el-input v-model.trim="filters.callingUnit" clearable placeholder="调用单位" @keyup.enter.native="handleSearch" />
         </el-form-item>
 
         <el-form-item class="archive-filter-form__submit">
@@ -36,11 +38,11 @@
 
     <el-card class="archive-table-card" shadow="never">
       <div class="archive-table-card__toolbar">
-        当前命中 {{ filteredRecords.length }} 条档案记录，可直接跳转查看调用详情。
+        当前命中 {{ total }} 条记录，可直接跳转查看调用详情。
       </div>
 
       <div class="archive-table-wrap">
-        <el-table :data="pagedRecords" style="height: calc(100vh - 342px)" empty-text="暂无档案记录">
+        <el-table v-loading="loading" :data="rows" style="height: calc(100vh - 342px)" empty-text="暂无调用记录">
           <el-table-column label="序号" width="72" align="center" fixed="left">
             <template slot-scope="scope">
               {{ (currentPage - 1) * pageSize + scope.$index + 1 }}
@@ -49,46 +51,37 @@
 
           <el-table-column prop="recordNo" label="单号" min-width="190" show-overflow-tooltip />
 
-          <el-table-column label="类型" width="96" align="center">
+          <el-table-column label="单位/个人" width="110" align="center">
             <template slot-scope="scope">
-              <el-tag :type="scope.row.loanType === 'internal' ? 'success' : 'info'" effect="plain">
-                {{ loanTypeLabel(scope.row.loanType) }}
+              <el-tag :type="scope.row.unitType === 'unit' ? 'primary' : 'info'" effect="plain">
+                {{ unitTypeLabel(scope.row.unitType) }}
               </el-tag>
             </template>
           </el-table-column>
 
-          <el-table-column prop="unitName" label="调用单位" min-width="190" show-overflow-tooltip />
-          <el-table-column prop="department" label="调用部门" min-width="170" show-overflow-tooltip />
-          <el-table-column prop="applicant" label="调用人" width="120" show-overflow-tooltip />
-          <el-table-column prop="internalContact" label="馆内对接人" width="130" show-overflow-tooltip />
+          <el-table-column prop="callingUnit" label="调用单位" min-width="200" show-overflow-tooltip />
+          <el-table-column prop="caller" label="调用人" width="120" show-overflow-tooltip />
+          <el-table-column prop="handler" label="经办人" width="120" show-overflow-tooltip />
           <el-table-column prop="reason" label="调用原因" min-width="280" show-overflow-tooltip />
-          <el-table-column prop="loanDate" label="调用时间" width="120" align="center" />
-          <el-table-column prop="expectedReturnDate" label="预计归还" width="130" align="center" />
-          <el-table-column prop="storeKeeper" label="库房管理员" width="120" show-overflow-tooltip />
-          <el-table-column prop="plannedOutDate" label="拟定出库" width="130" align="center" />
+          <el-table-column prop="callTime" label="调用时间" width="170" align="center" />
+          <el-table-column prop="expectedInTime" label="预计入库" width="170" align="center" />
+          <el-table-column prop="selectedInventoryName" label="来源清单" min-width="180" show-overflow-tooltip />
+          <el-table-column prop="collectionCount" label="藏品数" width="90" align="center" />
 
-          <el-table-column label="审核状态" width="110" align="center">
+          <el-table-column label="状态" width="110" align="center">
             <template slot-scope="scope">
-              <el-tag :type="approvalTagType(scope.row.approvalStatus)" effect="plain">
+              <el-tag :type="statusTagType(scope.row.approvalStatus)" effect="plain">
                 {{ approvalLabel(scope.row.approvalStatus) }}
               </el-tag>
             </template>
           </el-table-column>
 
-          <el-table-column label="归档状态" width="110" align="center">
-            <template slot-scope="scope">
-              <el-tag :type="archiveTagType(scope.row.archiveStatus)" effect="plain">
-                {{ archiveLabel(scope.row.archiveStatus) }}
-              </el-tag>
-            </template>
-          </el-table-column>
+          <el-table-column prop="updateTime" label="最近更新" width="170" align="center" />
 
           <el-table-column label="操作" align="center" fixed="right">
             <template slot-scope="scope">
               <div class="archive-table-actions">
                 <el-button size="mini" type="primary" @click="goView(scope.row)">查看</el-button>
-                <!-- <el-button size="mini" type="success" plain @click="openTrace(scope.row)">轨迹</el-button>
-                <el-button size="mini" type="warning" plain @click="exportSingle(scope.row)">导出</el-button> -->
               </div>
             </template>
           </el-table-column>
@@ -97,7 +90,7 @@
 
       <div class="archive-table-card__pagination">
         <el-pagination :current-page="currentPage" :page-size="pageSize" :page-sizes="pageSizes"
-          :total="filteredRecords.length" background layout="total, sizes, prev, pager, next, jumper"
+          :total="total" background layout="total, sizes, prev, pager, next, jumper"
           @current-change="handleCurrentChange" @size-change="handleSizeChange" />
       </div>
     </el-card>
@@ -105,7 +98,9 @@
 </template>
 
 <script>
-import { collectionCallRecords } from "@/mock/collectionCallRecords";
+import { collectionCallList } from "@/api/yewu/sumapi";
+
+const CALL_APPLY_ROUTE = "/diaoyong/callpage";
 
 export default {
   name: "CollectionCallArchive",
@@ -113,142 +108,80 @@ export default {
     return {
       filters: {
         recordNo: "",
-        loanType: "",
-        archiveStatus: "",
-        unitName: ""
+        unitType: "",
+        approvalStatus: "",
+        callingUnit: ""
       },
-      sourceData: collectionCallRecords,
+      loading: false,
+      rows: [],
+      total: 0,
       currentPage: 1,
       pageSize: 8,
       pageSizes: [8, 16, 24]
     };
   },
-  computed: {
-    filteredRecords() {
-      return this.sourceData.filter((item) => {
-        return (
-          this.includes(item.recordNo, this.filters.recordNo) &&
-          this.includes(item.unitName, this.filters.unitName) &&
-          this.equals(item.loanType, this.filters.loanType) &&
-          this.equals(item.archiveStatus, this.filters.archiveStatus)
-        );
-      });
-    },
-    pagedRecords() {
-      const start = (this.currentPage - 1) * this.pageSize;
-      return this.filteredRecords.slice(start, start + this.pageSize);
-    },
-    summaryCards() {
-      return [
-        {
-          label: "已归档",
-          value: this.sourceData.filter((item) => item.archiveStatus === "archived").length,
-          meta: "已完成装箱、归还和归档的历史记录。"
-        },
-        {
-          label: "待归档",
-          value: this.sourceData.filter((item) => item.archiveStatus === "pending").length,
-          meta: "已审批通过但仍待档案室接收归档。"
-        },
-        {
-          label: "流转中",
-          value: this.sourceData.filter((item) => item.archiveStatus === "transferring").length,
-          meta: "仍在归还或交接流程中的调用单。"
-        },
-        {
-          label: "本月导出",
-          value: 12,
-          meta: "含档案包、调用清单和典藏登记报表。"
-        }
-      ];
-    }
+  created() {
+    this.fetchList();
   },
   methods: {
-    includes(source, keyword) {
-      return !keyword || String(source || "").toLowerCase().includes(String(keyword).toLowerCase());
-    },
-    equals(source, target) {
-      return !target || source === target;
-    },
-    loanTypeLabel(type) {
-      return type === "internal" ? "馆内" : "馆外";
+    unitTypeLabel(type) {
+      return {
+        unit: "单位",
+        person: "个人"
+      }[type] || "--";
     },
     approvalLabel(status) {
       return {
+        draft: "草稿",
         pending: "待审核",
         reviewing: "审核中",
         approved: "已通过",
         archived: "已归档"
       }[status] || status;
     },
-    archiveLabel(status) {
+    statusTagType(status) {
       return {
-        pending: "待归档",
-        transferring: "流转中",
-        archived: "已归档"
-      }[status] || status;
-    },
-    approvalTagType(status) {
-      return {
+        draft: "info",
         pending: "warning",
         reviewing: "info",
         approved: "success",
         archived: "success"
       }[status] || "info";
     },
-    archiveTagType(status) {
-      return {
-        pending: "warning",
-        transferring: "info",
-        archived: "success"
-      }[status] || "info";
-    },
-    syncCurrentPage() {
-      const total = this.filteredRecords.length;
-      const maxPage = Math.max(1, Math.ceil(total / this.pageSize));
-      if (this.currentPage > maxPage) {
-        this.currentPage = maxPage;
+    async fetchList() {
+      this.loading = true;
+      try {
+        const res = await collectionCallList({
+          pageNum: this.currentPage,
+          pageSize: this.pageSize,
+          ...this.filters
+        });
+        this.rows = (res && res.rows) || [];
+        this.total = res && res.total !== undefined ? res.total : this.rows.length;
+      } catch (error) {
+        this.rows = [];
+        this.total = 0;
       }
-    },
-    resetFilters() {
-      this.filters = {
-        recordNo: "",
-        loanType: "",
-        archiveStatus: "",
-        unitName: ""
-      };
-      this.currentPage = 1;
-      this.$message.success("筛选条件已重置");
+      this.loading = false;
     },
     handleSearch() {
       this.currentPage = 1;
-      this.$message.success("已按当前条件筛选调用档案");
+      this.fetchList();
     },
     handleCurrentChange(page) {
       this.currentPage = page;
+      this.fetchList();
     },
     handleSizeChange(size) {
       this.pageSize = size;
       this.currentPage = 1;
-      this.syncCurrentPage();
+      this.fetchList();
     },
     goView(record) {
       this.$router.push({
-        path: "/collections/call",
-        query: { mode: "view", record: record.recordNo, from: "archive" }
+        path: CALL_APPLY_ROUTE,
+        query: { mode: "view", id: record.id, record: record.recordNo, from: "archive" }
       });
-    },
-    openTrace(record) {
-      this.$message.success(`已打开 ${record.recordNo} 的流转轨迹。`);
-    },
-    exportSingle(record) {
-      this.$message.success(`已开始导出 ${record.recordNo} 的档案。`);
-    },
-    exportArchives() {
-      this.$message.success("档案导出任务已创建。");
-    },
-    exportMonthReport() {
-      this.$message.success("月度档案报表生成中。");
     }
   }
 };
