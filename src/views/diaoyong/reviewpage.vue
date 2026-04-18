@@ -38,7 +38,7 @@
     <el-card class="review-table-card" shadow="never">
       <div class="review-table-card__toolbar">
         <div class="review-table-card__summary">
-          当前命中 {{ total }} 条记录。
+          当前总共 {{ total }} 条记录。
         </div>
       </div>
 

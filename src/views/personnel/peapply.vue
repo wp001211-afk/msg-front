@@ -44,7 +44,7 @@
     <el-card class="person-access-table-card" shadow="never">
       <div class="person-access-table-card__toolbar">
         <div class="person-access-table-card__summary">
-          当前命中 {{ filteredRows.length }} 条记录，可直接新增、查看并维护人员进出库申请信息。
+          当前总共 {{ filteredRows.length }} 条记录，可直接新增、查看并维护人员进出库申请信息。
         </div>
         <el-button type="primary" icon="el-icon-plus" @click="openCreateDialog">新增</el-button>
       </div>
@@ -178,12 +178,11 @@
 
 <script>
 import {
-  createPersonAccessForm,
-  deletePersonAccessApplications,
-  getPersonAccessApplications,
-  personAccessStatusOptions,
-  savePersonAccessApplication
-} from "@/mock/personnelAccessData";
+  personAccessList,
+  personAccessSave,
+  personAccessUpdate,
+  personAccessDelete
+} from "@/api/yewu/sumapi";
 
 export default {
   name: "PersonAccessApplyList",
@@ -199,12 +198,12 @@ export default {
       currentPage: 1,
       pageSize: 20,
       pageSizes: [20, 50, 100],
-      statusOptions: personAccessStatusOptions,
+      statusOptions: ["新增", "审批中", "已完成", "已退回"],
       dialogVisible: false,
       dialogMode: "create",
       dialogStep: 0,
       steps: ["填写申请表", "审批流程", "打印并上传审批表"],
-      createForm: createPersonAccessForm(),
+      createForm: this.createEmptyForm(),
       createFormRules: {
         personName: [{ required: true, message: "请输入入库人员", trigger: "blur" }],
         entryTime: [{ required: true, message: "请选择进库时间", trigger: "change" }],
@@ -236,9 +235,37 @@ export default {
     this.loadRows();
   },
   methods: {
-    loadRows() {
-      this.rows = getPersonAccessApplications();
-      this.syncCurrentPage();
+    async loadRows() {
+      try {
+        const response = await personAccessList(this.filters);
+        if (response && response.rows) {
+          this.rows = response.rows;
+        } else {
+          this.rows = [];
+        }
+        this.syncCurrentPage();
+      } catch (error) {
+        console.error("加载数据失败:", error);
+        this.$message.error("加载数据失败");
+        this.rows = [];
+      }
+    },
+    createEmptyForm() {
+      return {
+        recordNo: "",
+        personName: "",
+        entryTime: "",
+        leaveTime: "",
+        reason: "",
+        status: "新增",
+        approvalStatus: "未审核",
+        approvalRemark: "",
+        departmentOpinion: "",
+        leaderApproval: "",
+        directorApproval: "",
+        attachmentStatus: "待补附件",
+        attachments: []
+      };
     },
     includes(source, keyword) {
       return !keyword || String(source || "").toLowerCase().includes(String(keyword).toLowerCase());
@@ -288,7 +315,7 @@ export default {
     openCreateDialog() {
       this.dialogMode = "create";
       this.dialogStep = 0;
-      this.createForm = createPersonAccessForm();
+      this.createForm = this.createEmptyForm();
       this.dialogVisible = true;
       this.$nextTick(() => {
         if (this.$refs.createFormRef) {
@@ -300,7 +327,7 @@ export default {
       this.dialogMode = "edit";
       this.dialogStep = 0;
       this.createForm = {
-        ...createPersonAccessForm(),
+        ...this.createEmptyForm(),
         ...record,
         attachments: (record.attachments || []).map((item) => ({ ...item }))
       };
@@ -317,14 +344,14 @@ export default {
     resetDialog() {
       this.dialogMode = "create";
       this.dialogStep = 0;
-      this.createForm = createPersonAccessForm();
+      this.createForm = this.createEmptyForm();
     },
-    submitCreateForm() {
+    async submitCreateForm() {
       if (!this.$refs.createFormRef) {
         return;
       }
 
-      this.$refs.createFormRef.validate((valid) => {
+      this.$refs.createFormRef.validate(async (valid) => {
         if (!valid) {
           return;
         }
@@ -334,35 +361,47 @@ export default {
           return;
         }
 
-        const previous = this.rows.find((item) => item.recordNo === this.createForm.recordNo) || {};
-        const mode = this.dialogMode;
-        savePersonAccessApplication({
-          ...previous,
-          ...this.createForm,
-          status: this.createForm.status || previous.status || this.statusOptions[0]
-        });
-        this.currentPage = 1;
-        this.loadRows();
-        this.closeDialog();
-        this.$message.success(mode === "edit" ? "申请信息已更新" : "申请表已保存，可继续进入审批流程");
+        try {
+          const mode = this.dialogMode;
+          if (mode === "edit" && this.createForm.id) {
+            await personAccessUpdate(this.createForm);
+            this.$message.success("申请信息已更新");
+          } else {
+            await personAccessSave(this.createForm);
+            this.$message.success("申请表已保存，可继续进入审批流程");
+          }
+
+          this.currentPage = 1;
+          await this.loadRows();
+          this.closeDialog();
+        } catch (error) {
+          console.error("保存失败:", error);
+          this.$message.error("保存失败");
+        }
       });
     },
     async removeRow(record) {
-      if (!record || !record.recordNo) {
+      if (!record || !record.id) {
         return;
       }
 
       try {
-        await this.$confirm(`确定删除 ${record.recordNo} 吗？`, "提示", {
+        await this.$confirm("确定要删除该申请吗？", "提示", {
+          confirmButtonText: "确定",
+          cancelButtonText: "取消",
           type: "warning"
         });
-      } catch (error) {
-        return;
-      }
 
-      deletePersonAccessApplications([record.recordNo]);
-      this.loadRows();
-      this.$message.success("人员进出库申请已删除");
+        await personAccessDelete([record.id]);
+        this.$message.success("删除成功");
+        this.currentPage = 1;
+        await this.loadRows();
+      } catch (error) {
+        if (error !== "cancel") {
+          console.error("删除失败:", error);
+          this.$message.error("删除失败");
+        }
+      }
     }
   }
 };

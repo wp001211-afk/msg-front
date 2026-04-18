@@ -139,6 +139,51 @@ export function collectionCallDelete(data) {
     })
 }
 
+// 高清图像调用申请列表
+export function imageCallList(data) {
+    return request({
+        url: '/collection/imageCall/list',
+        method: 'post',
+        data: data
+    })
+}
+
+// 高清图像调用申请详情
+export function imageCallDetail(data) {
+    return request({
+        url: '/collection/imageCall/queryDetail',
+        method: 'post',
+        data: data
+    })
+}
+
+// 保存高清图像调用申请
+export function imageCallSave(data) {
+    return request({
+        url: '/collection/imageCall/save',
+        method: 'post',
+        data: data
+    })
+}
+
+// 更新高清图像调用申请
+export function imageCallUpdate(data) {
+    return request({
+        url: '/collection/imageCall/update',
+        method: 'post',
+        data: data
+    })
+}
+
+// 删除高清图像调用申请
+export function imageCallDelete(data) {
+    return request({
+        url: '/collection/imageCall/delete',
+        method: 'post',
+        data: data
+    })
+}
+
 // 储藏柜查询列表
 export function storageCabinetList(data) {
     return request({
@@ -359,6 +404,69 @@ export function exhibitionCabinetUpdate(data) {
 export function exhibitionCabinetDelete(data) {
     return request({
         url: '/collection/exhibitionCabinet/delete',
+        method: 'post',
+        data: data
+    })
+}
+
+// 人员出入库申请列表
+export function personAccessList(data) {
+    return request({
+        url: '/collection/personAccess/list',
+        method: 'post',
+        data: data
+    })
+}
+
+// 人员出入库申请详情
+export function personAccessDetail(data) {
+    return request({
+        url: '/collection/personAccess/queryDetail',
+        method: 'post',
+        data: data
+    })
+}
+
+// 人员出入库申请新增
+export function personAccessSave(data) {
+    return request({
+        url: '/collection/personAccess/save',
+        method: 'post',
+        data: data
+    })
+}
+
+// 人员出入库申请修改
+export function personAccessUpdate(data) {
+    return request({
+        url: '/collection/personAccess/update',
+        method: 'post',
+        data: data
+    })
+}
+
+// 人员出入库申请审批
+export function personAccessApprove(data) {
+    return request({
+        url: '/collection/personAccess/approve',
+        method: 'post',
+        data: data
+    })
+}
+
+// 人员出入库附件保存
+export function personAccessSaveAttachments(data) {
+    return request({
+        url: '/collection/personAccess/saveAttachments',
+        method: 'post',
+        data: data
+    })
+}
+
+// 人员出入库申请删除
+export function personAccessDelete(data) {
+    return request({
+        url: '/collection/personAccess/delete',
         method: 'post',
         data: data
     })

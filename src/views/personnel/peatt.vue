@@ -54,7 +54,7 @@
     <el-card class="person-access-attachment-table-card" shadow="never">
       <div class="person-access-attachment-table-card__toolbar">
         <div class="person-access-attachment-table-card__summary">
-          当前命中 {{ filteredRows.length }} 条记录，可直接查看并维护人员进出库附件信息。
+          当前总共 {{ filteredRows.length }} 条记录，可直接查看并维护人员进出库附件信息。
         </div>
         <el-button type="primary" icon="el-icon-folder-add" @click="openQuickEdit">修改附件</el-button>
       </div>
@@ -206,9 +206,9 @@
 
 <script>
 import {
-  getApprovedPersonAccessApplications,
-  savePersonAccessAttachments
-} from "@/mock/personnelAccessData";
+  personAccessList,
+  personAccessSaveAttachments
+} from "@/api/yewu/sumapi";
 
 export default {
   name: "PersonAccessAttachments",
@@ -252,9 +252,22 @@ export default {
     this.loadRows();
   },
   methods: {
-    loadRows() {
-      this.rows = getApprovedPersonAccessApplications();
-      this.syncCurrentPage();
+    async loadRows() {
+      try {
+        const response = await personAccessList({
+          approvalStatus: "已通过"
+        });
+        if (response && response.rows) {
+          this.rows = response.rows;
+        } else {
+          this.rows = [];
+        }
+        this.syncCurrentPage();
+      } catch (error) {
+        console.error("加载数据失败:", error);
+        this.$message.error("加载数据失败");
+        this.rows = [];
+      }
     },
     includes(source, keyword) {
       return !keyword || String(source || "").toLowerCase().includes(String(keyword).toLowerCase());
@@ -332,16 +345,25 @@ export default {
     removeAttachment(uid) {
       this.modalAttachments = this.modalAttachments.filter((item) => item.uid !== uid);
     },
-    saveAttachments() {
+    async saveAttachments() {
       if (!this.activeRecord) {
         return;
       }
 
-      savePersonAccessAttachments(this.activeRecord.recordNo, this.modalAttachments);
-      this.currentPage = 1;
-      this.loadRows();
-      this.closeDialog();
-      this.$message.success("附件信息已更新");
+      try {
+        await personAccessSaveAttachments({
+          recordNo: this.activeRecord.recordNo,
+          attachments: this.modalAttachments
+        });
+
+        this.currentPage = 1;
+        await this.loadRows();
+        this.closeDialog();
+        this.$message.success("附件信息已更新");
+      } catch (error) {
+        console.error("保存附件失败:", error);
+        this.$message.error("保存附件失败");
+      }
     }
   }
 };

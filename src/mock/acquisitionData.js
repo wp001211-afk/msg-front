@@ -10,7 +10,20 @@ export const acquisitionWorkflowSteps = [
   "通知库房管理员"
 ];
 
-export const acquisitionMethodOptions = ["无偿捐赠", "有偿捐赠", "购买", "其他"];
+export const acquisitionMethodOptions = ["旧藏", "购买", "无偿捐赠", "有偿捐赠", "拨交", "移交", "交换", "其他"];
+export const acquisitionAgreementMethods = ["购买", "有偿捐赠", "交换", "其他"];
+
+export function isFreeAcquisitionMethod(method) {
+  return method === "无偿捐赠";
+}
+
+export function isAgreementAcquisitionMethod(method) {
+  return acquisitionAgreementMethods.includes(method);
+}
+
+export function isZeroBudgetAcquisitionMethod(method) {
+  return !isAgreementAcquisitionMethod(method);
+}
 
 export const acquisitionFlowBlueprints = {
   common: [
@@ -18,7 +31,7 @@ export const acquisitionFlowBlueprints = {
     "选择项目编号（电脑自动选择）",
     "填写项目负责人",
     "填写项目简介",
-    "填写拟捐赠单位/人简介",
+    "填写相关单位/个人简介",
     "填写征集方案（无偿捐赠不需要填写）"
   ],
   free: [
@@ -336,7 +349,7 @@ export function deleteAcquisitionProjects(codes) {
 }
 
 function createTimeline(method, stage, approvalStatus, updatedAt) {
-  const branchTitle = method === "无偿捐赠" ? "专家意见与无偿审批表已进入流转" : "立项、评估与申报文本同步推进";
+  const branchTitle = isFreeAcquisitionMethod(method) ? "专家意见与无偿审批表已进入流转" : "立项、评估与申报文本同步推进";
   return [
     { color: "blue", title: "组建征集档案", desc: "已完成项目基础信息、作品清单和附件建档。", time: updatedAt },
     { color: "cyan", title: "上传专家意见表", desc: branchTitle, time: updatedAt },
@@ -347,7 +360,7 @@ function createTimeline(method, stage, approvalStatus, updatedAt) {
 function createApprovalLogs(method, stage, approvalStatus, manager, updatedAt) {
   return [
     { key: 1, node: "组建征集档案", owner: manager, status: "完成", opinion: "项目建档完成。", time: updatedAt },
-    { key: 2, node: "上传专家意见表", owner: "专家组", status: "完成", opinion: method === "无偿捐赠" ? "已形成捐赠评估意见。" : "已形成项目评估意见。", time: updatedAt },
+    { key: 2, node: "上传专家意见表", owner: "专家组", status: "完成", opinion: isFreeAcquisitionMethod(method) ? "已形成捐赠评估意见。" : "已形成项目评估意见。", time: updatedAt },
     { key: 3, node: stage, owner: "审核节点", status: approvalStatus === "已退回" ? "退回" : "处理中", opinion: `当前处于${stage}。`, time: updatedAt }
   ];
 }
@@ -355,7 +368,7 @@ function createApprovalLogs(method, stage, approvalStatus, manager, updatedAt) {
 export function createAcquisitionProjectDraft(payload) {
   const method = payload.method || "无偿捐赠";
   const updatedAt = payload.updatedAt || new Date().toISOString().slice(0, 10);
-  const branchType = method === "无偿捐赠" ? "free" : "paid";
+  const branchType = isFreeAcquisitionMethod(method) ? "free" : "paid";
 
   return {
     code: payload.code,
@@ -375,7 +388,7 @@ export function createAcquisitionProjectDraft(payload) {
     expectedStorageAt: payload.expectedStorageAt || updatedAt,
     stepIndex: payload.stepIndex || 0,
     collectionCount: payload.artworks.length,
-    totalBudget: payload.totalBudget || (method === "无偿捐赠" ? "0 元" : "待评估"),
+    totalBudget: payload.totalBudget || (isZeroBudgetAcquisitionMethod(method) ? "0 元" : "待评估"),
     expertLeader: payload.expertLeader || "待指定",
     storageManager: payload.storageManager || "待分配",
     sponsor: payload.sponsor || "浙江美术馆",

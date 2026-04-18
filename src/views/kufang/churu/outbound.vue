@@ -1,55 +1,94 @@
 <template>
-    <div class="storage-page">
+    <div class="outbound-page">
+        <el-card class="outbound-filter-card" shadow="never">
+            <el-form :inline="true" :model="filters" class="outbound-filter-form" @submit.native.prevent>
+                <el-form-item label="单号">
+                    <el-input v-model.trim="filters.number" clearable placeholder="单号 / 关键字"
+                        @keyup.enter.native="handleSearch" />
+                </el-form-item>
 
-        <el-card shadow="never" class="list-card">
-            <div class="toolbar">
-                <div class="toolbar-left">
-                    <el-button size="small" @click="handleAction('create')">新增</el-button>
-                    <el-button size="small" @click="handleAction('view')">查看</el-button>
-                    <el-button size="small" @click="handleAction('edit')">修改</el-button>
-                    <el-button size="small" @click="handleAction('delete')">删除</el-button>
+                <el-form-item label="类型">
+                    <el-select v-model="filters.type" clearable placeholder="类型">
+                        <el-option v-for="item in typeOptions" :key="item" :label="item" :value="item" />
+                    </el-select>
+                </el-form-item>
+
+                <el-form-item label="状态">
+                    <el-select v-model="filters.status" clearable placeholder="状态">
+                        <el-option v-for="item in statusOptions" :key="item" :label="item" :value="item" />
+                    </el-select>
+                </el-form-item>
+
+                <el-form-item label="接收单位">
+                    <el-input v-model.trim="filters.receiveOrg" clearable placeholder="接收单位"
+                        @keyup.enter.native="handleSearch" />
+                </el-form-item>
+
+                <el-form-item class="outbound-filter-form__submit">
+                    <el-button type="primary" icon="el-icon-search" @click="handleSearch">查询</el-button>
+                </el-form-item>
+            </el-form>
+        </el-card>
+
+        <el-card class="outbound-table-card" shadow="never">
+            <div class="outbound-table-card__toolbar">
+                <div class="outbound-table-card__summary">
+                    当前总共 {{ filteredRows.length }} 条记录，可直接新增、查看并维护藏品出库信息。
                 </div>
-                <div class="toolbar-right">
-                    <el-form :inline="true" :model="filters" size="small" class="inline-filter-form">
-                        <el-form-item label="类型">
-                            <el-select v-model="filters.type" placeholder="请选择" style="width: 150px" clearable>
-                                <el-option label="调用" value="调用" />
-                                <el-option label="修复" value="修复" />
-                            </el-select>
-                        </el-form-item>
-                        <el-form-item>
-                            <el-button type="primary" @click="onSearch">查询</el-button>
-                        </el-form-item>
-                    </el-form>
-                </div>
+                <el-button type="primary" icon="el-icon-plus" @click="openCreateDialog">新增</el-button>
             </div>
 
-            <el-table :data="pagedRows"  size="small" class="storage-table"
-                @selection-change="handleSelectionChange" height="calc(100vh - 240px)">
-                <el-table-column type="selection" width="45" align="center" fixed="left" />
-                <el-table-column type="index" label="序" width="50" align="center" fixed="left" />
-                <el-table-column prop="number" label="出库单号" min-width="170" fixed="left" />
-                <el-table-column prop="type" label="类型" width="70" align="center" />
-                <el-table-column prop="transferOrg" label="移交单位" min-width="120" />
-                <el-table-column prop="transferPerson" label="移交人" width="100" />
-                <el-table-column prop="receiveDept" label="接收部门" min-width="120" />
-                <el-table-column prop="receiveOrg" label="接收单位" min-width="120" />
-                <el-table-column prop="receivePerson" label="接收人" width="100" />
-                <el-table-column prop="reason" label="出库原因" min-width="260" show-overflow-tooltip />
-                <el-table-column prop="outDate" label="出库时间" width="100" align="center" />
-                <el-table-column prop="inDate" label="预计入库时间" width="110" align="center" />
-                <el-table-column prop="remark" label="调用/修复" min-width="200" show-overflow-tooltip />
-                <el-table-column prop="status" label="状态" width="80" align="center" fixed="right" />
-            </el-table>
+            <div class="outbound-table-wrap">
+                <el-table :data="pagedRows" class="outbound-table" style="height: calc(100vh - 352px)"
+                    empty-text="暂无藏品出库记录">
+                    <el-table-column label="序号" align="center" fixed="left" type="index">
 
-            <div class="pagination-bar">
-                <el-pagination background layout="sizes, total, prev, pager, next, jumper"
-                    :current-page="pagination.page" :page-size="pagination.pageSize" :page-sizes="[20, 50, 100]"
-                    :total="filteredRows.length" @size-change="handleSizeChange" @current-change="handlePageChange" />
+                    </el-table-column>
+
+                    <el-table-column prop="number" label="出库单号" min-width="140" show-overflow-tooltip />
+
+                    <el-table-column label="类型" width="100" align="center">
+                        <template slot-scope="scope">
+                            <el-tag :type="typeTagType(scope.row.type)" effect="plain">
+                                {{ scope.row.type || "--" }}
+                            </el-tag>
+                        </template>
+                    </el-table-column>
+
+                    <el-table-column prop="transferOrg" label="移交单位" min-width="160" show-overflow-tooltip />
+                    <el-table-column prop="receiveOrg" label="接收单位" min-width="160" show-overflow-tooltip />
+                    <el-table-column prop="receivePerson" label="接收人" width="120" show-overflow-tooltip />
+                    <el-table-column prop="reason" label="出库原因" min-width="180" show-overflow-tooltip />
+                    <el-table-column prop="outDate" label="出库时间" width="100" align="center" />
+                    <el-table-column prop="inDate" label="预计入库时间" width="120" align="center" />
+
+                    <el-table-column label="状态" width="110" align="center">
+                        <template slot-scope="scope">
+                            <el-tag :type="statusTagType(scope.row.status)" effect="plain">
+                                {{ scope.row.status || "--" }}
+                            </el-tag>
+                        </template>
+                    </el-table-column>
+
+                    <el-table-column label="操作" width="160" align="center" fixed="right">
+                        <template slot-scope="scope">
+                            <div class="outbound-table-actions">
+                                <el-button size="mini" type="primary" @click="openViewDialog(scope.row)">查看</el-button>
+                                <el-button size="mini" type="danger" plain
+                                    @click="handleDelete(scope.row)">删除</el-button>
+                            </div>
+                        </template>
+                    </el-table-column>
+                </el-table>
+            </div>
+
+            <div class="outbound-pagination">
+                <el-pagination :current-page="pagination.page" :page-size="pagination.pageSize" :page-sizes="pageSizes"
+                    :total="filteredRows.length" background layout="total, sizes, prev, pager, next, jumper"
+                    @current-change="handlePageChange" @size-change="handleSizeChange" />
             </div>
         </el-card>
 
-        <!-- 主表单弹框: 出库申请 -->
         <el-dialog :title="dialogTitle" :visible.sync="dialogVisible" width="1300px" top="4vh"
             :close-on-click-modal="false" class="apply-dialog parent-dialog">
             <div class="dialog-content">
@@ -63,76 +102,88 @@
                     <el-row :gutter="24">
                         <el-col :span="6">
                             <el-form-item label="出库单号">
-                                <el-input v-model="dialogForm.number" placeholder="系统自动生成" disabled />
+                                <el-input v-model="dialogForm.number" disabled placeholder="系统自动生成" />
+                            </el-form-item>
+                        </el-col>
+                        <el-col :span="6">
+                            <el-form-item label="类型">
+                                <el-input v-model="dialogForm.type" disabled placeholder="请先选择关联业务" />
                             </el-form-item>
                         </el-col>
                         <el-col :span="6">
                             <el-form-item label="移交单位">
-                                <el-input v-model="dialogForm.transferOrg" placeholder="请输入移交单位" />
+                                <el-input v-model.trim="dialogForm.transferOrg" placeholder="请输入移交单位" />
                             </el-form-item>
                         </el-col>
                         <el-col :span="6">
                             <el-form-item label="移交人">
-                                <el-input v-model="dialogForm.transferPerson" placeholder="请输入移交人" />
-                            </el-form-item>
-                        </el-col>
-                        <el-col :span="6">
-                            <el-form-item label="接收部门">
-                                <el-input v-model="dialogForm.receiveDept" placeholder="请输入接收部门" />
+                                <el-input v-model.trim="dialogForm.transferPerson" placeholder="请输入移交人" />
                             </el-form-item>
                         </el-col>
                     </el-row>
+
                     <el-row :gutter="24">
                         <el-col :span="6">
+                            <el-form-item label="接收部门">
+                                <el-input v-model.trim="dialogForm.receiveDept" placeholder="请输入接收部门" />
+                            </el-form-item>
+                        </el-col>
+                        <el-col :span="6">
+                            <el-form-item label="接收单位">
+                                <el-input v-model.trim="dialogForm.receiveOrg" placeholder="请输入接收单位" />
+                            </el-form-item>
+                        </el-col>
+                        <el-col :span="6">
                             <el-form-item label="接收人">
-                                <el-input v-model="dialogForm.receivePerson" placeholder="请输入接收人" />
+                                <el-input v-model.trim="dialogForm.receivePerson" placeholder="请输入接收人" />
                             </el-form-item>
                         </el-col>
                         <el-col :span="6">
                             <el-form-item label="出库时间">
-                                <el-date-picker v-model="dialogForm.outDate" type="date" placeholder="请选择出库时间"
-                                    style="width: 100%" />
+                                <el-date-picker v-model="dialogForm.outDate" type="date" value-format="yyyy-MM-dd"
+                                    placeholder="请选择出库时间" style="width: 100%" />
                             </el-form-item>
                         </el-col>
+                    </el-row>
+
+                    <el-row :gutter="24">
                         <el-col :span="6">
                             <el-form-item label="预计入库时间">
-                                <el-date-picker v-model="dialogForm.inDate" type="date" placeholder="请选择预计入库时间"
-                                    style="width: 100%" />
+                                <el-date-picker v-model="dialogForm.inDate" type="date" value-format="yyyy-MM-dd"
+                                    placeholder="请选择预计入库时间" style="width: 100%" />
                             </el-form-item>
                         </el-col>
-                    </el-row>
-                    <el-row :gutter="24">
-                        <el-col :span="24">
+                        <el-col :span="18">
                             <el-form-item label="出库原因">
-                                <el-input v-model="dialogForm.reason" placeholder="请输入出库原因" />
-                            </el-form-item>
-                        </el-col>
-                        <el-col :span="24">
-                            <el-form-item label="备注">
-                                <el-input v-model="dialogForm.remark" placeholder="请输入备注" />
+                                <el-input v-model.trim="dialogForm.reason" placeholder="请输入出库原因" />
                             </el-form-item>
                         </el-col>
                     </el-row>
+
+                    <el-form-item label="备注">
+                        <el-input v-model.trim="dialogForm.remark" placeholder="请输入备注" />
+                    </el-form-item>
                 </el-form>
 
                 <div class="sub-table-header-block">出库单明细</div>
-                <el-table :data="dialogDetails"  size="small" class="detail-table" empty-text="暂无数据"
-                    max-height="250">
+                <el-table :data="dialogDetails" size="small" class="detail-table" empty-text="暂无数据" max-height="250">
                     <el-table-column type="selection" width="45" align="center" />
                     <el-table-column type="index" label="序" width="50" align="center" />
                     <el-table-column prop="name" label="藏品名称" min-width="150" />
                     <el-table-column prop="year" label="创作年代" width="100" />
-                    <el-table-column prop="size" label="尺寸" min-width="120" />
+                    <el-table-column prop="size" label="尺寸" min-width="160" />
                     <el-table-column prop="quantity" label="实际数量" width="80" align="center" />
-                    <el-table-column prop="code" label="藏品登记号" width="100" />
+                    <el-table-column prop="code" label="藏品登记号" width="110" />
                     <el-table-column prop="form" label="形态形制" width="90" />
                     <el-table-column label="图片" width="80" align="center">
-                        <template slot="header">图片 <el-checkbox checked disabled /></template>
+                        <template slot="header">
+                            图片 <el-checkbox checked disabled />
+                        </template>
                         <template slot-scope="{ row }">
                             <div v-if="row.hasImg" class="mock-img-box"></div>
                         </template>
                     </el-table-column>
-                    <el-table-column prop="statusNote" label="现状备注" min-width="100" />
+                    <el-table-column prop="statusNote" label="现状备注" min-width="120" />
                     <el-table-column prop="storageArea" label="库存区域" min-width="100" />
                 </el-table>
 
@@ -140,10 +191,10 @@
                     <el-button size="mini" type="primary" plain icon="el-icon-printer">打印藏品出库交接表</el-button>
                     <el-button size="mini" type="primary" plain icon="el-icon-upload2">上传藏品出库交接表</el-button>
                 </div>
-                <el-table :data="[]"  size="small" empty-text="暂无数据">
+                <el-table :data="dialogTransferFiles" size="small" empty-text="暂无数据">
                     <el-table-column type="index" label="序" width="50" align="center" />
                     <el-table-column prop="type" label="类型说明" width="120" />
-                    <el-table-column prop="name" label="文件名称" min-width="200" />
+                    <el-table-column prop="name" label="文件名称" min-width="220" />
                     <el-table-column prop="ext" label="后缀名" width="80" align="center" />
                     <el-table-column prop="size" label="大小" width="80" align="center" />
                     <el-table-column prop="note" label="备注" min-width="100" />
@@ -154,10 +205,10 @@
                     <el-button size="mini" type="primary" plain icon="el-icon-printer">打印重要藏品交接现状描述表</el-button>
                     <el-button size="mini" type="primary" plain icon="el-icon-upload2">上传重要藏品交接现状描述表</el-button>
                 </div>
-                <el-table :data="[]"  size="small" empty-text="暂无数据">
+                <el-table :data="dialogImportantFiles" size="small" empty-text="暂无数据">
                     <el-table-column type="index" label="序" width="50" align="center" />
                     <el-table-column prop="type" label="类型说明" width="120" />
-                    <el-table-column prop="name" label="文件名称" min-width="200" />
+                    <el-table-column prop="name" label="文件名称" min-width="220" />
                     <el-table-column prop="ext" label="后缀名" width="80" align="center" />
                     <el-table-column prop="size" label="大小" width="80" align="center" />
                     <el-table-column prop="note" label="备注" min-width="100" />
@@ -167,41 +218,44 @@
 
             <div slot="footer" class="dialog-footer">
                 <el-button size="small" @click="dialogVisible = false">取消</el-button>
-                <el-button v-if="dialogMode !== 'view'" type="primary" size="small" @click="handleSave">保存</el-button>
+                <el-button type="primary" size="small" @click="handleSave">保存</el-button>
             </div>
         </el-dialog>
 
-        <!-- 弹框: 藏品调用单 -->
         <el-dialog title="藏品调用单" :visible.sync="callDialogVisible" width="1200px" append-to-body class="nested-dialog">
             <div class="nested-dialog-filters">
-                <el-input placeholder="请输入关键字" size="small" style="width: 150px">
+                <el-input v-model.trim="callFilters.number" placeholder="请输入关键字" size="small" style="width: 150px">
                     <template slot="prepend">单号</template>
                 </el-input>
                 <div class="filter-group">
                     <span class="filter-label">馆内外调用</span>
-                    <el-select value="" placeholder="请选择" size="small" style="width: 120px"></el-select>
+                    <el-select v-model="callFilters.inOut" placeholder="请选择" size="small" style="width: 120px"
+                        clearable>
+                        <el-option label="馆内" value="馆内" />
+                        <el-option label="馆外" value="馆外" />
+                    </el-select>
                 </div>
-                <el-input placeholder="请输入关键字" size="small" style="width: 150px">
+                <el-input v-model.trim="callFilters.person" placeholder="请输入关键字" size="small" style="width: 150px">
                     <template slot="prepend">调用人</template>
                 </el-input>
                 <el-button type="primary" size="small" plain>查询</el-button>
             </div>
-            <el-table :data="mockCallMaster"  size="small" highlight-current-row style="margin-bottom:10px"
+            <el-table :data="filteredCallMaster" size="small" highlight-current-row style="margin-bottom: 10px"
                 @current-change="val => callMasterSelected = val">
                 <el-table-column type="index" label="序" width="50" align="center" />
                 <el-table-column prop="number" label="单号" width="150" />
-                <el-table-column prop="inOut" label="馆内外" width="70" />
-                <el-table-column prop="org" label="调用单位" width="100" />
-                <el-table-column prop="person" label="调用人" width="80" />
+                <el-table-column prop="inOut" label="馆内外" width="80" />
+                <el-table-column prop="org" label="调用单位" width="120" />
+                <el-table-column prop="person" label="调用人" width="90" />
                 <el-table-column prop="dept" label="调用部门" width="100" />
-                <el-table-column prop="operator" label="经办人" width="80" />
-                <el-table-column prop="reason" label="调用原因" min-width="120" show-overflow-tooltip />
-                <el-table-column prop="date" label="调用时间" width="100" />
-                <el-table-column prop="inDate" label="预计入库时间" width="100" />
+                <el-table-column prop="operator" label="经办人" width="90" />
+                <el-table-column prop="reason" label="调用原因" min-width="140" show-overflow-tooltip />
+                <el-table-column prop="date" label="调用时间" width="110" />
+                <el-table-column prop="inDate" label="预计入库时间" width="110" />
             </el-table>
 
             <div class="splitter-title"><i class="el-icon-document"></i> 清单详情</div>
-            <el-table :data="mockCallDetails"  size="small" empty-text="暂无数据">
+            <el-table :data="mockCallDetails" size="small" empty-text="暂无数据">
                 <el-table-column type="index" label="序" width="50" align="center" />
                 <el-table-column prop="name" label="藏品名称" min-width="120" />
                 <el-table-column prop="category1" label="类别一级" width="90" />
@@ -215,7 +269,9 @@
                 <el-table-column prop="author" label="作者" width="80" />
                 <el-table-column prop="form" label="形态形制" width="90" />
                 <el-table-column label="图片" width="80" align="center">
-                    <template slot="header">图片 <el-checkbox checked disabled /></template>
+                    <template slot="header">
+                        图片 <el-checkbox checked disabled />
+                    </template>
                     <template>
                         <div class="mock-img-box mock-img-box--blue"></div>
                     </template>
@@ -227,23 +283,26 @@
             </div>
         </el-dialog>
 
-        <!-- 弹框: 藏品修复单 -->
         <el-dialog title="藏品修复单" :visible.sync="restorationDialogVisible" width="1200px" append-to-body
             class="nested-dialog">
             <div class="nested-dialog-filters">
-                <el-input placeholder="请输入关键字" size="small" style="width: 160px">
+                <el-input v-model.trim="restorationFilters.number" placeholder="请输入关键字" size="small"
+                    style="width: 160px">
                     <template slot="prepend">单号</template>
                 </el-input>
                 <div class="filter-group">
                     <span class="filter-label">库管员</span>
-                    <el-select value="本人" size="small" style="width: 120px"></el-select>
+                    <el-select v-model="restorationFilters.manager" size="small" style="width: 120px" clearable>
+                        <el-option label="本人" value="本人" />
+                        <el-option label="张颖儿" value="张颖儿" />
+                    </el-select>
                 </div>
                 <el-button type="primary" size="small" plain>查询</el-button>
             </div>
-            <el-table :data="mockRestorationMaster"  size="small" highlight-current-row style="margin-bottom:10px"
+            <el-table :data="filteredRestorationMaster" size="small" highlight-current-row style="margin-bottom: 10px"
                 @current-change="val => restMasterSelected = val">
                 <el-table-column type="index" label="序" width="50" align="center" />
-                <el-table-column prop="projectName" label="项目名称" min-width="120" />
+                <el-table-column prop="projectName" label="项目名称" min-width="140" />
                 <el-table-column prop="projectCode" label="项目编号" width="120" />
                 <el-table-column prop="applicant" label="项目申请人" width="100" />
                 <el-table-column prop="name" label="藏品名称" min-width="120" />
@@ -258,88 +317,320 @@
             </el-table>
 
             <div class="splitter-title"><i class="el-icon-picture-outline"></i> 藏品详情</div>
-            <el-table :data="[{}]"  size="small" empty-text="暂无数据">
+            <el-table :data="restorationDetailRows" size="small" empty-text="暂无数据">
                 <el-table-column type="index" label="序" width="50" align="center" />
-                <el-table-column label="图片位置" min-width="150" align="center" />
-                <el-table-column label="图片编号" min-width="150" align="center" />
-                <el-table-column label="图片" min-width="150" align="center" />
+                <el-table-column prop="position" label="图片位置" min-width="150" align="center" />
+                <el-table-column prop="code" label="图片编号" min-width="150" align="center" />
+                <el-table-column label="图片" min-width="150" align="center">
+                    <template>
+                        <div class="mock-img-box mock-img-box--blue"></div>
+                    </template>
+                </el-table-column>
             </el-table>
             <div slot="footer">
                 <el-button size="small" @click="restorationDialogVisible = false">取消</el-button>
                 <el-button type="primary" size="small" @click="confirmRestoration">确定</el-button>
             </div>
         </el-dialog>
-
     </div>
 </template>
 
 <script>
+function createDialogForm() {
+    return {
+        id: null,
+        number: "",
+        type: "",
+        transferOrg: "",
+        transferPerson: "",
+        receiveDept: "",
+        receiveOrg: "",
+        receivePerson: "",
+        outDate: "",
+        inDate: "",
+        reason: "",
+        remark: "",
+        status: "新增"
+    };
+}
+
+function createBaseRows() {
+    return [
+        {
+            id: 1,
+            number: "ZJMSGCK20260309002",
+            type: "调用",
+            transferOrg: "浙江美术馆",
+            transferPerson: "张颖儿",
+            receiveDept: "",
+            receiveOrg: "刘海粟美术馆",
+            receivePerson: "张颖儿",
+            reason: "刘海粟与颜文樑艺术大展调用",
+            outDate: "2026-03-11",
+            inDate: "2026-05-10",
+            remark: "藏品 4 件",
+            status: "已完成",
+            details: [
+                {
+                    name: "中国画《杭州认祖图》",
+                    year: "清",
+                    size: "32 x 200",
+                    quantity: 1,
+                    code: "1",
+                    form: "托片",
+                    hasImg: true,
+                    statusNote: "",
+                    storageArea: "A1区"
+                }
+            ]
+        },
+        {
+            id: 2,
+            number: "ZJMSGCK20260309001",
+            type: "调用",
+            transferOrg: "浙江美术馆",
+            transferPerson: "张颖儿",
+            receiveDept: "",
+            receiveOrg: "浙江文学院",
+            receivePerson: "张颖儿",
+            reason: "永恒的黄金时代文学展调用",
+            outDate: "2026-01-12",
+            inDate: "2026-04-16",
+            remark: "藏品 6 件",
+            status: "已完成",
+            details: [
+                {
+                    name: "中国画《爱秋》",
+                    year: "现代",
+                    size: "175 x 141",
+                    quantity: 1,
+                    code: "3",
+                    form: "镜片",
+                    hasImg: true,
+                    statusNote: "",
+                    storageArea: "B2区"
+                }
+            ]
+        },
+        {
+            id: 3,
+            number: "ZJMSGCK20260206001",
+            type: "修复",
+            transferOrg: "浙江美术馆",
+            transferPerson: "张颖儿",
+            receiveDept: "修复部",
+            receiveOrg: "馆内修复工作室",
+            receivePerson: "李明",
+            reason: "纸本文物需送修复室处理霉斑与破损",
+            outDate: "2026-02-08",
+            inDate: "2026-03-03",
+            remark: "修复项目 1 件",
+            status: "审批中",
+            details: [
+                {
+                    name: "清代书法卷轴",
+                    year: "清",
+                    size: "100 x 50",
+                    quantity: 1,
+                    code: "S-5510",
+                    form: "立轴",
+                    hasImg: true,
+                    statusNote: "轻度霉斑",
+                    storageArea: "修复暂存区"
+                }
+            ]
+        },
+        {
+            id: 4,
+            number: "ZJMSGCK20260126001",
+            type: "调用",
+            transferOrg: "浙江美术馆",
+            transferPerson: "张颖儿",
+            receiveDept: "展览部",
+            receiveOrg: "浙江美术馆",
+            receivePerson: "任书路",
+            reason: "透明之境展览调用",
+            outDate: "",
+            inDate: "2026-07-31",
+            remark: "",
+            status: "新增",
+            details: []
+        }
+    ];
+}
+
 export default {
     name: "StorageOutbound",
     data() {
         return {
-            filters: { type: "" },
-            pagination: { page: 1, pageSize: 20 },
-            rows: [
-                { id: 1, number: "ZJMSGCK20260309002", type: "调用", transferOrg: "浙江美术馆", transferPerson: "张黛儿", receiveDept: "", receiveOrg: "刘海粟美术馆", receivePerson: "张黛儿", reason: "刘海粟与颜文樑艺术大展调用", outDate: "2026-03-11", inDate: "2026-05-10", remark: "藏品4件", status: "已完成" },
-                { id: 2, number: "ZJMSGCK20260309001", type: "调用", transferOrg: "浙江美术馆", transferPerson: "张黛儿", receiveDept: "", receiveOrg: "浙江文学院", receivePerson: "张黛儿", reason: "永恒的黄金时代...", outDate: "2026-01-12", inDate: "2026-04-16", remark: "6件", status: "已完成" },
-                { id: 3, number: "ZJMSGCK20260206001", type: "调用", transferOrg: "浙江美术馆", transferPerson: "张黛儿", receiveDept: "", receiveOrg: "杭州国画院", receivePerson: "张黛儿", reason: "满堂春色...", outDate: "2026-02-08", inDate: "2026-03-03", remark: "1件", status: "已完成" },
-                { id: 4, number: "ZJMSGCK20260126001", type: "调用", transferOrg: "浙江美术馆", transferPerson: "张黛儿", receiveDept: "展览部", receiveOrg: "浙江美术馆", receivePerson: "任书路", reason: "潮明之境展调用", outDate: "", inDate: "2026-07-31", remark: "", status: "新增" }
-            ],
-            selectedRows: [],
-
-            // Create Dialog
+            typeOptions: ["调用", "修复"],
+            statusOptions: ["新增", "审批中", "已完成", "已归档"],
+            pageSizes: [20, 50, 100],
+            filters: {
+                number: "",
+                type: "",
+                status: "",
+                receiveOrg: ""
+            },
+            pagination: {
+                page: 1,
+                pageSize: 20
+            },
+            rows: createBaseRows(),
             dialogVisible: false,
             dialogMode: "create",
             dialogTitle: "出库申请",
-            dialogForm: {
-                number: "",
-                transferOrg: "",
-                transferPerson: "",
-                receiveDept: "",
-                receivePerson: "",
-                outDate: "",
-                inDate: "",
-                reason: "",
-                remark: ""
-            },
-            dialogDetails: [], // Outbound detail list
-
-            // Call Dialog
+            dialogForm: createDialogForm(),
+            dialogDetails: [],
+            dialogTransferFiles: [],
+            dialogImportantFiles: [],
             callDialogVisible: false,
             callMasterSelected: null,
+            callFilters: {
+                number: "",
+                inOut: "",
+                person: ""
+            },
             mockCallMaster: [
-                { number: "DY20260515001", inOut: "馆外", org: "国家博物院", person: "张黛儿", dept: "公教部", operator: "系统员", reason: "外部联合展览", date: "2026-05-10", inDate: "2026-07-01" }
+                {
+                    number: "DY20260515001",
+                    inOut: "馆外",
+                    org: "国家博物馆",
+                    person: "张颖儿",
+                    dept: "公教部",
+                    operator: "系统员",
+                    reason: "外部联合展览",
+                    date: "2026-05-10",
+                    inDate: "2026-07-01"
+                },
+                {
+                    number: "DY20260512002",
+                    inOut: "馆内",
+                    org: "浙江美术馆",
+                    person: "任书路",
+                    dept: "展览部",
+                    operator: "张颖儿",
+                    reason: "馆内专题展陈列",
+                    date: "2026-05-08",
+                    inDate: "2026-06-20"
+                }
             ],
             mockCallDetails: [
-                { name: "中国画尺八杭州认祖图", category1: "绘画", category2: "国画", category3: "人物", year: "清", material: "纸本", size: "32x200", quantity: 1, code: "1", author: "金松", form: "托片", hasImg: true },
-                { name: "中国画爽秋", category1: "绘画", category2: "国画", category3: "人物", year: "现代", material: "纸本", size: "175x141", quantity: 1, code: "3", author: "叶必武", form: "镜片", hasImg: true }
+                {
+                    name: "中国画《杭州认祖图》",
+                    category1: "绘画",
+                    category2: "国画",
+                    category3: "人物",
+                    year: "清",
+                    material: "纸本",
+                    size: "32 x 200",
+                    quantity: 1,
+                    code: "1",
+                    author: "金城",
+                    form: "托片",
+                    hasImg: true
+                },
+                {
+                    name: "中国画《爱秋》",
+                    category1: "绘画",
+                    category2: "国画",
+                    category3: "人物",
+                    year: "现代",
+                    material: "纸本",
+                    size: "175 x 141",
+                    quantity: 1,
+                    code: "3",
+                    author: "叶浅予",
+                    form: "镜片",
+                    hasImg: true
+                }
             ],
-
-            // Restoration Dialog
             restorationDialogVisible: false,
             restMasterSelected: null,
+            restorationFilters: {
+                number: "",
+                manager: ""
+            },
             mockRestorationMaster: [
-                { projectName: "纸本基础修复2期", projectCode: "XF-2026-003", applicant: "李明", name: "清代书法卷轴", code: "S-5510", category1: "书法", category2: "明清卷轴", category3: "", material: "纸本", size: "100x50", form: "立轴", reason: "受潮发霉" }
+                {
+                    projectName: "纸本基础修复二期",
+                    projectCode: "XF-2026-003",
+                    applicant: "李明",
+                    name: "清代书法卷轴",
+                    code: "S-5510",
+                    category1: "书法",
+                    category2: "明清卷轴",
+                    category3: "",
+                    material: "纸本",
+                    size: "100 x 50",
+                    form: "立轴",
+                    reason: "受潮发霉"
+                }
             ]
         };
     },
     computed: {
         filteredRows() {
-            return this.rows.filter(row => {
-                return !this.filters.type || row.type === this.filters.type;
+            return this.rows.filter((row) => {
+                const keyword = this.filters.number;
+                const matchType = !this.filters.type || row.type === this.filters.type;
+                const matchStatus = !this.filters.status || row.status === this.filters.status;
+                const matchReceiveOrg =
+                    !this.filters.receiveOrg || String(row.receiveOrg || "").includes(this.filters.receiveOrg);
+                const matchKeyword =
+                    !keyword ||
+                    [row.number, row.transferOrg, row.receiveOrg, row.reason].some((item) =>
+                        String(item || "").includes(keyword)
+                    );
+                return matchType && matchStatus && matchReceiveOrg && matchKeyword;
             });
         },
         pagedRows() {
             const start = (this.pagination.page - 1) * this.pagination.pageSize;
             return this.filteredRows.slice(start, start + this.pagination.pageSize);
+        },
+        filteredCallMaster() {
+            return this.mockCallMaster.filter((row) => {
+                const matchNumber =
+                    !this.callFilters.number ||
+                    [row.number, row.org, row.reason].some((item) => String(item || "").includes(this.callFilters.number));
+                const matchInOut = !this.callFilters.inOut || row.inOut === this.callFilters.inOut;
+                const matchPerson =
+                    !this.callFilters.person ||
+                    [row.person, row.operator].some((item) => String(item || "").includes(this.callFilters.person));
+                return matchNumber && matchInOut && matchPerson;
+            });
+        },
+        filteredRestorationMaster() {
+            return this.mockRestorationMaster.filter((row) => {
+                const matchNumber =
+                    !this.restorationFilters.number ||
+                    [row.projectCode, row.projectName, row.code].some((item) =>
+                        String(item || "").includes(this.restorationFilters.number)
+                    );
+                const matchManager =
+                    !this.restorationFilters.manager ||
+                    this.restorationFilters.manager === "本人" ||
+                    this.restorationFilters.manager === "张颖儿";
+                return matchNumber && matchManager;
+            });
+        },
+        restorationDetailRows() {
+            const source = this.restMasterSelected || this.mockRestorationMaster[0];
+            if (!source) {
+                return [];
+            }
+            return [
+                {
+                    position: "正面",
+                    code: source.code + "-001"
+                }
+            ];
         }
     },
     methods: {
-        handleSelectionChange(val) {
-            this.selectedRows = val;
-        },
-        onSearch() {
+        createDialogForm,
+        handleSearch() {
             this.pagination.page = 1;
         },
         handleSizeChange(val) {
@@ -349,100 +640,142 @@ export default {
         handlePageChange(val) {
             this.pagination.page = val;
         },
-        handleAction(action) {
-            if (action === 'delete') {
-                if (this.selectedRows.length === 0) {
-                    this.$message.warning("请至少选择一条记录进行删除");
-                    return;
+        typeTagType(type) {
+            return {
+                调用: "primary",
+                修复: "warning"
+            }[type] || "info";
+        },
+        statusTagType(status) {
+            return {
+                新增: "info",
+                审批中: "warning",
+                已完成: "success",
+                已归档: "success"
+            }[status] || "info";
+        },
+        buildDialogDetails(record) {
+            if (record && Array.isArray(record.details) && record.details.length) {
+                return record.details.map((item) => ({ ...item }));
+            }
+            return [
+                {
+                    name: "模拟加载关联藏品",
+                    year: "未知",
+                    size: "32 x 200",
+                    quantity: 1,
+                    code: "MOCK01",
+                    form: "托片",
+                    hasImg: true,
+                    statusNote: "",
+                    storageArea: "A1区"
                 }
-                this.$confirm("将永久删除这些出库库表数据, 是否继续?", "提示", {
+            ];
+        },
+        buildAutoNumber() {
+            return "ZJMSGCK2026" + String(Date.now()).slice(-6);
+        },
+        openCreateDialog() {
+            this.dialogMode = "create";
+            this.dialogTitle = "出库申请";
+            this.dialogForm = {
+                ...this.createDialogForm(),
+                number: this.buildAutoNumber()
+            };
+            this.dialogDetails = [];
+            this.dialogTransferFiles = [];
+            this.dialogImportantFiles = [];
+            this.dialogVisible = true;
+        },
+        openViewDialog(record) {
+            this.dialogMode = "edit";
+            this.dialogTitle = "查看/修改出库申请";
+            this.dialogForm = Object.assign(this.createDialogForm(), record);
+            this.dialogDetails = this.buildDialogDetails(record);
+            this.dialogTransferFiles = (record.transferFiles || []).map((item) => ({ ...item }));
+            this.dialogImportantFiles = (record.importantFiles || []).map((item) => ({ ...item }));
+            this.dialogVisible = true;
+        },
+        async handleDelete(record) {
+            try {
+                await this.$confirm("确定删除该条出库记录吗？", "提示", {
                     confirmButtonText: "确定",
                     cancelButtonText: "取消",
                     type: "warning"
-                }).then(() => {
-                    const ids = this.selectedRows.map(r => r.id);
-                    this.rows = this.rows.filter(r => !ids.includes(r.id));
-                    this.$message.success("删除成功");
-                }).catch(() => { });
-                return;
-            }
-
-            if (action === 'view' || action === 'edit') {
-                if (this.selectedRows.length !== 1) {
-                    this.$message.warning("请选择单条记录进行操作");
-                    return;
-                }
-                this.dialogMode = action;
-                this.dialogTitle = action === 'view' ? '查看出库申请' : '修改出库申请';
-                const record = this.selectedRows[0];
-                this.dialogForm = Object.assign({
-                    number: "", transferOrg: "", transferPerson: "", receiveDept: "", receivePerson: "", outDate: "", inDate: "", reason: "", remark: ""
-                }, record);
-
-                // Mock detailed data to populate the sub-table upon view/edit
-                this.dialogDetails = [
-                    { name: "模拟加载关联藏品", year: "清", size: "32x200", quantity: 1, code: "MOCK01", form: "托片", hasImg: true, statusNote: "", storageArea: "A1区" }
-                ];
-                this.dialogVisible = true;
-                return;
-            }
-
-            if (action === 'create') {
-                this.dialogMode = 'create';
-                this.dialogTitle = "出库申请";
-                this.dialogForm = {
-                    number: `AUTO${String(Date.now()).slice(-6)}`,
-                    transferOrg: "", transferPerson: "", receiveDept: "", receivePerson: "", outDate: "", inDate: "", reason: "", remark: ""
-                };
-                this.dialogDetails = [];
-                this.dialogVisible = true;
-            }
+                });
+                this.rows = this.rows.filter((item) => item.id !== record.id);
+                this.$message.success("删除成功");
+            } catch (error) { }
         },
         handleSave() {
+            const payload = {
+                ...this.dialogForm,
+                id: this.dialogForm.id || Date.now(),
+                type: this.dialogForm.type || "调用",
+                status: this.dialogForm.status || "新增",
+                details: this.dialogDetails.map((item) => ({ ...item })),
+                transferFiles: this.dialogTransferFiles.map((item) => ({ ...item })),
+                importantFiles: this.dialogImportantFiles.map((item) => ({ ...item }))
+            };
+
+            const exists = this.rows.some((item) => item.id === payload.id);
+            if (exists) {
+                this.rows = this.rows.map((item) => (item.id === payload.id ? payload : item));
+            } else {
+                this.rows = [payload].concat(this.rows);
+            }
             this.dialogVisible = false;
             this.$message.success("保存成功");
         },
         confirmCall() {
-            // 确定后把清单详情的数据内容反显在第二张图片的出入库明细下面的藏品列表
-            if (this.mockCallDetails.length > 0) {
-                this.dialogDetails = this.mockCallDetails.map(item => ({
-                    ...item,
-                    statusNote: "",
-                    storageArea: ""
-                }));
-                this.$message.success("调用单内容已关联");
+            const master = this.callMasterSelected || this.filteredCallMaster[0];
+            if (!master) {
+                this.$message.warning("请选择一条调用单");
+                return;
             }
+            this.dialogForm.type = "调用";
+            this.dialogForm.transferOrg = "浙江美术馆";
+            this.dialogForm.transferPerson = master.operator;
+            this.dialogForm.receiveDept = master.dept;
+            this.dialogForm.receiveOrg = master.org;
+            this.dialogForm.receivePerson = master.person;
+            this.dialogForm.outDate = master.date;
+            this.dialogForm.inDate = master.inDate;
+            this.dialogForm.reason = master.reason;
+            this.dialogDetails = this.mockCallDetails.map((item) => ({
+                ...item,
+                statusNote: "",
+                storageArea: ""
+            }));
+            this.$message.success("调用单内容已关联");
             this.callDialogVisible = false;
         },
         confirmRestoration() {
-            // 确定后把藏品列表的数据内容反显在第二张图片的出入库明细下面的藏品列表 (Master Selected)
-            if (!this.restMasterSelected) {
-                // If nothing selected, just mock it mapping the whole top table
-                this.dialogDetails = this.mockRestorationMaster.map(item => ({
-                    name: item.name,
-                    year: "未知",
-                    size: item.size,
-                    quantity: 1,
-                    code: item.code,
-                    form: item.form,
-                    hasImg: true,
-                    statusNote: "",
-                    storageArea: ""
-                }));
-            } else {
-                const item = this.restMasterSelected;
-                this.dialogDetails = [{
-                    name: item.name,
-                    year: "未知",
-                    size: item.size,
-                    quantity: 1,
-                    code: item.code,
-                    form: item.form,
-                    hasImg: true,
-                    statusNote: "",
-                    storageArea: ""
-                }];
+            const item = this.restMasterSelected || this.filteredRestorationMaster[0];
+            if (!item) {
+                this.$message.warning("请选择一条修复单");
+                return;
             }
+            this.dialogForm.type = "修复";
+            this.dialogForm.transferOrg = "浙江美术馆";
+            this.dialogForm.transferPerson = "张颖儿";
+            this.dialogForm.receiveDept = "修复部";
+            this.dialogForm.receiveOrg = "馆内修复工作室";
+            this.dialogForm.receivePerson = item.applicant;
+            this.dialogForm.reason = item.reason;
+            this.dialogDetails = [
+                {
+                    name: item.name,
+                    year: "未知",
+                    size: item.size,
+                    quantity: 1,
+                    code: item.code,
+                    form: item.form,
+                    hasImg: true,
+                    statusNote: "",
+                    storageArea: ""
+                }
+            ];
             this.$message.success("修复单内容已关联");
             this.restorationDialogVisible = false;
         }
@@ -451,58 +784,106 @@ export default {
 </script>
 
 <style scoped>
-.storage-page {
+.outbound-page {
     padding: 16px;
     background: #eef4fb;
     min-height: 100%;
 }
 
-.list-card {
+.outbound-filter-card,
+.outbound-table-card {
     border: 1px solid #dbe7f6;
-    border-radius: 8px;
+    border-radius: 12px;
+    box-shadow: none;
 }
 
-.toolbar {
+.outbound-filter-card {
+    margin-bottom: 16px;
+}
+
+.outbound-table-card {
+    /* min-height: calc(100vh - 208px); */
+}
+
+.outbound-filter-form {
     display: flex;
-    justify-content: space-between;
+    flex-wrap: wrap;
     align-items: center;
+    gap: 0 8px;
+}
+
+.outbound-filter-form ::v-deep .el-form-item {
+    margin-right: 0;
+    margin-bottom: 0;
+}
+
+.outbound-filter-form ::v-deep .el-form-item__label {
+    padding-right: 10px;
+    color: #16375b;
+    font-weight: 700;
+}
+
+.outbound-filter-form ::v-deep .el-input,
+.outbound-filter-form ::v-deep .el-select {
+    width: 220px;
+}
+
+.outbound-filter-form__submit {
+    margin-left: auto;
+}
+
+.outbound-table-card__toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
     margin-bottom: 12px;
 }
 
-.toolbar-left {
+.outbound-table-card__summary {
+    flex: 1;
+    min-width: 320px;
+    color: #445976;
+    line-height: 1.7;
+}
+
+.outbound-table-wrap {
+    overflow-x: auto;
+}
+
+.outbound-table {
+    /* width: 100%; */
+}
+
+.outbound-table ::v-deep .el-table__header-wrapper th {
+    background: #f8fbff;
+    color: #15365d;
+    font-weight: 700;
+}
+
+.outbound-table ::v-deep td,
+.outbound-table ::v-deep th {
+    padding: 10px 0;
+}
+
+.outbound-table-actions {
     display: flex;
+    align-items: center;
+    justify-content: center;
     gap: 8px;
 }
 
-.inline-filter-form {
-    display: flex;
-    gap: 12px;
-}
-
-.inline-filter-form ::v-deep .el-form-item {
-    margin-bottom: 0;
-    margin-right: 0;
-}
-
-.storage-table ::v-deep th {
-    background: #fdfdfe;
-    color: #5c6b7a;
-    font-weight: 600;
-    padding: 10px 0;
-    border-bottom: 1px solid #eef2f9;
-}
-
-.storage-table ::v-deep td {
-    padding: 8px 0;
-}
-
-.pagination-bar {
+.outbound-pagination {
     display: flex;
     justify-content: flex-end;
-    padding-top: 14px;
+    padding-top: 16px;
 }
 
-/* Parent Dialog */
+.parent-dialog ::v-deep .el-dialog {
+    border-radius: 12px;
+}
+
 .parent-dialog ::v-deep .el-dialog__body {
     padding: 16px 24px;
     max-height: 75vh;
@@ -558,12 +939,16 @@ export default {
     border-color: #91d5ff;
 }
 
-/* Nested Dialog */
+.dialog-footer {
+    text-align: right;
+}
+
 .nested-dialog-filters {
     display: flex;
     align-items: center;
     gap: 12px;
     margin-bottom: 12px;
+    flex-wrap: wrap;
 }
 
 .filter-group {
@@ -587,5 +972,21 @@ export default {
     justify-content: center;
     border-top: 1px solid #eee;
     padding-top: 16px;
+}
+
+@media (max-width: 1280px) {
+    .outbound-filter-form__submit {
+        margin-left: 0;
+    }
+}
+
+@media (max-width: 900px) {
+    .outbound-table-card__summary {
+        min-width: 100%;
+    }
+
+    .outbound-table-actions {
+        flex-direction: column;
+    }
 }
 </style>

@@ -41,7 +41,7 @@
 
     <el-card class="image-approval-table-card" shadow="never">
       <div class="image-approval-table-card__toolbar">
-        <div class="image-approval-table-card__summary">当前命中 {{ filteredRows.length }} 条记录。</div>
+        <div class="image-approval-table-card__summary">当前总共 {{ filteredRows.length }} 条记录。</div>
       </div>
 
       <div class="image-approval-table-wrap">

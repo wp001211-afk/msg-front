@@ -50,8 +50,8 @@
                 <a-card class="page-card flow-card" :bordered="false">
                     <div class="page-section-title">分支办理提示</div>
                     <div class="flow-legend">
-                        {{ project.method === "无偿捐赠" ? "当前项目走无偿捐赠分支，重点关注专家意见表、审批表和捐赠证书。" :
-                        "当前项目走有偿征集分支，需串联立项、评估、申报文本与协议材料。" }}
+                        {{ isFreeMethod(project.method) ? "当前项目走无偿捐赠分支，重点关注专家意见表、审批表和捐赠证书。" :
+                        "当前项目走综合征集分支，需串联立项、评估、申报文本与协议材料。" }}
                     </div>
                     <div v-for="item in branchFlow" :key="item" class="flow-node">{{ item }}</div>
                 </a-card>
@@ -65,7 +65,7 @@
                         <div class="detail-text-desc">{{ project.projectIntro }}</div>
                     </div>
                     <div class="detail-text-block">
-                        <div class="detail-text-title">拟捐赠单位/人简介</div>
+                        <div class="detail-text-title">相关单位/个人简介</div>
                         <div class="detail-text-desc">{{ project.donorIntro || "暂无说明" }}</div>
                     </div>
                     <div class="detail-text-block">
@@ -139,7 +139,7 @@
                         <a-col :xl="6" :md="12" :xs="24">
                             <button type="button" class="action-tile action-tile--ocean" @click="openAgreement">
                                 <div class="action-tile__title">下载协议模板</div>
-                                <div class="action-tile__desc">适用于有偿捐赠、购买与其他征集方式。</div>
+                                <div class="action-tile__desc">适用于购买、有偿捐赠、交换及其他需签订协议的征集方式。</div>
                             </button>
                         </a-col>
                         <a-col :xl="6" :md="12" :xs="24">
@@ -169,7 +169,7 @@
 
 <script>
 import PageHeaderCard from "@/component/PageHeaderCard.vue";
-import { acquisitionWorkflowSteps, acquisitionFlowBlueprints, getAcquisitionProjectByCode, getAcquisitionProjects } from "@/mock/acquisitionData";
+import { acquisitionWorkflowSteps, acquisitionFlowBlueprints, getAcquisitionProjectByCode, getAcquisitionProjects, isFreeAcquisitionMethod } from "@/mock/acquisitionData";
 
 export default {
     name: "AcquisitionProjectDetail",
@@ -214,7 +214,7 @@ export default {
             return getAcquisitionProjectByCode(code) || getAcquisitionProjects()[0];
         },
         branchFlow() {
-            return this.project.method === "无偿捐赠" ? this.flowBlueprints.free : this.flowBlueprints.paid;
+            return this.isFreeMethod(this.project.method) ? this.flowBlueprints.free : this.flowBlueprints.paid;
         },
         summaryCards() {
             return [
@@ -226,6 +226,9 @@ export default {
         }
     },
     methods: {
+        isFreeMethod(method) {
+            return isFreeAcquisitionMethod(method);
+        },
         approvalColor(status) {
             return {
                 待审核: "gold",

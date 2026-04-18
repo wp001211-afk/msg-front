@@ -41,7 +41,7 @@
     <el-card class="acquisition-table-card" shadow="never">
       <div class="acquisition-table-card__toolbar">
         <div class="acquisition-table-card__summary">
-          当前命中 {{ filteredRows.length }} 条记录，可直接新增、查看并维护征集项目信息。
+          当前总共 {{ filteredRows.length }} 条记录，可直接新增、查看并维护征集项目信息。
         </div>
         <el-button type="primary" icon="el-icon-plus" @click="openCreateDialog">新增</el-button>
       </div>
@@ -116,7 +116,7 @@
       custom-class="acquisition-editor-dialog"
       :title="dialogMode === 'edit' ? '继续办理征集项目' : '征集项目申请'"
       top="18px"
-      width="96%"
+      width="1400px"
       @closed="handleDialogClosed"
     >
       <div class="acquisition-editor">
@@ -132,7 +132,7 @@
         </div>
 
         <div class="acquisition-form-panel">
-          <el-form ref="projectForm" :model="form" :rules="formRules" class="compact-project-form" label-width="78px">
+          <el-form ref="projectForm" :model="form" :rules="formRules" class="compact-project-form" label-width="158px">
             <el-row :gutter="42">
               <el-col :xl="12" :lg="12" :md="24">
                 <el-form-item label="项目名称" prop="name">
@@ -167,8 +167,8 @@
               </el-col>
 
               <el-col :span="24">
-                <el-form-item label="拟捐赠单位/人简介" prop="donorIntro">
-                  <el-input v-model.trim="form.donorIntro" placeholder="请输入拟捐赠单位/人简介" />
+                <el-form-item label="相关单位/个人简介" prop="donorIntro">
+                  <el-input v-model.trim="form.donorIntro" placeholder="请输入相关单位/个人简介" />
                 </el-form-item>
               </el-col>
 
@@ -331,6 +331,7 @@
 import {
   acquisitionWorkflowSteps,
   acquisitionMethodOptions,
+  isFreeAcquisitionMethod,
   createAcquisitionProjectDraft,
   deleteAcquisitionProjects,
   getAcquisitionProjects,
@@ -355,7 +356,7 @@ function createDefaultForm() {
     name: "",
     code: createProjectCode(),
     manager: "",
-    method: "无偿捐赠",
+    method: acquisitionMethodOptions[0],
     projectIntro: "",
     donorIntro: "",
     plan: ""
@@ -418,14 +419,14 @@ export default {
         manager: [{ required: true, message: "请输入项目负责人", trigger: "blur" }],
         method: [{ required: true, message: "请选择征集方式", trigger: "change" }],
         projectIntro: [{ required: true, message: "请输入项目简介", trigger: "blur" }],
-        donorIntro: [{ required: true, message: "请输入拟捐赠单位/人简介", trigger: "blur" }]
+        donorIntro: [{ required: true, message: "请输入相关单位/个人简介", trigger: "blur" }]
       }
     };
   },
   computed: {
     methodSelectOptions() {
-      return this.methodOptions.map((item, index) => ({
-        label: String(index + 1).padStart(2, "0"),
+      return this.methodOptions.map((item) => ({
+        label: item,
         value: item
       }));
     },
@@ -451,7 +452,7 @@ export default {
       return this.filteredRows.slice(start, start + this.pageSize);
     },
     isFreeMethod() {
-      return this.form.method === "无偿捐赠";
+      return isFreeAcquisitionMethod(this.form.method);
     }
   },
   created() {
@@ -511,7 +512,7 @@ export default {
         name: row.name === "--" ? "" : row.name,
         code: row.code === "--" ? createProjectCode() : row.code,
         manager: row.manager === "--" ? "" : row.manager,
-        method: row.method === "--" ? "无偿捐赠" : row.method,
+        method: row.method === "--" ? acquisitionMethodOptions[0] : row.method,
         projectIntro: row.projectIntro === "--" ? "" : row.projectIntro,
         donorIntro: row.donorIntro === "--" ? "" : row.donorIntro,
         plan: row.plan === "--" ? "" : row.plan
@@ -647,10 +648,14 @@ export default {
     },
     methodTagType(method) {
       return {
+        旧藏: "info",
         无偿捐赠: "primary",
-        有偿捐赠: "warning",
-        购买: "danger",
-        其他: "success"
+        有偿捐赠: "success",
+        购买: "warning",
+        拨交: "success",
+        移交: "",
+        交换: "warning",
+        其他: "info"
       }[method] || "info";
     },
     buildProject(approvalStatus, stage, stepIndex, currentTask) {

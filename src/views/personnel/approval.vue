@@ -54,7 +54,7 @@
     <el-card class="person-access-approval-table-card" shadow="never">
       <div class="person-access-approval-table-card__toolbar">
         <div class="person-access-approval-table-card__summary">
-          当前命中 {{ filteredRows.length }} 条记录。
+          当前总共 {{ filteredRows.length }} 条记录。
         </div>
       </div>
 
@@ -176,10 +176,9 @@
 
 <script>
 import {
-  approvePersonAccessApplication,
-  getPersonAccessApplications,
-  personAccessApprovalStatusOptions
-} from "@/mock/personnelAccessData";
+  personAccessList,
+  personAccessApprove
+} from "@/api/yewu/sumapi";
 
 export default {
   name: "PersonAccessApproval",
@@ -195,7 +194,7 @@ export default {
       currentPage: 1,
       pageSize: 8,
       pageSizes: [8, 16, 24],
-      approvalStatusOptions: personAccessApprovalStatusOptions,
+      approvalStatusOptions: ["未审核", "审批中", "已通过", "已退回"],
       dialogVisible: false,
       activeRecord: null,
       approvalForm: {
@@ -228,9 +227,20 @@ export default {
     this.loadRows();
   },
   methods: {
-    loadRows() {
-      this.rows = getPersonAccessApplications();
-      this.syncCurrentPage();
+    async loadRows() {
+      try {
+        const response = await personAccessList(this.filters);
+        if (response && response.rows) {
+          this.rows = response.rows;
+        } else {
+          this.rows = [];
+        }
+        this.syncCurrentPage();
+      } catch (error) {
+        console.error("加载数据失败:", error);
+        this.$message.error("加载数据失败");
+        this.rows = [];
+      }
     },
     includes(source, keyword) {
       return !keyword || String(source || "").toLowerCase().includes(String(keyword).toLowerCase());
@@ -307,18 +317,23 @@ export default {
           await this.$confirm(`确定将 ${this.activeRecord.recordNo} 审批${actionText}吗？`, "提示", {
             type: isApprove ? "success" : "warning"
           });
-        } catch (error) {
-          return;
-        }
 
-        approvePersonAccessApplication(this.activeRecord.recordNo, {
-          approvalStatus: nextStatus,
-          approvalRemark: this.approvalForm.approvalRemark
-        });
-        this.currentPage = 1;
-        this.loadRows();
-        this.closeDialog();
-        this.$message.success(isApprove ? "审批已通过" : "审批已退回");
+          await personAccessApprove({
+            recordNo: this.activeRecord.recordNo,
+            approvalStatus: nextStatus,
+            approvalRemark: this.approvalForm.approvalRemark
+          });
+
+          this.$message.success(`审批${actionText}成功`);
+          this.currentPage = 1;
+          await this.loadRows();
+          this.closeDialog();
+        } catch (error) {
+          if (error !== "cancel") {
+            console.error("审批失败:", error);
+            this.$message.error("审批失败");
+          }
+        }
       });
     }
   }

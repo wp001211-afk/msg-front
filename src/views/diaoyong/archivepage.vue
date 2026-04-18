@@ -44,7 +44,7 @@
     <el-card class="archive-table-card" shadow="never">
       <div class="archive-table-card__toolbar">
         <div class="archive-table-card__toolbar-text">
-          当前命中 {{ total }} 条记录，可直接新增、查看并维护调用信息。
+          当前总共 {{ total }} 条记录，可直接新增、查看并维护调用信息。
         </div>
         <el-button type="primary" icon="el-icon-plus" @click="openCreateDialog">新增</el-button>
       </div>

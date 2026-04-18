@@ -33,13 +33,13 @@
     <el-card class="image-apply-table-card" shadow="never">
       <div class="image-apply-table-card__toolbar">
         <div class="image-apply-table-card__summary">
-          当前命中 {{ filteredRows.length }} 条记录，可直接新增、查看并维护高清图像调用信息。
+          当前总共 {{ total }} 条记录，可直接新增、查看并维护高清图像调用信息。
         </div>
         <el-button type="primary" icon="el-icon-plus" @click="openCreateDialog">新增</el-button>
       </div>
 
       <div class="image-apply-table-wrap">
-        <el-table ref="listTable" :data="pagedRows" style="height: calc(100vh - 352px)" class="image-apply-table"
+        <el-table ref="listTable" v-loading="loading" :data="rows" style="height: calc(100vh - 352px)" class="image-apply-table"
           empty-text="暂无高清图像调用申请">
           <el-table-column label="序号" align="center" type="index">
 
@@ -83,14 +83,14 @@
 
       <div class="image-apply-pagination">
         <el-pagination :current-page="currentPage" :page-size="pageSize" :page-sizes="pageSizes"
-          :total="filteredRows.length" background layout="total, sizes, prev, pager, next, jumper"
+          :total="total" background layout="total, sizes, prev, pager, next, jumper"
           @current-change="handleCurrentChange" @size-change="handleSizeChange" />
       </div>
     </el-card>
 
     <el-dialog :visible.sync="dialogVisible" :close-on-click-modal="false" custom-class="image-apply-dialog" title="申请"
       top="18px" width="96%" @closed="resetMainDialog">
-      <div class="image-apply-dialog__content">
+      <div v-loading="dialogLoading" class="image-apply-dialog__content">
         <el-steps :active="dialogStep" align-center class="image-apply-dialog__steps">
           <el-step v-for="item in dialogSteps" :key="item" :title="item" />
         </el-steps>
@@ -164,7 +164,7 @@
 
       <div slot="footer" class="image-apply-dialog__footer">
         <el-button @click="closeMainDialog">取消</el-button>
-        <el-button type="primary" @click="submitRequestForm">下一步</el-button>
+        <el-button :loading="dialogSubmitLoading" type="primary" @click="submitRequestForm">下一步</el-button>
       </div>
     </el-dialog>
 
@@ -173,7 +173,7 @@
       <div class="image-list-select">
         <div class="image-list-select__block">
           <div class="image-list-select__title">藏品清单</div>
-          <el-table ref="dialogListTable" :data="listPageRows"  class="image-list-select__table" height="235"
+          <el-table ref="dialogListTable" v-loading="listLoading" :data="listPageRows"  class="image-list-select__table" height="235"
             highlight-current-row row-key="id" @current-change="handleCurrentListChange"
             @row-click="handleCurrentListChange">
             <el-table-column type="index" label="序" width="60" align="center" />
@@ -192,7 +192,7 @@
 
         <div class="image-list-select__block image-list-select__block--detail">
           <div class="image-list-select__title">清单详情</div>
-          <el-table :data="currentListDetails"  class="image-list-select__table" height="365">
+          <el-table v-loading="detailLoading" :data="currentListDetails"  class="image-list-select__table" height="365">
             <el-table-column type="index" label="序" width="56" align="center" />
             <el-table-column prop="name" label="藏品名称" min-width="220" show-overflow-tooltip />
             <el-table-column prop="category1" label="类别一级" width="110" align="center" />
@@ -224,166 +224,105 @@
 </template>
 
 <script>
-import { imageCallRequests } from "@/mock/imageCallData";
+import {
+  imageCallList,
+  imageCallDetail,
+  imageCallSave,
+  imageCallUpdate,
+  imageCallDelete,
+  inventoryList,
+  inventoryDetail
+} from "@/api/yewu/sumapi";
 
 const approvalStatusOptions = ["待审核", "审核中", "已通过", "已归档"];
 
-const collectionLists = [
-  { id: "list-1", name: "吴冠中·副本", createdAt: "2025-10-17", count: 8 },
-  { id: "list-2", name: "吴冠中", createdAt: "2025-10-17", count: 8 },
-  { id: "list-3", name: "中国画", createdAt: "2025-10-23", count: 5 },
-  { id: "list-4", name: "书法", createdAt: "2025-10-25", count: 2 }
-];
-
-const collectionDetailMap = {
-  "list-1": [
-    {
-      id: "detail-1",
-      name: "吴冠中油画半塘",
-      category1: "绘画",
-      category2: "油画含丙烯画",
-      category3: "风景",
-      creationYear: "1998XXXX",
-      material: "布面",
-      size: "画心：长 50 厘米；宽 60 厘米 外框：长 76 厘米；宽 86 厘米；厚 8 厘米",
-      actualCount: 1,
-      registerNo: "2606",
-      author: "吴冠中",
-      form: "镜框",
-      storageStatus: "在库",
-      imageNeeded: "是",
-      thumbTone: "forest"
-    },
-    {
-      id: "detail-2",
-      name: "吴冠中油画春",
-      category1: "绘画",
-      category2: "油画含丙烯画",
-      category3: "风景",
-      creationYear: "1999XXXX",
-      material: "布面",
-      size: "画心：长 73 厘米；宽 91 厘米 外框：长 99 厘米；宽 117 厘米；厚 7.5 厘米",
-      actualCount: 1,
-      registerNo: "2607",
-      author: "吴冠中",
-      form: "镜框",
-      storageStatus: "在库",
-      imageNeeded: "是",
-      thumbTone: "jade"
-    }
-  ],
-  "list-2": [
-    {
-      id: "detail-3",
-      name: "江南园林册页",
-      category1: "绘画",
-      category2: "中国画含水墨画",
-      category3: "山水",
-      creationYear: "2006XXXX",
-      material: "纸本",
-      size: "画心：长 32 厘米；宽 200 厘米",
-      actualCount: 1,
-      registerNo: "2650",
-      author: "周沧米",
-      form: "册页",
-      storageStatus: "出库中",
-      imageNeeded: "是",
-      thumbTone: "gold"
-    },
-    {
-      id: "detail-4",
-      name: "钱塘江春色图",
-      category1: "绘画",
-      category2: "中国画含水墨画",
-      category3: "山水",
-      creationYear: "2017",
-      material: "设色纸本",
-      size: "68cm x 138cm",
-      actualCount: 1,
-      registerNo: "CP-2024-001",
-      author: "许江",
-      form: "镜片",
-      storageStatus: "在库",
-      imageNeeded: "是",
-      thumbTone: "ink"
-    }
-  ],
-  "list-3": [
-    {
-      id: "detail-5",
-      name: "金松中国画尺八杭城认祖图",
-      category1: "绘画",
-      category2: "中国画含水墨画",
-      category3: "人物",
-      creationYear: "2004XXXX",
-      material: "纸本",
-      size: "画心：长 32 厘米；宽 200 厘米",
-      actualCount: 1,
-      registerNo: "1",
-      author: "金松",
-      form: "托片",
-      storageStatus: "在库",
-      imageNeeded: "是",
-      thumbTone: "gold"
-    }
-  ],
-  "list-4": [
-    {
-      id: "detail-6",
-      name: "书法册页",
-      category1: "书法",
-      category2: "行草",
-      category3: "册页",
-      creationYear: "2012",
-      material: "纸本",
-      size: "长 42 厘米；宽 28 厘米",
-      actualCount: 2,
-      registerNo: "3012",
-      author: "王冬龄",
-      form: "册页",
-      storageStatus: "在库",
-      imageNeeded: "是",
-      thumbTone: "forest"
-    }
-  ]
-};
-
-function cloneRequest(record) {
+function createDefaultForm() {
   return {
-    ...record,
-    items: (record.items || []).map((item) => ({ ...item }))
-  };
-}
-
-function createRequestNo(rows) {
-  const year = new Date().getFullYear();
-  const yearPrefix = `GQTXXDY-${year}-`;
-  const yearRows = rows.filter((item) => String(item.requestNo || "").startsWith(yearPrefix));
-  const maxSerial = yearRows.reduce((max, item) => {
-    const serial = Number(String(item.requestNo || "").slice(-3));
-    return Number.isNaN(serial) ? max : Math.max(max, serial);
-  }, 0);
-  return `${yearPrefix}${String(maxSerial + 1).padStart(3, "0")}`;
-}
-
-function createDefaultForm(rows) {
-  return {
-    requestNo: createRequestNo(rows),
+    id: null,
+    requestNo: "",
     unitName: "浙江美术馆",
     department: "典藏部",
-    applicant: "测试人员1",
+    applicant: "",
     reason: "",
     requestType: "馆内",
     manager: "",
     expectedAt: "",
+    requestedAt: "",
     approvalStatus: "待审核",
-    archiveStatus: "待归档"
+    archiveStatus: "待归档",
+    selectedInventoryId: null,
+    selectedInventoryName: ""
   };
+}
+
+function normalizeRequestRow(row) {
+  return {
+    ...createDefaultForm(),
+    ...row,
+    id: row.id,
+    requestNo: row.requestNo || "",
+    requestType: row.requestType || "馆内",
+    unitName: row.unitName || "",
+    department: row.department || "",
+    applicant: row.applicant || "",
+    reason: row.reason || "",
+    manager: row.manager || "",
+    expectedAt: row.expectedAt || "",
+    requestedAt: row.requestedAt || "",
+    approvalStatus: row.approvalStatus || "待审核",
+    archiveStatus: row.archiveStatus || "待归档",
+    selectedInventoryId: row.selectedInventoryId || null,
+    selectedInventoryName: row.selectedInventoryName || "",
+    itemCount: row.itemCount === undefined || row.itemCount === null ? 0 : row.itemCount,
+    itemList: Array.isArray(row.itemList) ? row.itemList : []
+  };
+}
+
+function normalizeInventoryRows(rows) {
+  return (rows || []).map((item) => {
+    let count = item.collectionCount;
+    if ((count === undefined || count === null || count === "") && Array.isArray(item.itemList)) {
+      count = item.itemList.length;
+    }
+
+    return {
+      ...item,
+      id: item.id,
+      name: item.name || "",
+      createdAt: item.createdAt || item.createTime || item.createDate || "",
+      count: count === undefined || count === null || count === "" ? 0 : count
+    };
+  });
+}
+
+function normalizeDetailRows(source) {
+  const rows = Array.isArray(source) ? source : ((source && source.itemList) || []);
+  return rows.map((item) => {
+    const detail = item.collectionDetail || item;
+    return {
+      id: detail.id || item.collectionDetailId || item.id,
+      name: detail.name || "",
+      category1: detail.category1 || detail.categoryLevel1 || "",
+      category2: detail.category2 || detail.categoryLevel2 || "",
+      category3: detail.category3 || detail.categoryLevel3 || "",
+      creationYear: detail.creationYear || "",
+      material: detail.material || "",
+      size: detail.size || "",
+      actualCount: detail.actualCount || 0,
+      registerNo: detail.registerNo || "",
+      author: detail.author || "",
+      form: detail.form || "",
+      storageStatus: detail.storageStatus || "",
+      imageNeeded: detail.imageNeeded || "是",
+      thumbTone: detail.thumbTone || "plain"
+    };
+  });
 }
 
 function mapDetailRow(row) {
   return {
-    id: row.id,
+    id: row.id || row.collectionDetailId || null,
+    collectionDetailId: row.collectionDetailId || row.id || null,
     name: row.name,
     creationYear: row.creationYear,
     size: row.size,
@@ -395,21 +334,9 @@ function mapDetailRow(row) {
   };
 }
 
-function guessListId(items) {
-  const registerNos = (items || []).map((item) => item.registerNo).sort().join("|");
-  if (!registerNos) {
-    return "";
-  }
-  return Object.keys(collectionDetailMap).find((key) => {
-    const detailNos = collectionDetailMap[key].map((item) => item.registerNo).sort().join("|");
-    return detailNos === registerNos;
-  }) || "";
-}
-
 export default {
   name: "ImageCallApply",
   data() {
-    const rows = imageCallRequests.map((item) => cloneRequest(item));
     return {
       filters: {
         requestNo: "",
@@ -417,23 +344,30 @@ export default {
         approvalStatus: "",
         unitName: ""
       },
-      rows,
-      selectedRequestNos: [],
+      loading: false,
+      rows: [],
+      total: 0,
       currentPage: 1,
       pageSize: 20,
       pageSizes: [20, 50, 100],
       approvalStatusOptions,
+      dialogLoading: false,
+      dialogSubmitLoading: false,
       dialogVisible: false,
       dialogMode: "create",
       dialogStep: 0,
-      requestForm: createDefaultForm(rows),
+      requestForm: createDefaultForm(),
       requestItems: [],
       selectedListId: "",
       listDialogVisible: false,
+      listLoading: false,
+      detailLoading: false,
       listPage: 1,
       listPageSize: 2,
-      currentDialogListId: "list-1",
-      collectionLists,
+      currentDialogListId: "",
+      currentListDetails: [],
+      collectionLists: [],
+      detailCacheMap: {},
       requestFormRules: {
         requestType: [
           { required: true, message: "请选择馆内或馆外", trigger: "change" }
@@ -454,20 +388,6 @@ export default {
     };
   },
   computed: {
-    filteredRows() {
-      return this.rows.filter((item) => {
-        return (
-          this.includes(item.requestNo, this.filters.requestNo) &&
-          this.includes(item.unitName, this.filters.unitName) &&
-          this.equals(item.requestType, this.filters.requestType) &&
-          this.equals(item.approvalStatus, this.filters.approvalStatus)
-        );
-      });
-    },
-    pagedRows() {
-      const start = (this.currentPage - 1) * this.pageSize;
-      return this.filteredRows.slice(start, start + this.pageSize);
-    },
     dialogSteps() {
       const requestType = (this.requestForm && this.requestForm.requestType) || "馆内";
       if (requestType === "馆外") {
@@ -476,24 +396,19 @@ export default {
       return ["填写申请表", "审批流程", "通知图像数据管理员"];
     },
     selectedListName() {
-      const matched = this.collectionLists.find((item) => item.id === this.selectedListId);
+      const matched = this.collectionLists.find((item) => String(item.id) === String(this.selectedListId));
       return matched ? matched.name : "";
-    },
-    currentListDetails() {
-      return collectionDetailMap[this.currentDialogListId] || [];
     },
     listPageRows() {
       const start = (this.listPage - 1) * this.listPageSize;
       return this.collectionLists.slice(start, start + this.listPageSize);
     }
   },
+  created() {
+    this.fetchList();
+    this.loadCollectionLists();
+  },
   methods: {
-    includes(source, keyword) {
-      return !keyword || String(source || "").toLowerCase().includes(String(keyword).toLowerCase());
-    },
-    equals(source, target) {
-      return !target || source === target;
-    },
     approvalTagType(status) {
       return {
         待审核: "warning",
@@ -508,41 +423,90 @@ export default {
         馆外: "info"
       }[type] || "info";
     },
-    syncCurrentPage() {
-      const total = this.filteredRows.length;
-      const maxPage = Math.max(1, Math.ceil(total / this.pageSize));
-      if (this.currentPage > maxPage) {
-        this.currentPage = maxPage;
+    async fetchList() {
+      this.loading = true;
+      try {
+        const res = await imageCallList({
+          pageNum: this.currentPage,
+          pageSize: this.pageSize,
+          ...this.filters
+        });
+        this.rows = ((res && res.rows) || []).map((item) => normalizeRequestRow(item));
+        this.total = res && res.total !== undefined ? res.total : this.rows.length;
+      } catch (error) {
+        this.rows = [];
+        this.total = 0;
+      } finally {
+        this.loading = false;
       }
     },
-    clearTableSelection() {
-      this.selectedRequestNos = [];
-      if (this.$refs.listTable) {
-        this.$refs.listTable.clearSelection();
+    async loadCollectionLists() {
+      this.listLoading = true;
+      try {
+        const res = await inventoryList({ pageNum: 1, pageSize: 9999 });
+        this.collectionLists = normalizeInventoryRows((res && res.rows) || []);
+        if (!this.currentDialogListId && this.collectionLists.length) {
+          this.currentDialogListId = this.collectionLists[0].id;
+        }
+      } catch (error) {
+        this.collectionLists = [];
+      } finally {
+        this.listLoading = false;
       }
     },
-    handleSelectionChange(selection) {
-      this.selectedRequestNos = selection.map((item) => item.requestNo);
+    async loadInventoryDetailRows(listId) {
+      if (!listId) {
+        this.currentListDetails = [];
+        return [];
+      }
+
+      const cacheKey = String(listId);
+      if (this.detailCacheMap[cacheKey]) {
+        this.currentListDetails = this.detailCacheMap[cacheKey].map((item) => ({ ...item }));
+        return this.currentListDetails;
+      }
+
+      this.detailLoading = true;
+      try {
+        const res = await inventoryDetail({ id: listId });
+        const rows = normalizeDetailRows((res && res.data) || {});
+        this.$set(this.detailCacheMap, cacheKey, rows);
+        this.currentListDetails = rows.map((item) => ({ ...item }));
+        return rows;
+      } catch (error) {
+        this.currentListDetails = [];
+        return [];
+      } finally {
+        this.detailLoading = false;
+      }
     },
     handleSearch() {
       this.currentPage = 1;
-      this.syncCurrentPage();
+      this.fetchList();
     },
     handleCurrentChange(page) {
       this.currentPage = page;
+      this.fetchList();
     },
     handleSizeChange(size) {
       this.pageSize = size;
       this.currentPage = 1;
-      this.syncCurrentPage();
+      this.fetchList();
     },
-    openCreateDialog() {
+    async openCreateDialog() {
+      if (!this.collectionLists.length) {
+        await this.loadCollectionLists();
+      }
+
       this.dialogMode = "create";
       this.dialogStep = 0;
-      this.requestForm = createDefaultForm(this.rows);
+      this.requestForm = createDefaultForm();
       this.requestItems = [];
       this.selectedListId = "";
-      this.currentDialogListId = this.collectionLists[0].id;
+      this.currentDialogListId = this.collectionLists.length ? this.collectionLists[0].id : "";
+      if (this.currentDialogListId) {
+        await this.loadInventoryDetailRows(this.currentDialogListId);
+      }
       this.dialogVisible = true;
       this.$nextTick(() => {
         if (this.$refs.requestFormRef) {
@@ -550,52 +514,42 @@ export default {
         }
       });
     },
-    openSelectedRequest() {
-      if (this.selectedRequestNos.length !== 1) {
-        this.$message.warning("请选择一条申请记录后继续操作");
+    async openEditDialog(record) {
+      if (!record) {
         return;
       }
-      const matched = this.rows.find((item) => item.requestNo === this.selectedRequestNos[0]);
-      if (!matched) {
-        this.$message.warning("未找到对应的申请记录");
-        return;
-      }
-      this.openEditDialog(matched);
-    },
-    openEditDialog(record) {
-      this.dialogMode = "edit";
-      this.dialogStep = 0;
-      this.requestForm = {
-        requestNo: record.requestNo,
-        unitName: record.unitName || "",
-        department: record.department || "",
-        applicant: record.applicant || "",
-        reason: record.reason || "",
-        requestType: record.requestType || "馆内",
-        manager: record.manager || "",
-        expectedAt: record.expectedAt || "",
-        approvalStatus: record.approvalStatus || "待审核",
-        archiveStatus: record.archiveStatus || "待归档"
-      };
-      this.requestItems = (record.items || []).map((item, index) => ({
-        id: item.id || `selected-${index + 1}`,
-        name: item.name,
-        creationYear: item.creationYear || item.year || "",
-        size: item.size,
-        actualCount: item.actualCount || item.quantity || "",
-        registerNo: item.registerNo,
-        form: item.form,
-        storageStatus: item.storageStatus,
-        imageNeeded: item.imageNeeded || "是"
-      }));
-      this.selectedListId = guessListId(this.requestItems);
-      this.currentDialogListId = this.selectedListId || this.collectionLists[0].id;
-      this.dialogVisible = true;
-      this.$nextTick(() => {
-        if (this.$refs.requestFormRef) {
-          this.$refs.requestFormRef.clearValidate();
+
+      this.dialogLoading = true;
+      try {
+        if (!this.collectionLists.length) {
+          await this.loadCollectionLists();
         }
-      });
+
+        const res = await imageCallDetail(record.id ? { id: record.id } : { requestNo: record.requestNo });
+        const data = normalizeRequestRow((res && res.data) || {});
+        this.dialogMode = "edit";
+        this.dialogStep = 0;
+        this.requestForm = {
+          ...createDefaultForm(),
+          ...data
+        };
+        this.requestItems = (data.itemList || []).map((item) => mapDetailRow(item));
+        this.selectedListId = data.selectedInventoryId || "";
+        this.currentDialogListId = this.selectedListId || (this.collectionLists.length ? this.collectionLists[0].id : "");
+        if (this.currentDialogListId) {
+          await this.loadInventoryDetailRows(this.currentDialogListId);
+        }
+        this.dialogVisible = true;
+        this.$nextTick(() => {
+          if (this.$refs.requestFormRef) {
+            this.$refs.requestFormRef.clearValidate();
+          }
+        });
+      } catch (error) {
+        this.$message.error("申请详情加载失败");
+      } finally {
+        this.dialogLoading = false;
+      }
     },
     handleView(record) {
       this.openEditDialog(record);
@@ -606,51 +560,52 @@ export default {
     resetMainDialog() {
       this.dialogMode = "create";
       this.dialogStep = 0;
-      this.requestForm = createDefaultForm(this.rows);
+      this.dialogLoading = false;
+      this.dialogSubmitLoading = false;
+      this.requestForm = createDefaultForm();
       this.requestItems = [];
       this.selectedListId = "";
+      this.currentListDetails = [];
     },
     submitRequestForm() {
       if (!this.$refs.requestFormRef) {
         return;
       }
 
-      this.$refs.requestFormRef.validate((valid) => {
+      this.$refs.requestFormRef.validate(async (valid) => {
         if (!valid) {
           return;
         }
 
-        const previous = this.rows.find((item) => item.requestNo === this.requestForm.requestNo) || {};
-        const nextRecord = cloneRequest({
-          requestNo: this.requestForm.requestNo,
-          unitName: this.requestForm.unitName,
-          department: this.requestForm.department,
-          applicant: this.requestForm.applicant,
-          reason: this.requestForm.reason,
-          approvalStatus: this.requestForm.approvalStatus || previous.approvalStatus || "待审核",
-          archiveStatus: this.requestForm.archiveStatus || previous.archiveStatus || "待归档",
-          requestType: this.requestForm.requestType || previous.requestType || "馆内",
-          requestedAt: previous.requestedAt || new Date().toISOString().slice(0, 10),
-          expectedAt: this.requestForm.expectedAt || previous.expectedAt || "",
-          manager: this.requestForm.manager || previous.manager || "",
-          items: this.requestItems.map((item) => ({ ...item }))
-        });
-
-        const existingIndex = this.rows.findIndex((item) => item.requestNo === nextRecord.requestNo);
-        if (existingIndex > -1) {
-          this.rows.splice(existingIndex, 1, nextRecord);
-        } else {
-          this.rows = [nextRecord].concat(this.rows);
+        if (!this.selectedListId) {
+          this.$message.warning("请先选择高清图像调用清单");
+          return;
         }
 
-        this.currentPage = 1;
-        this.syncCurrentPage();
-        this.closeMainDialog();
-        this.$message.success("申请表已保存，可继续进入审批流程");
+        this.dialogSubmitLoading = true;
+        try {
+          const payload = {
+            id: this.requestForm.id,
+            requestType: this.requestForm.requestType,
+            unitName: this.requestForm.unitName,
+            department: this.requestForm.department,
+            applicant: this.requestForm.applicant,
+            reason: this.requestForm.reason,
+            selectedInventoryId: this.selectedListId
+          };
+          const request = payload.id ? imageCallUpdate : imageCallSave;
+          const res = await request(payload);
+          this.currentPage = 1;
+          await this.fetchList();
+          this.closeMainDialog();
+          this.$message.success((res && res.msg) || "申请表已保存，可继续进入审批流程");
+        } finally {
+          this.dialogSubmitLoading = false;
+        }
       });
     },
     async removeRow(record) {
-      if (!record || !record.requestNo) {
+      if (!record || !record.id) {
         return;
       }
       try {
@@ -661,26 +616,28 @@ export default {
         return;
       }
 
-      this.rows = this.rows.filter((item) => item.requestNo !== record.requestNo);
-      this.syncCurrentPage();
+      if (this.rows.length === 1 && this.currentPage > 1) {
+        this.currentPage -= 1;
+      }
+      await imageCallDelete({ id: record.id });
+      await this.fetchList();
       this.$message.success("申请记录已删除");
     },
-    removeSelected() {
-      if (!this.selectedRequestNos.length) {
-        this.$message.warning("请先勾选需要删除的申请");
-        return;
+    async openListDialog() {
+      if (!this.collectionLists.length) {
+        await this.loadCollectionLists();
       }
 
-      const removeSet = new Set(this.selectedRequestNos);
-      this.rows = this.rows.filter((item) => !removeSet.has(item.requestNo));
-      this.syncCurrentPage();
-      this.clearTableSelection();
-      this.$message.success("申请记录已删除");
-    },
-    openListDialog() {
       this.listDialogVisible = true;
+      if (!this.currentDialogListId) {
+        this.currentDialogListId = this.selectedListId || (this.collectionLists.length ? this.collectionLists[0].id : "");
+      }
+      if (this.currentDialogListId) {
+        await this.loadInventoryDetailRows(this.currentDialogListId);
+      }
       this.$nextTick(() => {
-        const currentRow = this.collectionLists.find((item) => item.id === this.currentDialogListId) || this.listPageRows[0];
+        const currentRow = this.collectionLists.find((item) => String(item.id) === String(this.currentDialogListId))
+          || this.listPageRows[0];
         if (currentRow && this.$refs.dialogListTable) {
           this.$refs.dialogListTable.setCurrentRow(currentRow);
         }
@@ -691,6 +648,7 @@ export default {
         return;
       }
       this.currentDialogListId = row.id;
+      this.loadInventoryDetailRows(row.id);
     },
     handleListPageChange(page) {
       this.listPage = page;
@@ -699,6 +657,7 @@ export default {
         if (first && this.$refs.dialogListTable) {
           this.$refs.dialogListTable.setCurrentRow(first);
           this.currentDialogListId = first.id;
+          this.loadInventoryDetailRows(first.id);
         }
       });
     },
@@ -710,11 +669,20 @@ export default {
         if (first && this.$refs.dialogListTable) {
           this.$refs.dialogListTable.setCurrentRow(first);
           this.currentDialogListId = first.id;
+          this.loadInventoryDetailRows(first.id);
         }
       });
     },
     confirmListSelection() {
+      if (!this.currentDialogListId) {
+        this.$message.warning("请选择一条清单后再确认");
+        return;
+      }
+
+      const matched = this.collectionLists.find((item) => String(item.id) === String(this.currentDialogListId));
       this.selectedListId = this.currentDialogListId;
+      this.requestForm.selectedInventoryId = this.currentDialogListId;
+      this.requestForm.selectedInventoryName = matched ? matched.name : "";
       this.requestItems = this.currentListDetails.map((item) => mapDetailRow(item));
       this.listDialogVisible = false;
       this.$message.success("已添加清单明细");
