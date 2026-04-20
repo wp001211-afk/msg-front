@@ -234,10 +234,11 @@
                 <el-input v-model.trim="callFilters.person" placeholder="请输入关键字" size="small" style="width: 150px">
                     <template slot="prepend">调用人</template>
                 </el-input>
-                <el-button type="primary" size="small" plain>查询</el-button>
+                <el-button type="primary" size="small" plain @click="handleCallSearch">查询</el-button>
             </div>
 
-            <el-table :data="filteredCallMaster" size="small" highlight-current-row style="margin-bottom: 10px"
+            <el-table ref="callMasterTable" v-loading="callListLoading" :data="filteredCallMaster" size="small"
+                highlight-current-row style="margin-bottom: 10px"
                 @current-change="val => (callMasterSelected = val)">
                 <el-table-column type="index" label="序" width="50" align="center" />
                 <el-table-column prop="number" label="单号" width="150" />
@@ -252,7 +253,8 @@
             </el-table>
 
             <div class="splitter-title"><i class="el-icon-document"></i> 清单详情</div>
-            <el-table :data="mockCallDetails" size="small" empty-text="暂无数据"
+            <el-table v-loading="callDetailLoading" :data="mockCallDetails" size="small"
+                empty-text="请先点击上方调用单行查看清单详情"
                 @selection-change="val => (callDetailsSelected = val)">
                 <el-table-column type="selection" width="45" align="center" />
                 <el-table-column type="index" label="序" width="50" align="center" />
@@ -339,6 +341,8 @@
 </template>
 
 <script>
+import { collectionCallDetail, collectionCallList, inventoryDetail } from "@/api/yewu/sumapi";
+
 function createDialogForm() {
     return {
         id: null,
@@ -480,6 +484,94 @@ function createBaseRows() {
     ];
 }
 
+function normalizeCallListRows(rows) {
+    return (rows || []).map((item) => {
+        const requestType = item.requestType || "inside";
+        return {
+            ...item,
+            id: item.id || item.key || item.recordNo,
+            recordNo: item.recordNo || item.number || "",
+            number: item.recordNo || item.number || "",
+            requestType,
+            inOut: requestType === "outside" ? "馆外" : "馆内",
+            org: item.callingUnit || item.org || "",
+            person: item.caller || item.person || "",
+            dept: item.department || item.dept || "",
+            operator: item.handler || item.operator || "",
+            reason: item.reason || "",
+            date: item.callTime || item.date || "",
+            inDate: item.expectedInTime || item.inDate || "",
+            inventoryName: item.selectedInventoryName || item.inventoryName || "",
+            selectedInventoryId: item.selectedInventoryId || ""
+        };
+    });
+}
+
+function normalizeInventoryDetailRows(source) {
+    let rows = [];
+    if (Array.isArray(source)) {
+        rows = source;
+    } else if (source && Array.isArray(source.itemList)) {
+        rows = source.itemList;
+    }
+
+    return rows.map((item) => {
+        const detail = item.collectionDetail || item.item || item;
+        return {
+            ...detail,
+            key: detail.key || detail.id || item.collectionDetailId || item.id,
+            id: detail.id || item.collectionDetailId || item.id,
+            name: detail.name || detail.collectionName || "",
+            category1: detail.category1 || detail.categoryLevel1 || "",
+            category2: detail.category2 || detail.categoryLevel2 || "",
+            category3: detail.category3 || detail.categoryLevel3 || "",
+            year: detail.creationYear || detail.year || "",
+            material: detail.material || "",
+            size: detail.size || "",
+            quantity:
+                detail.actualCount ||
+                detail.quantity ||
+                detail.count ||
+                item.actualCount ||
+                item.quantity ||
+                item.count ||
+                1,
+            code:
+                detail.registerNo ||
+                detail.collectionCode ||
+                detail.displayCode ||
+                detail.display_code ||
+                detail.code ||
+                "",
+            author: detail.author || "",
+            form: detail.form || "",
+            storageStatus: detail.storageStatus || "",
+            storageArea: detail.storageArea || detail.storageOrg || ""
+        };
+    });
+}
+
+function mapCallInventoryToInboundDetail(row) {
+    return {
+        name: row.name || "",
+        year: row.year || "",
+        size: row.size || "",
+        quantity: row.quantity || 1,
+        code: row.code || "",
+        form: row.form || "",
+        hasImg: true,
+        statusNote: row.storageStatus || "",
+        storageArea: row.storageArea || ""
+    };
+}
+
+function formatDialogDate(value) {
+    if (!value) {
+        return "";
+    }
+    return String(value).slice(0, 10);
+}
+
 export default {
     name: "StorageInbound",
     data() {
@@ -505,67 +597,20 @@ export default {
             dialogTransferFiles: [],
             dialogConditionFiles: [],
             callDialogVisible: false,
+            callListLoading: false,
+            callDetailLoading: false,
             callMasterSelected: null,
+            callSelectedDetailData: null,
             callDetailsSelected: [],
             callFilters: {
                 number: "",
                 inOut: "",
                 person: ""
             },
-            mockCallMaster: [
-                {
-                    number: "DY20260515001",
-                    inOut: "馆外",
-                    org: "刘海粟美术馆",
-                    person: "陆亦瑾",
-                    dept: "典藏部",
-                    operator: "张黛儿",
-                    reason: "刘海粟与颜文樑艺术大展调用归还",
-                    date: "2026-03-11",
-                    inDate: "2026-05-10"
-                },
-                {
-                    number: "DY20260512002",
-                    inOut: "馆内",
-                    org: "浙江美术馆展览部",
-                    person: "任书路",
-                    dept: "典藏部",
-                    operator: "张黛儿",
-                    reason: "透明之境展览撤展入库",
-                    date: "2026-05-08",
-                    inDate: "2026-07-31"
-                }
-            ],
-            mockCallDetails: [
-                {
-                    name: "中国画《杭城认祖图》",
-                    category1: "绘画",
-                    category2: "国画",
-                    category3: "人物",
-                    year: "清",
-                    material: "纸本",
-                    size: "32 x 200",
-                    quantity: 1,
-                    code: "2663",
-                    author: "金城",
-                    form: "托片",
-                    hasImg: true
-                },
-                {
-                    name: "中国画《爱秋》",
-                    category1: "绘画",
-                    category2: "国画",
-                    category3: "人物",
-                    year: "现代",
-                    material: "纸本",
-                    size: "175 x 141",
-                    quantity: 1,
-                    code: "5493",
-                    author: "叶浅予",
-                    form: "镜片",
-                    hasImg: true
-                }
-            ],
+            mockCallMaster: [],
+            mockCallDetails: [],
+            callDetailCacheMap: {},
+            callInventoryDetailCacheMap: {},
             restorationDialogVisible: false,
             restMasterSelected: null,
             restorationFilters: {
@@ -591,6 +636,21 @@ export default {
             ]
         };
     },
+    watch: {
+        callDialogVisible(val) {
+            if (val) {
+                this.handleCallDialogOpen();
+            } else {
+                this.handleCallDialogClosed();
+            }
+        },
+        callMasterSelected(row) {
+            if (!this.callDialogVisible) {
+                return;
+            }
+            this.handleCurrentCallChange(row);
+        }
+    },
     computed: {
         filteredRows() {
             return this.rows.filter((row) => {
@@ -615,7 +675,9 @@ export default {
             return this.mockCallMaster.filter((row) => {
                 const matchNumber =
                     !this.callFilters.number ||
-                    [row.number, row.org, row.reason].some((item) => String(item || "").includes(this.callFilters.number));
+                    [row.number, row.org, row.reason, row.inventoryName].some((item) =>
+                        String(item || "").includes(this.callFilters.number)
+                    );
                 const matchInOut = !this.callFilters.inOut || row.inOut === this.callFilters.inOut;
                 const matchPerson =
                     !this.callFilters.person ||
@@ -705,13 +767,16 @@ export default {
             this.dialogTitle = "入库申请";
             this.dialogForm = {
                 ...this.createDialogForm(),
-                number: this.buildAutoNumber()
+                // number: this.buildAutoNumber()
+                number: ""
             };
             this.dialogDetails = [];
             this.dialogTransferFiles = [];
             this.dialogConditionFiles = [];
             this.callMasterSelected = null;
+            this.callSelectedDetailData = null;
             this.callDetailsSelected = [];
+            this.mockCallDetails = [];
             this.restMasterSelected = null;
             this.dialogVisible = true;
         },
@@ -726,7 +791,9 @@ export default {
                 ? record.conditionFiles.map((item) => ({ ...item }))
                 : [];
             this.callMasterSelected = null;
+            this.callSelectedDetailData = null;
             this.callDetailsSelected = [];
+            this.mockCallDetails = [];
             this.restMasterSelected = null;
             this.dialogVisible = true;
         },
@@ -761,29 +828,148 @@ export default {
             this.dialogVisible = false;
             this.$message.success("保存成功");
         },
-        confirmCall() {
+        getCallRecordKey(row) {
+            return String((row && (row.id || row.recordNo || row.number)) || "");
+        },
+        async fetchCallMasterList() {
+            this.callListLoading = true;
+            try {
+                const res = await collectionCallList({
+                    pageNum: 1,
+                    pageSize: 9999
+                });
+                this.mockCallMaster = normalizeCallListRows((res && res.rows) || []);
+            } catch (error) {
+                this.mockCallMaster = [];
+                this.$message.error("调用归档列表加载失败");
+            } finally {
+                this.callListLoading = false;
+            }
+        },
+        async handleCallDialogOpen() {
+            this.callFilters = {
+                number: "",
+                inOut: "",
+                person: ""
+            };
+            this.callMasterSelected = null;
+            this.callSelectedDetailData = null;
+            this.callDetailsSelected = [];
+            this.mockCallDetails = [];
+            this.callDetailCacheMap = {};
+            this.callInventoryDetailCacheMap = {};
+            await this.fetchCallMasterList();
+        },
+        handleCallDialogClosed() {
+            this.callMasterSelected = null;
+            this.callSelectedDetailData = null;
+            this.callDetailsSelected = [];
+            this.mockCallDetails = [];
+            this.callDetailLoading = false;
+            if (this.$refs.callMasterTable) {
+                this.$refs.callMasterTable.setCurrentRow();
+            }
+        },
+        handleCallSearch() {
+            const selectedKey = this.getCallRecordKey(this.callMasterSelected);
+            const exists = this.filteredCallMaster.some((item) => this.getCallRecordKey(item) === selectedKey);
+            if (!exists) {
+                this.callMasterSelected = null;
+                this.callSelectedDetailData = null;
+                this.callDetailsSelected = [];
+                this.mockCallDetails = [];
+                if (this.$refs.callMasterTable) {
+                    this.$refs.callMasterTable.setCurrentRow();
+                }
+            }
+        },
+        async loadCallInventoryDetailRows(listId) {
+            if (!listId) {
+                return [];
+            }
+
+            const cacheKey = String(listId);
+            if (this.callInventoryDetailCacheMap[cacheKey]) {
+                return this.callInventoryDetailCacheMap[cacheKey].map((item) => ({ ...item }));
+            }
+
+            const res = await inventoryDetail({ id: listId });
+            const rows = normalizeInventoryDetailRows((res && res.data) || res || {});
+            this.$set(this.callInventoryDetailCacheMap, cacheKey, rows);
+            return rows.map((item) => ({ ...item }));
+        },
+        async handleCurrentCallChange(row) {
+            if (!row) {
+                this.callSelectedDetailData = null;
+                this.callDetailsSelected = [];
+                this.mockCallDetails = [];
+                return;
+            }
+
+            const cacheKey = this.getCallRecordKey(row);
+            const cached = this.callDetailCacheMap[cacheKey];
+            if (cached) {
+                this.callSelectedDetailData = { ...cached.formData };
+                this.mockCallDetails = cached.detailRows.map((item) => ({ ...item }));
+                this.callDetailsSelected = [];
+                return;
+            }
+
+            this.callDetailLoading = true;
+            try {
+                const res = await collectionCallDetail({
+                    id: row.id || undefined,
+                    recordNo: row.recordNo || row.number || undefined
+                });
+                const data = (res && res.data) || {};
+                const selectedInventoryId = data.selectedInventoryId || row.selectedInventoryId || "";
+                const detailRows = selectedInventoryId ? await this.loadCallInventoryDetailRows(selectedInventoryId) : [];
+                this.$set(this.callDetailCacheMap, cacheKey, {
+                    formData: { ...data },
+                    detailRows: detailRows.map((item) => ({ ...item }))
+                });
+                this.callSelectedDetailData = { ...data };
+                this.mockCallDetails = detailRows.map((item) => ({ ...item }));
+                this.callDetailsSelected = [];
+            } catch (error) {
+                this.callSelectedDetailData = null;
+                this.callDetailsSelected = [];
+                this.mockCallDetails = [];
+                this.$message.error("调用详情加载失败");
+            } finally {
+                this.callDetailLoading = false;
+            }
+        },
+        async confirmCall() {
             const master = this.callMasterSelected || this.filteredCallMaster[0];
             if (!master) {
                 this.$message.warning("请选择一条调用单");
                 return;
             }
 
+            if (!this.callSelectedDetailData || !this.mockCallDetails.length) {
+                await this.handleCurrentCallChange(master);
+            }
+
+            if (!this.mockCallDetails.length) {
+                this.$message.warning("当前调用单未获取到调用清单详情");
+                return;
+            }
+
+            const detailData = this.callSelectedDetailData || {};
             const selectedDetails = this.callDetailsSelected.length ? this.callDetailsSelected : this.mockCallDetails;
 
             this.dialogForm.type = "调用";
-            this.dialogForm.transferOrg = master.org;
-            this.dialogForm.transferPerson = master.person;
-            this.dialogForm.receiveDept = master.dept;
+            this.dialogForm.transferOrg = detailData.callingUnit || master.org || "";
+            this.dialogForm.transferPerson = detailData.caller || master.person || "";
+            this.dialogForm.receiveDept = this.dialogForm.receiveDept || master.dept || "典藏部";
             this.dialogForm.receiveOrg = "浙江美术馆";
-            this.dialogForm.receivePerson = master.operator;
-            this.dialogForm.manager = master.operator;
-            this.dialogForm.inDate = master.inDate;
-            this.dialogForm.reason = master.reason;
-            this.dialogDetails = selectedDetails.map((item) => ({
-                ...item,
-                statusNote: "",
-                storageArea: ""
-            }));
+            this.dialogForm.receivePerson = detailData.handler || master.operator || this.dialogForm.receivePerson || "";
+            this.dialogForm.manager = detailData.handler || master.operator || this.dialogForm.manager || "";
+            this.dialogForm.inDate = formatDialogDate(detailData.expectedInTime || master.inDate);
+            this.dialogForm.reason = detailData.reason || master.reason || "";
+            this.dialogForm.remark = detailData.remarks || this.dialogForm.remark || "";
+            this.dialogDetails = selectedDetails.map(mapCallInventoryToInboundDetail);
             this.$message.success("调用单内容已关联");
             this.callDialogVisible = false;
         },

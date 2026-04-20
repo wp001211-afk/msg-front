@@ -8,10 +8,10 @@ function resolve(dir) {
 const CompressionPlugin = require('compression-webpack-plugin')
 
 const name = process.env.VUE_APP_TITLE || '美术藏品平台' // 网页标题
- const baseUrl = 'http://10.71.109.188:8089' // 后端接口
+//  const baseUrl = 'http://10.71.109.188:8089' // 后端接口
 // const baseUrl = 'http://10.180.21.85:8089' // 后端接口
 // const baseUrl = 'http://127.0.0.1:8089' // 后端接口
-// const baseUrl = 'http://10.71.109.118:8089' // 后端接口冉
+const baseUrl = 'http://10.71.109.118:8089' // 后端接口冉
 const port = process.env.port || process.env.npm_config_port || 8888 // 端口
 
 // vue.config.js 配置说明
