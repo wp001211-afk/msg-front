@@ -219,7 +219,18 @@
 
         <div class="sub-table-toolbar upload-toolbar">
           <el-button size="mini" type="primary" plain icon="el-icon-printer">打印藏品出库交接表</el-button>
-          <el-button size="mini" type="primary" plain icon="el-icon-upload2">上传藏品出库交接表</el-button>
+          <el-upload
+            :action="uploadAction"
+            :headers="uploadHeaders"
+            :data="buildUploadData('transfer')"
+            :show-file-list="false"
+            :before-upload="beforeTransferUpload"
+            :on-success="handleTransferUploadSuccess"
+            :on-error="handleUploadError"
+            multiple
+          >
+            <el-button size="mini" type="primary" plain icon="el-icon-upload2">上传藏品出库交接表</el-button>
+          </el-upload>
         </div>
         <el-table :data="dialogTransferFiles" size="small" empty-text="暂无数据">
           <el-table-column type="index" label="序" width="50" align="center" />
@@ -228,12 +239,27 @@
           <el-table-column prop="ext" label="后缀名" width="80" align="center" />
           <el-table-column prop="size" label="大小" width="80" align="center" />
           <el-table-column prop="note" label="备注" min-width="100" />
-          <el-table-column label="操作" width="80" align="center" />
+          <el-table-column label="操作" width="80" align="center">
+            <template slot-scope="{ row }">
+              <el-button type="text" size="mini" @click="handleDialogFileAction(row)">查看</el-button>
+            </template>
+          </el-table-column>
         </el-table>
 
         <div class="sub-table-toolbar upload-toolbar mt-16">
           <el-button size="mini" type="primary" plain icon="el-icon-printer">打印重要藏品交接现状描述表</el-button>
-          <el-button size="mini" type="primary" plain icon="el-icon-upload2">上传重要藏品交接现状描述表</el-button>
+          <el-upload
+            :action="uploadAction"
+            :headers="uploadHeaders"
+            :data="buildUploadData('condition')"
+            :show-file-list="false"
+            :before-upload="beforeConditionUpload"
+            :on-success="handleConditionUploadSuccess"
+            :on-error="handleUploadError"
+            multiple
+          >
+            <el-button size="mini" type="primary" plain icon="el-icon-upload2">上传重要藏品交接现状描述表</el-button>
+          </el-upload>
         </div>
         <el-table :data="dialogImportantFiles" size="small" empty-text="暂无数据">
           <el-table-column type="index" label="序" width="50" align="center" />
@@ -242,7 +268,11 @@
           <el-table-column prop="ext" label="后缀名" width="80" align="center" />
           <el-table-column prop="size" label="大小" width="80" align="center" />
           <el-table-column prop="note" label="备注" min-width="100" />
-          <el-table-column label="操作" width="80" align="center" />
+          <el-table-column label="操作" width="80" align="center">
+            <template slot-scope="{ row }">
+              <el-button type="text" size="mini" @click="handleDialogFileAction(row)">查看</el-button>
+            </template>
+          </el-table-column>
         </el-table>
       </div>
 
@@ -409,224 +439,41 @@
 </template>
 
 <script>
-import { collectionCallDetail, collectionCallList, inventoryDetail } from "@/api/yewu/sumapi";
-
-function createDialogForm() {
-  return {
-    id: null,
-    number: "",
-    type: "",
-    transferOrg: "",
-    transferPerson: "",
-    receiveDept: "",
-    receiveOrg: "",
-    receivePerson: "",
-    outDate: "",
-    inDate: "",
-    reason: "",
-    remark: "",
-    status: "新增"
-  };
-}
-
-function createBaseRows() {
-  return [
-    {
-      id: 1,
-      number: "ZJMSGCK20260309002",
-      type: "调用",
-      transferOrg: "浙江美术馆",
-      transferPerson: "张颖儿",
-      receiveDept: "",
-      receiveOrg: "刘海粟美术馆",
-      receivePerson: "张颖儿",
-      reason: "刘海粟与颜文樑艺术大展调用",
-      outDate: "2026-03-11",
-      inDate: "2026-05-10",
-      remark: "藏品 4 件",
-      status: "已完成",
-      details: [
-        {
-          name: "中国画《杭州认祖图》",
-          year: "清",
-          size: "32 x 200",
-          quantity: 1,
-          code: "1",
-          form: "托片",
-          hasImg: true,
-          statusNote: "",
-          storageArea: "A1区"
-        }
-      ]
-    },
-    {
-      id: 2,
-      number: "ZJMSGCK20260309001",
-      type: "调用",
-      transferOrg: "浙江美术馆",
-      transferPerson: "张颖儿",
-      receiveDept: "",
-      receiveOrg: "浙江文学院",
-      receivePerson: "张颖儿",
-      reason: "永恒的黄金时代文学展调用",
-      outDate: "2026-01-12",
-      inDate: "2026-04-16",
-      remark: "藏品 6 件",
-      status: "已完成",
-      details: [
-        {
-          name: "中国画《爱秋》",
-          year: "现代",
-          size: "175 x 141",
-          quantity: 1,
-          code: "3",
-          form: "镜片",
-          hasImg: true,
-          statusNote: "",
-          storageArea: "B2区"
-        }
-      ]
-    },
-    {
-      id: 3,
-      number: "ZJMSGCK20260206001",
-      type: "修复",
-      transferOrg: "浙江美术馆",
-      transferPerson: "张颖儿",
-      receiveDept: "修复部",
-      receiveOrg: "馆内修复工作室",
-      receivePerson: "李明",
-      reason: "纸本文物需送修复室处理霉斑与破损",
-      outDate: "2026-02-08",
-      inDate: "2026-03-03",
-      remark: "修复项目 1 件",
-      status: "审批中",
-      details: [
-        {
-          name: "清代书法卷轴",
-          year: "清",
-          size: "100 x 50",
-          quantity: 1,
-          code: "S-5510",
-          form: "立轴",
-          hasImg: true,
-          statusNote: "轻度霉斑",
-          storageArea: "修复暂存区"
-        }
-      ]
-    },
-    {
-      id: 4,
-      number: "ZJMSGCK20260126001",
-      type: "调用",
-      transferOrg: "浙江美术馆",
-      transferPerson: "张颖儿",
-      receiveDept: "展览部",
-      receiveOrg: "浙江美术馆",
-      receivePerson: "任书路",
-      reason: "透明之境展览调用",
-      outDate: "",
-      inDate: "2026-07-31",
-      remark: "",
-      status: "新增",
-      details: []
-    }
-  ];
-}
-
-function normalizeCallListRows(rows) {
-  return (rows || []).map((item) => {
-    const requestType = item.requestType || "inside";
-    return {
-      ...item,
-      id: item.id || item.key || item.recordNo,
-      recordNo: item.recordNo || item.number || "",
-      number: item.recordNo || item.number || "",
-      requestType,
-      inOut: requestType === "outside" ? "馆外" : "馆内",
-      org: item.callingUnit || item.org || "",
-      person: item.caller || item.person || "",
-      operator: item.handler || item.operator || "",
-      reason: item.reason || "",
-      date: item.callTime || item.date || "",
-      inDate: item.expectedInTime || item.inDate || "",
-      inventoryName: item.selectedInventoryName || item.inventoryName || "",
-      approvalStatus: item.approvalStatus || "draft",
-      selectedInventoryId: item.selectedInventoryId || ""
-    };
-  });
-}
-
-function normalizeInventoryDetailRows(source) {
-  let rows = [];
-  if (Array.isArray(source)) {
-    rows = source;
-  } else if (source && Array.isArray(source.itemList)) {
-    rows = source.itemList;
-  }
-
-  return rows.map((item) => {
-    const detail = item.collectionDetail || item.item || item;
-    return {
-      ...detail,
-      key: detail.key || detail.id || item.collectionDetailId || item.id,
-      id: detail.id || item.collectionDetailId || item.id,
-      name: detail.name || detail.collectionName || "",
-      category1: detail.category1 || detail.categoryLevel1 || "",
-      category2: detail.category2 || detail.categoryLevel2 || "",
-      category3: detail.category3 || detail.categoryLevel3 || "",
-      year: detail.creationYear || detail.year || "",
-      material: detail.material || "",
-      size: detail.size || "",
-      quantity:
-        detail.actualCount ||
-        detail.quantity ||
-        detail.count ||
-        item.actualCount ||
-        item.quantity ||
-        item.count ||
-        1,
-      code:
-        detail.registerNo ||
-        detail.collectionCode ||
-        detail.displayCode ||
-        detail.display_code ||
-        detail.code ||
-        "",
-      author: detail.author || "",
-      form: detail.form || "",
-      storageStatus: detail.storageStatus || "",
-      storageArea: detail.storageArea || detail.storageOrg || "",
-      thumbTone: detail.thumbTone || "plain"
-    };
-  });
-}
-
-function mapCallInventoryToOutboundDetail(row) {
-  return {
-    name: row.name || "",
-    year: row.year || "",
-    size: row.size || "",
-    quantity: row.quantity || 1,
-    code: row.code || "",
-    form: row.form || "",
-    hasImg: true,
-    statusNote: row.storageStatus || "",
-    storageArea: row.storageArea || ""
-  };
-}
-
-function formatDialogDate(value) {
-  if (!value) {
-    return "";
-  }
-  return String(value).slice(0, 10);
-}
+import { getToken } from "@/utils/auth";
+import {
+  collectionCallDetail,
+  collectionCallList,
+  collectionFileList,
+  inventoryDetail,
+  storageMovementDelete,
+  storageMovementDetail,
+  storageMovementList,
+  storageMovementSave,
+  storageMovementUpdate
+} from "@/api/yewu/sumapi";
+import {
+  buildOutboundPayload,
+  CONDITION_BIZ_TYPE_OUTBOUND,
+  createOutboundDialogForm,
+  formatDialogDate,
+  mapCallInventoryToOutboundDetail,
+  mapMovementToOutboundForm,
+  normalizeCallListRows,
+  normalizeFileRows,
+  normalizeInventoryDetailRows,
+  normalizeMovementDetailRows,
+  normalizeMovementRows,
+  TRANSFER_BIZ_TYPE_OUTBOUND
+} from "./storageMovement";
 
 export default {
   name: "StorageOutbound",
   data() {
     return {
+      uploadAction: process.env.VUE_APP_BASE_API + "/collection/file/upload",
+      uploadHeaders: {
+        Authorization: "Bearer " + getToken()
+      },
       typeOptions: ["调用", "修复"],
       statusOptions: ["新增", "审批中", "已完成", "已归档"],
       pageSizes: [20, 50, 100],
@@ -640,11 +487,11 @@ export default {
         page: 1,
         pageSize: 20
       },
-      rows: createBaseRows(),
+      rows: [],
       dialogVisible: false,
       dialogMode: "create",
       dialogTitle: "出库申请",
-      dialogForm: createDialogForm(),
+      dialogForm: createOutboundDialogForm(),
       dialogDetails: [],
       dialogTransferFiles: [],
       dialogImportantFiles: [],
@@ -685,6 +532,24 @@ export default {
         }
       ]
     };
+  },
+  created() {
+    this.fetchList();
+  },
+  watch: {
+    callDialogVisible(val) {
+      if (val) {
+        this.handleCallDialogOpen();
+      } else {
+        this.handleCallDialogClosed();
+      }
+    },
+    callMasterSelected(row) {
+      if (!this.callDialogVisible) {
+        return;
+      }
+      this.handleCurrentCallChange(row);
+    }
   },
   computed: {
     filteredRows() {
@@ -748,9 +613,26 @@ export default {
     }
   },
   methods: {
-    createDialogForm,
-    handleSearch() {
+    async fetchList() {
+      try {
+        const res = await storageMovementList({
+          pageNum: 1,
+          pageSize: 9999,
+          direction: "出库",
+          recordNo: this.filters.number || undefined,
+          movementType: this.filters.type || undefined,
+          approvalStatus: this.filters.status || undefined,
+          receiveOrg: this.filters.receiveOrg || undefined
+        });
+        this.rows = normalizeMovementRows((res && res.rows) || []);
+      } catch (error) {
+        this.rows = [];
+        this.$message.error("出库列表加载失败");
+      }
+    },
+    async handleSearch() {
       this.pagination.page = 1;
+      await this.fetchList();
     },
     handleSizeChange(val) {
       this.pagination.pageSize = val;
@@ -791,48 +673,109 @@ export default {
         archived: "success"
       }[status] || "info";
     },
-    buildDialogDetails(record) {
-      if (record && Array.isArray(record.details) && record.details.length) {
-        return record.details.map((item) => ({ ...item }));
-      }
-      return [
-        {
-          name: "模拟加载关联藏品",
-          year: "未知",
-          size: "32 x 200",
-          quantity: 1,
-          code: "MOCK01",
-          form: "托片",
-          hasImg: true,
-          statusNote: "",
-          storageArea: "A1区"
-        }
-      ];
+    getFileBizType(category) {
+      return category === "condition" ? CONDITION_BIZ_TYPE_OUTBOUND : TRANSFER_BIZ_TYPE_OUTBOUND;
     },
-    buildAutoNumber() {
-      return "ZJMSGCK2026" + String(Date.now()).slice(-6);
+    buildUploadData(category) {
+      return {
+        bizType: this.getFileBizType(category),
+        bizId: this.dialogForm.id || ""
+      };
+    },
+    beforeTransferUpload() {
+      return this.beforeFileUpload("请先保存出库单后再上传交接表");
+    },
+    beforeConditionUpload() {
+      return this.beforeFileUpload("请先保存出库单后再上传现状描述表");
+    },
+    beforeFileUpload(message) {
+      if (!this.dialogForm.id) {
+        this.$message.warning(message);
+        return false;
+      }
+      return true;
+    },
+    async handleFileUploadSuccess(res) {
+      if (!res || res.code !== 200) {
+        this.$message.error((res && res.msg) || "上传失败");
+        return;
+      }
+      this.$message.success("上传成功");
+      await this.loadDialogFiles(this.dialogForm.id);
+    },
+    handleTransferUploadSuccess(res) {
+      this.handleFileUploadSuccess(res);
+    },
+    handleConditionUploadSuccess(res) {
+      this.handleFileUploadSuccess(res);
+    },
+    handleUploadError() {
+      this.$message.error("附件上传失败");
+    },
+    handleDialogFileAction(row) {
+      if (!row || !row.fileUrl) {
+        this.$message.warning("文件地址不存在");
+        return;
+      }
+      window.open(row.fileUrl, "_blank");
     },
     openCreateDialog() {
       this.dialogMode = "create";
       this.dialogTitle = "出库申请";
-      this.dialogForm = {
-        ...this.createDialogForm(),
-        // number: this.buildAutoNumber()
-        number: ""
-      };
+      this.dialogForm = createOutboundDialogForm();
       this.dialogDetails = [];
       this.dialogTransferFiles = [];
       this.dialogImportantFiles = [];
+      this.callMasterSelected = null;
+      this.callSelectedDetailData = null;
+      this.callDetailRows = [];
+      this.restMasterSelected = null;
       this.dialogVisible = true;
     },
-    openViewDialog(record) {
+    async openViewDialog(record) {
       this.dialogMode = "edit";
       this.dialogTitle = "查看/修改出库申请";
-      this.dialogForm = Object.assign(this.createDialogForm(), record);
-      this.dialogDetails = this.buildDialogDetails(record);
-      this.dialogTransferFiles = (record.transferFiles || []).map((item) => ({ ...item }));
-      this.dialogImportantFiles = (record.importantFiles || []).map((item) => ({ ...item }));
+      this.dialogForm = mapMovementToOutboundForm(record || {});
+      this.dialogDetails = normalizeMovementDetailRows((record && record.details) || []);
+      this.dialogTransferFiles = [];
+      this.dialogImportantFiles = [];
+      this.callMasterSelected = null;
+      this.callSelectedDetailData = null;
+      this.callDetailRows = [];
+      this.restMasterSelected = null;
       this.dialogVisible = true;
+      if (record && record.id) {
+        await this.loadMovementDetail(record.id);
+      }
+    },
+    async loadMovementDetail(id) {
+      try {
+        const res = await storageMovementDetail({ id });
+        const data = (res && res.data) || {};
+        this.dialogForm = mapMovementToOutboundForm(data);
+        this.dialogDetails = normalizeMovementDetailRows(data.itemList || []);
+        await this.loadDialogFiles(id);
+      } catch (error) {
+        this.$message.error("出库详情加载失败");
+      }
+    },
+    async loadDialogFiles(id) {
+      if (!id) {
+        this.dialogTransferFiles = [];
+        this.dialogImportantFiles = [];
+        return;
+      }
+      try {
+        const [transferRes, conditionRes] = await Promise.all([
+          collectionFileList({ bizType: TRANSFER_BIZ_TYPE_OUTBOUND, bizId: id }),
+          collectionFileList({ bizType: CONDITION_BIZ_TYPE_OUTBOUND, bizId: id })
+        ]);
+        this.dialogTransferFiles = normalizeFileRows((transferRes && transferRes.data) || [], "藏品出库单-交接表");
+        this.dialogImportantFiles = normalizeFileRows((conditionRes && conditionRes.data) || [], "重要藏品交接现状描述表");
+      } catch (error) {
+        this.dialogTransferFiles = [];
+        this.dialogImportantFiles = [];
+      }
     },
     async handleDelete(record) {
       try {
@@ -841,29 +784,26 @@ export default {
           cancelButtonText: "取消",
           type: "warning"
         });
-        this.rows = this.rows.filter((item) => item.id !== record.id);
+        await storageMovementDelete({ id: record.id });
         this.$message.success("删除成功");
+        await this.fetchList();
       } catch (error) {}
     },
-    handleSave() {
-      const payload = {
-        ...this.dialogForm,
-        id: this.dialogForm.id || Date.now(),
-        type: this.dialogForm.type || "调用",
-        status: this.dialogForm.status || "新增",
-        details: this.dialogDetails.map((item) => ({ ...item })),
-        transferFiles: this.dialogTransferFiles.map((item) => ({ ...item })),
-        importantFiles: this.dialogImportantFiles.map((item) => ({ ...item }))
-      };
-
-      const exists = this.rows.some((item) => item.id === payload.id);
-      if (exists) {
-        this.rows = this.rows.map((item) => (item.id === payload.id ? payload : item));
-      } else {
-        this.rows = [payload].concat(this.rows);
-      }
-      this.dialogVisible = false;
-      this.$message.success("保存成功");
+    async handleSave() {
+      const payload = buildOutboundPayload(this.dialogForm, this.dialogDetails);
+      try {
+        const res = this.dialogForm.id
+          ? await storageMovementUpdate(payload)
+          : await storageMovementSave(payload);
+        const data = (res && res.data) || {};
+        this.dialogMode = "edit";
+        this.dialogTitle = "查看/修改出库申请";
+        this.dialogForm = mapMovementToOutboundForm(data);
+        this.dialogDetails = normalizeMovementDetailRows(data.itemList || []);
+        await this.loadDialogFiles(data.id || this.dialogForm.id);
+        this.$message.success("保存成功");
+        await this.fetchList();
+      } catch (error) {}
     },
     getCallRecordKey(row) {
       return String((row && (row.id || row.recordNo || row.number)) || "");
@@ -921,25 +861,21 @@ export default {
       if (!listId) {
         return [];
       }
-
       const cacheKey = String(listId);
       if (this.callInventoryDetailCacheMap[cacheKey]) {
         return this.callInventoryDetailCacheMap[cacheKey].map((item) => ({ ...item }));
       }
-
       const res = await inventoryDetail({ id: listId });
       const rows = normalizeInventoryDetailRows((res && res.data) || res || {});
       this.$set(this.callInventoryDetailCacheMap, cacheKey, rows);
       return rows.map((item) => ({ ...item }));
     },
     async handleCurrentCallChange(row) {
-      this.callMasterSelected = row || null;
       if (!row) {
         this.callSelectedDetailData = null;
         this.callDetailRows = [];
         return;
       }
-
       const cacheKey = this.getCallRecordKey(row);
       const cached = this.callDetailCacheMap[cacheKey];
       if (cached) {
@@ -947,7 +883,6 @@ export default {
         this.callDetailRows = cached.detailRows.map((item) => ({ ...item }));
         return;
       }
-
       this.callDetailLoading = true;
       try {
         const res = await collectionCallDetail({
@@ -977,16 +912,13 @@ export default {
         this.$message.warning("请选择一条调用单");
         return;
       }
-
       if (!this.callSelectedDetailData || !this.callDetailRows.length) {
         await this.handleCurrentCallChange(master);
       }
-
       if (!this.callDetailRows.length) {
         this.$message.warning("当前调用单未获取到调用清单详情");
         return;
       }
-
       const detailData = this.callSelectedDetailData || {};
       this.dialogForm.type = "调用";
       this.dialogForm.transferOrg = "浙江美术馆";
@@ -999,6 +931,10 @@ export default {
       this.dialogForm.inDate = formatDialogDate(detailData.expectedInTime || master.inDate);
       this.dialogForm.reason = detailData.reason || master.reason || "";
       this.dialogForm.remark = detailData.remarks || this.dialogForm.remark || "";
+      this.dialogForm.relatedCallId = detailData.id || master.id || null;
+      this.dialogForm.relatedCallNo = detailData.recordNo || master.recordNo || master.number || "";
+      this.dialogForm.selectedInventoryId = detailData.selectedInventoryId || master.selectedInventoryId || null;
+      this.dialogForm.selectedInventoryName = detailData.selectedInventoryName || master.inventoryName || "";
       this.dialogDetails = this.callDetailRows.map(mapCallInventoryToOutboundDetail);
       this.$message.success("调用单内容已关联");
       this.callDialogVisible = false;
@@ -1016,8 +952,13 @@ export default {
       this.dialogForm.receiveOrg = "馆内修复工作室";
       this.dialogForm.receivePerson = item.applicant;
       this.dialogForm.reason = item.reason;
+      this.dialogForm.relatedCallId = null;
+      this.dialogForm.relatedCallNo = "";
+      this.dialogForm.selectedInventoryId = null;
+      this.dialogForm.selectedInventoryName = "";
       this.dialogDetails = [
         {
+          collectionDetailId: null,
           name: item.name,
           year: "未知",
           size: item.size,
@@ -1025,6 +966,7 @@ export default {
           code: item.code,
           form: item.form,
           hasImg: true,
+          previewImage: "",
           statusNote: "",
           storageArea: ""
         }

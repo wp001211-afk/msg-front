@@ -1,5 +1,29 @@
 import request from '@/utils/request'
 
+function buildPagedPostConfig(url, data) {
+    const payload = data || {}
+    const {
+        pageNum,
+        pageSize,
+        orderByColumn,
+        isAsc,
+        reasonable,
+        ...body
+    } = payload
+    return {
+        url,
+        method: 'post',
+        params: {
+            pageNum,
+            pageSize,
+            orderByColumn,
+            isAsc,
+            reasonable
+        },
+        data: body
+    }
+}
+
 // 新增藏品详细信息
 export function collectionSave(data) {
     return request({
@@ -29,6 +53,11 @@ export function collectionList(data) {
     })
 }
 
+// 查询藏品列表（分页）
+export function collectionQueryList(data) {
+    return request(buildPagedPostConfig('/collection/detail/queryCollectionList', data))
+}
+
 //获取藏品详细信息详细信息
 export function collectionDetail(data) {
     return request({
@@ -51,11 +80,7 @@ export function collectionDelete(data) {
 // 查询藏品详细信息列表
 
 export function inventoryList(data) {
-    return request({
-        url: '/collection/inventory/list',
-        method: 'post',
-        data: data
-    })
+    return request(buildPagedPostConfig('/collection/inventory/list', data))
 }
 
 // 新增清单
@@ -96,9 +121,117 @@ export function inventoryDelete(data) {
 
 // 调用申请列表
 export function collectionCallList(data) {
+    return request(buildPagedPostConfig('/collection/call/list', data))
+}
+
+// 藏品出入库列表
+export function storageMovementList(data) {
+    return request(buildPagedPostConfig('/collection/storageMovement/list', data))
+}
+
+// 藏品出入库详情
+export function storageMovementDetail(data) {
     return request({
-        url: '/collection/call/list',
+        url: '/collection/storageMovement/queryDetail',
         method: 'post',
+        data: data
+    })
+}
+
+// 新增藏品出入库
+export function storageMovementSave(data) {
+    return request({
+        url: '/collection/storageMovement/save',
+        method: 'post',
+        data: data
+    })
+}
+
+// 修改藏品出入库
+export function storageMovementUpdate(data) {
+    return request({
+        url: '/collection/storageMovement/update',
+        method: 'post',
+        data: data
+    })
+}
+
+// 删除藏品出入库
+export function storageMovementDelete(data) {
+    return request({
+        url: '/collection/storageMovement/delete',
+        method: 'post',
+        data: data
+    })
+}
+
+// 藏品修复申请列表
+export function restorationApplyList(data) {
+    return request(buildPagedPostConfig('/collection/restorationApply/list', data))
+}
+
+// 藏品修复申请详情
+export function restorationApplyDetail(data) {
+    return request({
+        url: '/collection/restorationApply/queryDetail',
+        method: 'post',
+        data: data
+    })
+}
+
+// 新增藏品修复申请
+export function restorationApplySave(data) {
+    return request({
+        url: '/collection/restorationApply/save',
+        method: 'post',
+        data: data
+    })
+}
+
+// 修改藏品修复申请
+export function restorationApplyUpdate(data) {
+    return request({
+        url: '/collection/restorationApply/update',
+        method: 'post',
+        data: data
+    })
+}
+
+// 删除藏品修复申请
+export function restorationApplyDelete(data) {
+    return request({
+        url: '/collection/restorationApply/delete',
+        method: 'post',
+        data: data
+    })
+}
+
+// 删除藏品修复申请图片
+export function restorationApplyDeleteImage(data) {
+    return request({
+        url: '/collection/restorationApply/deleteImage',
+        method: 'post',
+        data: data
+    })
+}
+
+// 附件列表
+export function collectionFileList(data) {
+    return request({
+        url: '/collection/file/list',
+        method: 'post',
+        data: data
+    })
+}
+
+// 上传附件
+export function collectionFileUpload(data) {
+    return request({
+        url: '/collection/file/upload',
+        method: 'post',
+        headers: {
+            'Content-Type': 'multipart/form-data'
+        },
         data: data
     })
 }

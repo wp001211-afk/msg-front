@@ -93,7 +93,7 @@
                 <el-form :model="dialogForm" label-width="92px" size="small" class="archivecha-detail-form">
                     <el-row :gutter="24">
                         <el-col :span="6">
-                            <el-form-item label="入库单号">
+                            <el-form-item :label="dialogRecordNoLabel">
                                 <el-input v-model="dialogForm.number" disabled />
                             </el-form-item>
                         </el-col>
@@ -121,23 +121,23 @@
                             </el-form-item>
                         </el-col>
                         <el-col :span="6">
-                            <el-form-item label="入库时间">
+                            <el-form-item :label="dialogActionLabel">
                                 <el-input v-model="dialogForm.actionAt" disabled />
                             </el-form-item>
                         </el-col>
                     </el-row>
 
-                    <el-form-item label="入库原因">
+                    <el-form-item :label="dialogReasonLabel">
                         <el-input v-model="dialogForm.reason" disabled />
                     </el-form-item>
 
                     <el-form-item label="备注">
-                        <el-input v-model="dialogForm.note" type="textarea" :rows="3" disabled />
+                        <el-input v-model="dialogForm.remark" type="textarea" :rows="3" disabled />
                     </el-form-item>
                 </el-form>
 
-                <div class="archivecha-section-title">入库单明细</div>
-                <el-table :data="dialogDetails" size="small" class="archivecha-detail-table" empty-text="暂无入库明细"
+                <div class="archivecha-section-title">{{ dialogDetailTitle }}</div>
+                <el-table :data="dialogDetails" size="small" class="archivecha-detail-table" :empty-text="dialogDetailEmptyText"
                     max-height="360">
                     <el-table-column type="index" label="序" width="46" align="center" />
                     <el-table-column prop="name" label="藏品名称" min-width="220" show-overflow-tooltip />
@@ -162,7 +162,7 @@
                     <span class="archivecha-file-header__line"></span>
                     <span class="archivecha-file-header__text">
                         <i class="el-icon-document"></i>
-                        藏品出库交接表
+                        {{ dialogTransferFileTitle }}
                     </span>
                     <span class="archivecha-file-header__line"></span>
                 </div>
@@ -189,7 +189,7 @@
                     <span class="archivecha-file-header__line"></span>
                     <span class="archivecha-file-header__text">
                         <i class="el-icon-document"></i>
-                        重要藏品交接现状描述表
+                        {{ dialogConditionFileTitle }}
                     </span>
                     <span class="archivecha-file-header__line"></span>
                 </div>
@@ -221,172 +221,23 @@
 </template>
 
 <script>
-function createArchiveRows() {
-    return [
-        {
-            id: 1,
-            number: "ZJMSGLK20260402002",
-            direction: "入库",
-            type: "调用",
-            transferOrg: "杭州国家版本馆",
-            transferPerson: "张黛儿",
-            receiveDept: "浙江美术馆",
-            receiveOrg: "浙江美术馆",
-            receivePerson: "张黛儿",
-            manager: "张黛儿",
-            reason: "杭州国家版本馆大展增加借展作品撤展二",
-            actionAt: "2026-04-03",
-            note: "藏品6件",
-            status: "已完成",
-            details: [
-                {
-                    name: "方利民版画湖山简述",
-                    year: "2016XXXX",
-                    size: "画心：长，23厘米；宽，640厘米 外边：长，45厘米；宽，640厘米",
-                    quantity: 1,
-                    code: "11651",
-                    form: "册页",
-                    statusNote: "",
-                    storageArea: "4-8-1-B-39",
-                    thumbTone: "mist"
-                },
-                {
-                    name: "张晓峰版画湖开诗境",
-                    year: "2016XXXX",
-                    size: "画心：长，45厘米；宽，400厘米",
-                    quantity: 1,
-                    code: "11658",
-                    form: "册页",
-                    statusNote: "",
-                    storageArea: "4-8-1-B-39",
-                    thumbTone: "mountain"
-                },
-                {
-                    name: "王超版画其色如烟",
-                    year: "2016XXXX",
-                    size: "画心：长，45厘米；宽，398厘米",
-                    quantity: 1,
-                    code: "11662",
-                    form: "册页",
-                    statusNote: "",
-                    storageArea: "4-8-1-B-39",
-                    thumbTone: "river"
-                }
-            ],
-            transferFiles: [
-                {
-                    type: "藏品出库单-交接表",
-                    name: "杭州国家版本馆版画归还入库表",
-                    ext: ".pdf",
-                    size: "1307kb",
-                    note: ""
-                }
-            ],
-            importantFiles: []
-        },
-        {
-            id: 2,
-            number: "ZJMSGLK20260304001",
-            direction: "入库",
-            type: "调用",
-            transferOrg: "浙江省文史研究馆",
-            transferPerson: "张黛儿",
-            receiveDept: "浙江美术馆",
-            receiveOrg: "浙江美术馆",
-            receivePerson: "吴佳宁",
-            manager: "吴佳宁",
-            reason: "青山行不尽专题展撤展后作品归还入库",
-            actionAt: "2026-03-04",
-            note: "藏品7件",
-            status: "已归档",
-            details: [
-                {
-                    name: "纸本设色山水卷",
-                    year: "2014XXXX",
-                    size: "画心：长，62厘米；宽，420厘米",
-                    quantity: 1,
-                    code: "11912",
-                    form: "手卷",
-                    statusNote: "边缘有轻微褶皱",
-                    storageArea: "3-2-A-16",
-                    thumbTone: "ink"
-                },
-                {
-                    name: "版画《山雨初晴》",
-                    year: "2012XXXX",
-                    size: "画心：长，55厘米；宽，240厘米",
-                    quantity: 1,
-                    code: "11918",
-                    form: "镜片",
-                    statusNote: "",
-                    storageArea: "3-2-A-16",
-                    thumbTone: "forest"
-                }
-            ],
-            transferFiles: [
-                {
-                    type: "藏品出库单-交接表",
-                    name: "青山行不尽展览撤展交接表",
-                    ext: ".pdf",
-                    size: "866kb",
-                    note: "含签章"
-                }
-            ],
-            importantFiles: [
-                {
-                    type: "现状描述表",
-                    name: "青山行不尽重点作品现状描述表",
-                    ext: ".docx",
-                    size: "542kb",
-                    note: "2页"
-                }
-            ]
-        },
-        {
-            id: 3,
-            number: "ZJMSGLK20260215001",
-            direction: "入库",
-            type: "修复",
-            transferOrg: "馆内修复工作室",
-            transferPerson: "李明",
-            receiveDept: "浙江美术馆",
-            receiveOrg: "浙江美术馆",
-            receivePerson: "姚可人",
-            manager: "姚可人",
-            reason: "修复项目阶段性完成，作品回库保管",
-            actionAt: "2026-02-15",
-            note: "修复项目1件",
-            status: "审批中",
-            details: [
-                {
-                    name: "清代书法卷轴",
-                    year: "清",
-                    size: "画心：长，148厘米；宽，52厘米",
-                    quantity: 1,
-                    code: "XF-0215",
-                    form: "立轴",
-                    statusNote: "修复后纸性稳定",
-                    storageArea: "修复暂存区",
-                    thumbTone: "gold"
-                }
-            ],
-            transferFiles: [
-                {
-                    type: "藏品出库单-交接表",
-                    name: "修复完成回库交接表",
-                    ext: ".pdf",
-                    size: "724kb",
-                    note: ""
-                }
-            ],
-            importantFiles: []
-        }
-    ];
-}
+import { collectionFileList, storageMovementDetail, storageMovementList } from "@/api/yewu/sumapi";
+import {
+    CONDITION_BIZ_TYPE_INBOUND,
+    CONDITION_BIZ_TYPE_OUTBOUND,
+    formatDialogDate,
+    normalizeFileRows,
+    normalizeMovementDetailRows,
+    TRANSFER_BIZ_TYPE_INBOUND,
+    TRANSFER_BIZ_TYPE_OUTBOUND
+} from "./storageMovement";
 
 function createDialogForm() {
     return {
+        id: null,
         number: "",
+        direction: "",
+        type: "",
         transferOrg: "",
         transferPerson: "",
         receiveDept: "",
@@ -395,8 +246,28 @@ function createDialogForm() {
         manager: "",
         reason: "",
         actionAt: "",
-        note: ""
+        remark: ""
     };
+}
+
+function normalizeArchiveRows(rows) {
+    return (rows || []).map((item) => ({
+        id: item.id,
+        number: item.recordNo || "",
+        direction: item.direction || "",
+        type: item.movementType || "",
+        transferOrg: item.transferOrg || "",
+        transferPerson: item.transferPerson || "",
+        receiveDept: item.receiveDept || "",
+        receiveOrg: item.receiveOrg || "",
+        receivePerson: item.receivePerson || "",
+        manager: item.manager || "",
+        reason: item.reason || "",
+        actionAt: formatDialogDate(item.actionTime),
+        remark: item.remarks || "",
+        status: item.approvalStatus || "新增",
+        details: normalizeMovementDetailRows(item.itemList || [])
+    }));
 }
 
 export default {
@@ -416,13 +287,16 @@ export default {
                 page: 1,
                 pageSize: 8
             },
-            rows: createArchiveRows(),
+            rows: [],
             dialogVisible: false,
             dialogForm: createDialogForm(),
             dialogDetails: [],
             dialogTransferFiles: [],
             dialogImportantFiles: []
         };
+    },
+    created() {
+        this.fetchList();
     },
     computed: {
         filteredRows() {
@@ -444,11 +318,49 @@ export default {
         pagedRows() {
             const start = (this.pagination.page - 1) * this.pagination.pageSize;
             return this.filteredRows.slice(start, start + this.pagination.pageSize);
+        },
+        dialogRecordNoLabel() {
+            return this.dialogForm.direction === "出库" ? "出库单号" : "入库单号";
+        },
+        dialogActionLabel() {
+            return this.dialogForm.direction === "出库" ? "出库时间" : "入库时间";
+        },
+        dialogReasonLabel() {
+            return this.dialogForm.direction === "出库" ? "出库原因" : "入库原因";
+        },
+        dialogDetailTitle() {
+            return this.dialogForm.direction === "出库" ? "出库单明细" : "入库单明细";
+        },
+        dialogDetailEmptyText() {
+            return this.dialogForm.direction === "出库" ? "暂无出库明细" : "暂无入库明细";
+        },
+        dialogTransferFileTitle() {
+            return this.dialogForm.direction === "出库" ? "藏品出库交接表" : "藏品入库交接表";
+        },
+        dialogConditionFileTitle() {
+            return this.dialogForm.direction === "出库" ? "重要藏品交接现状描述表" : "藏品现状描述表";
         }
     },
     methods: {
-        handleSearch() {
+        async fetchList() {
+            try {
+                const res = await storageMovementList({
+                    pageNum: 1,
+                    pageSize: 9999,
+                    recordNo: this.filters.number || undefined,
+                    direction: this.filters.direction || undefined,
+                    approvalStatus: this.filters.status || undefined,
+                    receiveOrg: this.filters.receiveOrg || undefined
+                });
+                this.rows = normalizeArchiveRows((res && res.rows) || []);
+            } catch (error) {
+                this.rows = [];
+                this.$message.error("出入库档案加载失败");
+            }
+        },
+        async handleSearch() {
             this.pagination.page = 1;
+            await this.fetchList();
         },
         handleSizeChange(val) {
             this.pagination.pageSize = val;
@@ -479,20 +391,55 @@ export default {
                 已归档: "success"
             }[status] || "info";
         },
-        openDialog(record) {
+        async openDialog(record) {
             this.dialogForm = Object.assign(createDialogForm(), record);
             this.dialogDetails = Array.isArray(record.details) ? record.details.map((item) => ({ ...item })) : [];
-            this.dialogTransferFiles = Array.isArray(record.transferFiles)
-                ? record.transferFiles.map((item) => ({ ...item }))
-                : [];
-            this.dialogImportantFiles = Array.isArray(record.importantFiles)
-                ? record.importantFiles.map((item) => ({ ...item }))
-                : [];
+            this.dialogTransferFiles = [];
+            this.dialogImportantFiles = [];
             this.dialogVisible = true;
+            if (record && record.id) {
+                await this.loadDetail(record.id);
+            }
+        },
+        async loadDetail(id) {
+            try {
+                const res = await storageMovementDetail({ id });
+                const row = normalizeArchiveRows([(res && res.data) || {}])[0] || createDialogForm();
+                this.dialogForm = Object.assign(createDialogForm(), row);
+                this.dialogDetails = Array.isArray(row.details) ? row.details.map((item) => ({ ...item })) : [];
+                await this.loadDialogFiles(id, row.direction);
+            } catch (error) {
+                this.$message.error("档案详情加载失败");
+            }
+        },
+        async loadDialogFiles(id, direction) {
+            if (!id) {
+                this.dialogTransferFiles = [];
+                this.dialogImportantFiles = [];
+                return;
+            }
+            const transferBizType = direction === "出库" ? TRANSFER_BIZ_TYPE_OUTBOUND : TRANSFER_BIZ_TYPE_INBOUND;
+            const conditionBizType = direction === "出库" ? CONDITION_BIZ_TYPE_OUTBOUND : CONDITION_BIZ_TYPE_INBOUND;
+            const transferTitle = direction === "出库" ? "藏品出库交接表" : "藏品入库交接表";
+            const conditionTitle = direction === "出库" ? "重要藏品交接现状描述表" : "藏品现状描述表";
+            try {
+                const [transferRes, conditionRes] = await Promise.all([
+                    collectionFileList({ bizType: transferBizType, bizId: id }),
+                    collectionFileList({ bizType: conditionBizType, bizId: id })
+                ]);
+                this.dialogTransferFiles = normalizeFileRows((transferRes && transferRes.data) || [], transferTitle);
+                this.dialogImportantFiles = normalizeFileRows((conditionRes && conditionRes.data) || [], conditionTitle);
+            } catch (error) {
+                this.dialogTransferFiles = [];
+                this.dialogImportantFiles = [];
+            }
         },
         handleFileAction(action, row) {
-            const actionText = action === "download" ? "下载" : "预览";
-            this.$message.success(`${actionText}文件：${row.name}`);
+            if (!row || !row.fileUrl) {
+                this.$message.warning("文件地址不存在");
+                return;
+            }
+            window.open(row.fileUrl, "_blank");
         }
     }
 };
