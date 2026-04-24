@@ -100,8 +100,23 @@
       :close-on-click-modal="false" append-to-body destroy-on-close class="review-editor-dialog"
       @closed="handleReviewDialogClosed">
       <call-page v-if="reviewDialogVisible" ref="callReview" :record-id="reviewDialogRecordId"
-        :record-no-value="reviewDialogRecordNo" mode="view" :show-header="false" :show-step-card="true"
+        :record-no-value="reviewDialogRecordNo" mode="view" :show-header="false" :show-step-card="false"
         :embedded="true" />
+
+      <el-card shadow="never" class="review-opinion-card">
+        <div slot="header" class="review-opinion-card__header">
+          <div class="review-opinion-card__title">审批意见</div>
+          <div class="review-opinion-card__meta">当前状态：{{ approvalLabel(reviewDialogStatus) || "--" }}</div>
+        </div>
+
+        <el-form ref="approvalFormRef" :model="approvalForm" :rules="approvalRules" label-width="90px"
+          class="review-opinion-form">
+          <el-form-item label="审批意见" prop="approvalRemark">
+            <el-input v-model.trim="approvalForm.approvalRemark" type="textarea" :rows="4" maxlength="300"
+              show-word-limit placeholder="请输入审批意见" />
+          </el-form-item>
+        </el-form>
+      </el-card>
 
       <span slot="footer" class="review-editor-dialog__footer">
         <el-button @click="reviewDialogVisible = false">关闭</el-button>
@@ -145,8 +160,15 @@ export default {
       reviewDialogTitle: "调用信息审核",
       reviewDialogRecordId: "",
       reviewDialogRecordNo: "",
+      reviewDialogStatus: "",
       reviewActionLoading: false,
-      reviewActionType: ""
+      reviewActionType: "",
+      approvalForm: {
+        approvalRemark: ""
+      },
+      approvalRules: {
+        approvalRemark: [{ required: true, message: "请输入审批意见", trigger: "blur" }]
+      }
     };
   },
   created() {
@@ -210,14 +232,21 @@ export default {
       this.reviewDialogTitle = "调用信息审核";
       this.reviewDialogRecordId = (record && record.id) || "";
       this.reviewDialogRecordNo = (record && record.recordNo) || "";
+      this.reviewDialogStatus = (record && record.approvalStatus) || "";
+      this.approvalForm.approvalRemark = "";
       this.reviewDialogVisible = true;
     },
     handleReviewDialogClosed() {
       this.reviewDialogTitle = "调用信息审核";
       this.reviewDialogRecordId = "";
       this.reviewDialogRecordNo = "";
+      this.reviewDialogStatus = "";
       this.reviewActionLoading = false;
       this.reviewActionType = "";
+      this.approvalForm.approvalRemark = "";
+      if (this.$refs.approvalFormRef) {
+        this.$refs.approvalFormRef.clearValidate();
+      }
     },
     getReviewPayload(nextStatus) {
       const child = this.$refs.callReview;
@@ -238,10 +267,20 @@ export default {
         reason: form.reason,
         remarks: form.remarks,
         selectedInventoryId: child.selectedListId,
-        approvalStatus: nextStatus
+        approvalStatus: nextStatus,
+        approvalRemark: this.approvalForm.approvalRemark
       };
     },
     async submitReview(nextStatus) {
+      const approvalFormRef = this.$refs.approvalFormRef;
+      if (approvalFormRef) {
+        try {
+          await approvalFormRef.validate();
+        } catch (error) {
+          return;
+        }
+      }
+
       const payload = this.getReviewPayload(nextStatus);
       if (!payload || !payload.id) {
         this.$message.warning("调用信息尚未加载完成，请稍后再试");
@@ -477,6 +516,56 @@ export default {
   overflow-y: auto;
 }
 
+.review-opinion-card {
+  margin-top: 2px;
+  border: 1px solid #d9e1ec;
+  border-radius: 10px;
+}
+
+.review-opinion-card /deep/ .el-card__header {
+  padding: 12px 16px;
+  background: #f8fbff;
+  border-bottom: 1px solid #dbe7f6;
+}
+
+.review-opinion-card /deep/ .el-card__body {
+  padding: 16px 18px 6px;
+}
+
+.review-opinion-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.review-opinion-card__title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #16396a;
+}
+
+.review-opinion-card__meta {
+  color: #6e86a6;
+  font-size: 13px;
+}
+
+.review-opinion-form /deep/ .el-form-item {
+  margin-bottom: 12px;
+}
+
+.review-opinion-form /deep/ .el-form-item__label {
+  color: #17365d;
+  font-weight: 600;
+}
+
+.review-opinion-form /deep/ .el-textarea__inner {
+  border-radius: 8px;
+  border-color: #d7e3f3;
+  min-height: 96px;
+  background: #fbfdff;
+}
+
 .review-editor-dialog__footer {
   display: flex;
   justify-content: flex-end;
@@ -519,6 +608,11 @@ export default {
 
   .review-header__actions {
     width: 100%;
+  }
+
+  .review-opinion-card__header {
+    flex-direction: column;
+    align-items: flex-start;
   }
 
   .review-header__actions .el-button {

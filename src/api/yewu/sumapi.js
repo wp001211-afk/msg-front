@@ -1,5 +1,5 @@
 import request from '@/utils/request'
-
+import { getToken } from "@/utils/auth";
 function buildPagedPostConfig(url, data) {
     const payload = data || {}
     const {
@@ -63,7 +63,7 @@ export function collectionDetail(data) {
     return request({
         url: '/collection/detail/queryDetail',
         method: 'post',
-        data:  data 
+        data: data
     })
 }
 
@@ -72,7 +72,7 @@ export function collectionDelete(data) {
     return request({
         url: '/collection/detail/delete',
         method: 'post',
-        data:  data 
+        data: data
     })
 }
 
@@ -600,6 +600,38 @@ export function personAccessSaveAttachments(data) {
 export function personAccessDelete(data) {
     return request({
         url: '/collection/personAccess/delete',
+        method: 'post',
+        data: data
+    })
+}
+
+
+// 上传文件
+export function uploadBookFile(data) {
+    return request({
+        url: '/collection/file/upload',
+        method: 'post',
+        data: data,
+        headers: {
+            'Content-Type': 'multipart/form-data',
+            'Authorization': "Bearer " + getToken(),
+        }
+    })
+}
+
+// 棰勮闄勪欢
+export function collectionFilePreview(id) {
+    return request({
+        url: `/collection/file/preview/file/${id}`,
+        method: 'get',
+        responseType: 'blob'
+    })
+}
+
+// 鍒犻櫎闄勪欢
+export function collectionFileDelete(data) {
+    return request({
+        url: '/collection/file/delete',
         method: 'post',
         data: data
     })

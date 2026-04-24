@@ -72,7 +72,7 @@
                     <el-col :span="6">
                         <el-form-item label-width="0">
                             <div class="query-actions">
-                                <el-button size="small"  >批量导入</el-button>
+                                <el-button size="small">批量导入</el-button>
                                 <el-button type="primary" size="small" icon="el-icon-plus"
                                     @click="openCreateModal">藏品新增</el-button>
                                 <!-- <el-button size="small" icon="el-icon-edit" @click="editSelected">修改</el-button>
@@ -136,16 +136,30 @@
                         {{ index + 1 }}
                     </div>
                     <div class="collection-result-item__thumb">
-                        <div class="thumb-preview thumb-preview--panel" :class="'thumb-preview--' + item.thumbTone">
+                        <el-image v-if="getCollectionImageUrl(item)" :src="getCollectionImageUrl(item)" fit="cover" lazy
+                            class="collection-result-item__image"
+                            @click.native.stop="openImagePreview(getCollectionImageUrl(item))">
+                            <div slot="placeholder" class="thumb-preview thumb-preview--panel"
+                                :class="'thumb-preview--' + item.thumbTone">
+                                <span>{{ item.thumbLabel }}</span>
+                            </div>
+                            <div slot="error" class="thumb-preview thumb-preview--panel"
+                                :class="'thumb-preview--' + item.thumbTone">
+                                <span>{{ item.thumbLabel }}</span>
+                            </div>
+                        </el-image>
+                        <div v-else class="thumb-preview thumb-preview--panel" :class="'thumb-preview--' + item.thumbTone">
                             <span>{{ item.thumbLabel }}</span>
                         </div>
-                        <div class="collection-result-item__thumb-note">暂未上传图片</div>
+                        <div class="collection-result-item__thumb-note">{{ getCollectionImageUrl(item) ? '点击图片可放大' : '暂未上传图片' }}</div>
                     </div>
                     <div class="collection-result-item__content">
                         <div class="collection-result-item__head">
                             <div class="collection-result-title">
-                                <a class="collection-code-link" @click="goDetail(item)">{{ item.displayCode }}<span
-                                        class="collection-code-link__note">(藏品总登记号)</span></a>
+                                <!-- <a class="collection-code-link" @click="goDetail(item)">{{ item.displayCode }}<span
+                                        class="collection-code-link__note">(藏品登记号)</span></a> -->
+                                <a class="collection-code-link">{{ item.displayCode }}<span
+                                        class="collection-code-link__note">(藏品登记号)</span></a>
                                 <a class="collection-name-link" @click="goDetail(item)">{{ item.name }}</a>
                                 <a class="collection-card-link" @click="goDetail(item)">链接藏品卡</a>
                             </div>
@@ -228,7 +242,7 @@
                             <div class="modal-section-title">基础信息</div>
                             <el-row :gutter="12">
                                 <el-col :span="12">
-                                    <el-form-item label="总登记号">
+                                    <el-form-item label="登记号">
                                         <el-input v-model="createForm.displayCode" placeholder="自动生成" disabled />
                                     </el-form-item>
                                 </el-col>
@@ -301,8 +315,7 @@
                                 <el-col :span="12">
                                     <el-form-item label='入藏日期'>
                                         <el-date-picker v-model="createForm.storageDate" type="date" placeholder="选择日期"
-                                            value-format="yyyy-MM-dd" :editable="false"
-                                           ></el-date-picker>
+                                            value-format="yyyy-MM-dd" :editable="false"></el-date-picker>
                                     </el-form-item>
                                 </el-col>
                                 <el-col :span="12">
@@ -340,10 +353,16 @@
                             <div class="modal-section-title">图像与库存信息</div>
 
                             <!-- 图片上传 -->
-                            <el-upload class="create-img-uploader" action="#" :show-file-list="false"
-                                :auto-upload="false" :on-change="handleImageChange" accept="image/*">
-                                <div v-if="createForm.previewImage" class="create-img-preview">
-                                    <img :src="createForm.previewImage" class="create-img-preview__img" />
+                            <el-upload ref="collectionImageUpload" class="create-img-uploader" :show-file-list="false"
+                                :http-request="uploadCollectionImage" :disabled="imageUploading" accept="image/*">
+                                <div v-if="createForm.previewImage" class="create-img-preview"
+                                    @click.stop="openImagePreview(createForm.previewImage)">
+                                    <el-image :src="normalizeUploadedImageUrl(createForm.previewImage)" fit="cover" lazy
+                                        class="create-img-preview__img-wrap">
+                                        <div slot="error" class="create-img-preview__fallback">
+                                            <i class="el-icon-picture-outline" />
+                                        </div>
+                                    </el-image>
                                     <div class="create-img-preview__mask"><i class="el-icon-zoom-in" /></div>
                                 </div>
                                 <div v-else class="create-img-placeholder"
@@ -355,7 +374,9 @@
                                     </div>
                                 </div>
                             </el-upload>
-
+                            <div v-if="createForm.previewImage" class="create-img-actions">
+                                <el-button type="text" size="mini" @click="triggerImageUpload">重新上传</el-button>
+                            </div>
                             <!-- 库存字段 -->
                             <el-row :gutter="8" class="modal-top-row">
                                 <!-- <el-col :span="12">
@@ -426,11 +447,16 @@
             </el-form>
             <div class="modal-bottom-spacer"></div>
         </el-dialog>
+        <el-dialog :visible.sync="imagePreviewVisible" append-to-body width="760px" custom-class="collection-image-preview-dialog">
+            <div class="collection-image-preview-dialog__body">
+                <img v-if="imagePreviewUrl" :src="imagePreviewUrl" class="collection-image-preview-dialog__image" />
+            </div>
+        </el-dialog>
     </div>
 </template>
 
 <script>
-import { collectionSave, collectionUpdate, collectionDetail, collectionList, collectionDelete } from '@/api/yewu/sumapi'
+import { collectionSave, collectionUpdate, collectionDetail, collectionList, collectionDelete, uploadBookFile } from '@/api/yewu/sumapi'
 import { collections } from "@/mock/data";
 
 
@@ -475,11 +501,15 @@ export default {
             sourceData: buildRows(collections),
             createForm: {},
             projects: [],
+            imageUploading: false,
+            imagePreviewVisible: false,
+            imagePreviewUrl: "",
             // ==================== 分页 ====================
             pageSize: 20,
             pageSizes: [20, 50, 100, 500],
             currentPage: 1,
             pageCount: 0,
+            recordid: null
         };
     },
 
@@ -487,6 +517,22 @@ export default {
         this.listQuery()
     },
     methods: {
+        // //下面是method写在里面的，  这里就是上传功能向后端发送上传请求，参数是一个二进制文件
+        // uploadBookFile(file) {
+        //     console.log(file.file, 151454)
+        //     // 创建formdata实例
+        //     let formData = new window.FormData();
+        //     // 将获取的文件通过append方法加入实例中
+        //     formData.append("file", file.file);
+        //     //发送axios请求
+        //     uploadBookFile(formData)
+        //         .then(res => {
+        //             console.log(res)
+        //             //拿到后端响应的文件名称反显到列表的form
+        //             this.createForm.previewImage = res.originalFilename
+        //         })
+        // },
+
         // ==================== 分页 ====================
         pageSizeChange(val) {
             this.pageSize = val;
@@ -515,13 +561,79 @@ export default {
             return { displayCode: "", name: "", categoryLevel1: sample.categoryLevel1 || undefined, categoryLevel2: sample.categoryLevel2 || "", categoryLevel3: sample.categoryLevel3 || "", creationYear: sample.creationYear || "", material: sample.material || "", size: sample.size || "", actualCount: sample.actualCount || 1, source: sample.source || undefined, collectionSource: sample.collectionSource || "", storageDate: sample.storageDate || "", registerNo: sample.registerNo || "", author: sample.author || "", technique: sample.technique || "", form: sample.form || "", subject: sample.subject || "", valueLevel: sample.valueLevel || undefined, storageStatus: sample.storageStatus || undefined, storageOrg: sample.storageOrg || "", platformOpen: sample.platformOpen || undefined, socialOpen: sample.socialOpen || undefined, thumbTone: sample.thumbTone || "gold", thumbLabel: sample.thumbLabel || "瓷", previewImage: null };
         },
         includes(source, keyword) { return !keyword || String(source || "").toLowerCase().indexOf(String(keyword).toLowerCase()) > -1; },
-
+        getUploadBizId() {
+            const bizId = this.createForm.displayCode;
+            return bizId === undefined || bizId === null ? "" : String(bizId).trim();
+        },
+        normalizeUploadedImageUrl(source) {
+            if (!source || typeof source !== "string") return "";
+            if (/^(https?:|data:|blob:)/.test(source)) return source;
+            if (source.indexOf(process.env.VUE_APP_BASE_API) === 0) return source;
+            if (source.charAt(0) === "/") return `${process.env.VUE_APP_BASE_API}${source}`;
+            return `${process.env.VUE_APP_BASE_API}/${source}`;
+        },
+        resolveUploadedImageUrl(response) {
+            const payload = response && response.data ? response.data : response;
+            if (typeof payload === "string") return this.normalizeUploadedImageUrl(payload);
+            const candidate = payload && (payload.url || payload.fileUrl || payload.previewImage || payload.src || payload.downloadUrl || payload.filePath);
+            return this.normalizeUploadedImageUrl(candidate);
+        },
+        getCollectionImageUrl(record) {
+            if (!record) return "";
+            return this.normalizeUploadedImageUrl(record.previewImage || record.imageUrl || record.fileUrl || record.url || record.pictureUrl);
+        },
+        openImagePreview(source) {
+            const imageUrl = this.normalizeUploadedImageUrl(source);
+            if (!imageUrl) return;
+            this.imagePreviewUrl = imageUrl;
+            this.imagePreviewVisible = true;
+        },
+        triggerImageUpload() {
+            const uploadRef = this.$refs.collectionImageUpload;
+            const uploadInput = uploadRef && uploadRef.$el ? uploadRef.$el.querySelector("input[type='file']") : null;
+            if (uploadInput) {
+                uploadInput.click();
+            }
+        },
+        setLocalPreviewImage(file) {
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                this.$set(this.createForm, "previewImage", event.target.result);
+            };
+            reader.readAsDataURL(file);
+        },
+        uploadCollectionImage(option) {
+            const rawFile = option && option.file;
+            if (!rawFile) return;
+            this.setLocalPreviewImage(rawFile);
+            const formData = new FormData();
+            formData.append("file", rawFile);
+            formData.append("bizType", "cpwh");
+            formData.append("bizId", this.recordid);
+            this.imageUploading = true;
+            uploadBookFile(formData).then((response) => {
+                const uploadedImageUrl = this.resolveUploadedImageUrl(response);
+                this.$set(this.createForm, "previewImage", uploadedImageUrl || response.data.fileUrl || this.createForm.previewImage);
+                this.$message.success("图片上传成功");
+                if (option && typeof option.onSuccess === "function") {
+                    option.onSuccess(response, rawFile);
+                }
+            }).catch((error) => {
+                this.$message.error("图片上传失败");
+                if (option && typeof option.onError === "function") {
+                    option.onError(error);
+                }
+            }).finally(() => {
+                this.imageUploading = false;
+            });
+        },
 
         toggleSelection(key, checked) { this.selectedRowKeys = checked ? Array.from(new Set([...this.selectedRowKeys, key])) : this.selectedRowKeys.filter((item) => item !== key); },
         resetFilters() { this.filters = createDefaultFilters(); this.currentPage = 1; this.selectedRowKeys = []; },
         selectedRecords() { return this.sourceData.filter((item) => this.selectedRowKeys.includes(item.recordKey)); },
-        openCreateModal() { this.createForm = this.buildCreateForm(); this.createModalVisible = true; },
-        closeCreateModal() { this.createModalVisible = false; },
+        openCreateModal() { this.createForm = this.buildCreateForm(); this.imageUploading = false; this.createModalVisible = true; },
+        closeCreateModal() { this.imageUploading = false; this.createModalVisible = false; },
         editSelected() {
             const target = this.selectedRecords()[0];
             if (!target) return this.$message.warning("请先选择一条藏品记录");
@@ -536,6 +648,7 @@ export default {
         },
         saveCreatedCollection() {
             if (!this.createForm.name) return this.$message.warning("请先填写藏品名称");
+            if (this.imageUploading) return this.$message.warning("图片上传中，请稍后保存");
             this.createModalVisible = false;
             if (this.createForm.displayCode == undefined | this.createForm.displayCode == null | this.createForm.displayCode == "") {
                 collectionSave(this.createForm).then(response => {
@@ -552,10 +665,14 @@ export default {
         },
         goDetail(record) {
             // this.$router.push({ path: "/collections/detail", query: { id: record.detailId } });
-
+            this.recordid = record.id
             collectionDetail({ id: record.id }).then(response => {
                 this.createModalVisible = true;
-                this.createForm = response.data
+                this.imageUploading = false;
+                this.createForm = {
+                    ...response.data,
+                    previewImage: this.getCollectionImageUrl(response.data) || null
+                }
             })
         },
         goDetele(record) {
@@ -584,11 +701,6 @@ export default {
                 .catch(() => { });
 
         },
-        handleImageChange(file) {
-            const reader = new FileReader();
-            reader.onload = (e) => { this.$set(this.createForm, 'previewImage', e.target.result); };
-            reader.readAsDataURL(file.raw);
-        }
     }
 };
 </script>
@@ -759,6 +871,27 @@ export default {
     height: 96px;
     border-radius: 8px;
     font-size: 18px
+}
+
+.collection-result-item__image {
+    width: 96px;
+    height: 96px;
+    border-radius: 8px;
+    overflow: hidden;
+    cursor: zoom-in;
+    display: block;
+    border: 1px solid rgba(201, 213, 227, .9)
+}
+
+.collection-result-item__image :deep(.el-image__inner) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform .25s ease
+}
+
+.collection-result-item__image:hover :deep(.el-image__inner) {
+    transform: scale(1.04)
 }
 
 .collection-result-item__thumb-note {
@@ -998,10 +1131,31 @@ export default {
     cursor: pointer
 }
 
-.create-img-preview__img {
+.create-img-preview__img,
+.create-img-preview__img-wrap {
+    width: 100%;
+    height: 100%;
+}
+
+.create-img-preview__img-wrap {
+    display: block
+}
+
+.create-img-preview__img-wrap :deep(.el-image__inner) {
     width: 100%;
     height: 100%;
     object-fit: cover
+}
+
+.create-img-preview__fallback {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(145deg, #edf2fa 0%, #d9e1ee 100%);
+    color: #8ea0b8;
+    font-size: 32px
 }
 
 .create-img-preview__mask {
@@ -1019,6 +1173,33 @@ export default {
 
 .create-img-preview:hover .create-img-preview__mask {
     opacity: 1
+}
+
+.create-img-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 8px
+}
+
+.collection-image-preview-dialog :deep(.el-dialog__body) {
+    padding: 16px
+}
+
+.collection-image-preview-dialog__body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 280px;
+    background: #f7f9fc;
+    border-radius: 10px;
+    overflow: hidden
+}
+
+.collection-image-preview-dialog__image {
+    max-width: 100%;
+    max-height: 72vh;
+    object-fit: contain;
+    display: block
 }
 
 /* el-form-item 底部 margin 缩小 */

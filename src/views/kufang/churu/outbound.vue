@@ -3,12 +3,7 @@
     <el-card class="outbound-filter-card" shadow="never">
       <el-form :inline="true" :model="filters" class="outbound-filter-form" @submit.native.prevent>
         <el-form-item label="单号">
-          <el-input
-            v-model.trim="filters.number"
-            clearable
-            placeholder="单号 / 关键字"
-            @keyup.enter.native="handleSearch"
-          />
+          <el-input v-model.trim="filters.number" clearable placeholder="单号 / 关键字" @keyup.enter.native="handleSearch" />
         </el-form-item>
 
         <el-form-item label="类型">
@@ -24,12 +19,7 @@
         </el-form-item>
 
         <el-form-item label="接收单位">
-          <el-input
-            v-model.trim="filters.receiveOrg"
-            clearable
-            placeholder="接收单位"
-            @keyup.enter.native="handleSearch"
-          />
+          <el-input v-model.trim="filters.receiveOrg" clearable placeholder="接收单位" @keyup.enter.native="handleSearch" />
         </el-form-item>
 
         <el-form-item class="outbound-filter-form__submit">
@@ -47,14 +37,9 @@
       </div>
 
       <div class="outbound-table-wrap">
-        <el-table
-          :data="pagedRows"
-          class="outbound-table"
-          style="height: calc(100vh - 352px)"
-          empty-text="暂无藏品出库记录"
-        >
+        <el-table :data="pagedRows" class="outbound-table" style="height: calc(100vh - 352px)" empty-text="暂无藏品出库记录">
           <el-table-column label="序号" type="index" align="center" fixed="left" />
-          <el-table-column prop="number" label="出库单号" min-width="140" show-overflow-tooltip />
+          <el-table-column prop="number" label="出库单号" width="160" show-overflow-tooltip />
 
           <el-table-column label="类型" width="100" align="center">
             <template slot-scope="scope">
@@ -67,7 +52,7 @@
           <el-table-column prop="transferOrg" label="移交单位" min-width="160" show-overflow-tooltip />
           <el-table-column prop="receiveOrg" label="接收单位" min-width="160" show-overflow-tooltip />
           <el-table-column prop="receivePerson" label="接收人" width="120" show-overflow-tooltip />
-          <el-table-column prop="reason" label="出库原因" min-width="180" show-overflow-tooltip />
+          <el-table-column prop="reason" label="出库原因" min-width="140" show-overflow-tooltip />
           <el-table-column prop="outDate" label="出库时间" width="110" align="center" />
           <el-table-column prop="inDate" label="预计入库时间" width="120" align="center" />
 
@@ -91,27 +76,14 @@
       </div>
 
       <div class="outbound-pagination">
-        <el-pagination
-          :current-page="pagination.page"
-          :page-size="pagination.pageSize"
-          :page-sizes="pageSizes"
-          :total="filteredRows.length"
-          background
-          layout="total, sizes, prev, pager, next, jumper"
-          @current-change="handlePageChange"
-          @size-change="handleSizeChange"
-        />
+        <el-pagination :current-page="pagination.page" :page-size="pagination.pageSize" :page-sizes="pageSizes"
+          :total="filteredRows.length" background layout="total, sizes, prev, pager, next, jumper"
+          @current-change="handlePageChange" @size-change="handleSizeChange" />
       </div>
     </el-card>
 
-    <el-dialog
-      :title="dialogTitle"
-      :visible.sync="dialogVisible"
-      width="1300px"
-      top="4vh"
-      :close-on-click-modal="false"
-      class="apply-dialog parent-dialog"
-    >
+    <el-dialog :title="dialogTitle" :visible.sync="dialogVisible" width="1300px" top="4vh" :close-on-click-modal="false"
+      class="apply-dialog parent-dialog">
       <div class="dialog-content">
         <div class="dialog-top-actions" v-if="dialogMode !== 'view'">
           <el-button type="primary" plain size="small" @click="callDialogVisible = true">调用出库</el-button>
@@ -160,13 +132,8 @@
             </el-col>
             <el-col :span="6">
               <el-form-item label="出库时间">
-                <el-date-picker
-                  v-model="dialogForm.outDate"
-                  type="date"
-                  value-format="yyyy-MM-dd"
-                  placeholder="请选择出库时间"
-                  style="width: 100%"
-                />
+                <el-date-picker v-model="dialogForm.outDate" type="date" value-format="yyyy-MM-dd" placeholder="请选择出库时间"
+                  style="width: 100%" />
               </el-form-item>
             </el-col>
           </el-row>
@@ -174,13 +141,8 @@
           <el-row :gutter="24">
             <el-col :span="6">
               <el-form-item label="预计入库时间">
-                <el-date-picker
-                  v-model="dialogForm.inDate"
-                  type="date"
-                  value-format="yyyy-MM-dd"
-                  placeholder="请选择预计入库时间"
-                  style="width: 100%"
-                />
+                <el-date-picker v-model="dialogForm.inDate" type="date" value-format="yyyy-MM-dd"
+                  placeholder="请选择预计入库时间" style="width: 100%" />
               </el-form-item>
             </el-col>
             <el-col :span="18">
@@ -219,58 +181,46 @@
 
         <div class="sub-table-toolbar upload-toolbar">
           <el-button size="mini" type="primary" plain icon="el-icon-printer">打印藏品出库交接表</el-button>
-          <el-upload
-            :action="uploadAction"
-            :headers="uploadHeaders"
-            :data="buildUploadData('transfer')"
-            :show-file-list="false"
-            :before-upload="beforeTransferUpload"
-            :on-success="handleTransferUploadSuccess"
-            :on-error="handleUploadError"
-            multiple
-          >
+          <el-upload :action="uploadAction" :headers="uploadHeaders" :data="buildUploadData('transfer')"
+            :show-file-list="false" :before-upload="beforeTransferUpload" :on-success="handleTransferUploadSuccess"
+            :on-error="handleUploadError" multiple>
             <el-button size="mini" type="primary" plain icon="el-icon-upload2">上传藏品出库交接表</el-button>
           </el-upload>
         </div>
         <el-table :data="dialogTransferFiles" size="small" empty-text="暂无数据">
           <el-table-column type="index" label="序" width="50" align="center" />
-          <el-table-column prop="type" label="类型说明" width="120" />
-          <el-table-column prop="name" label="文件名称" min-width="220" />
-          <el-table-column prop="ext" label="后缀名" width="80" align="center" />
-          <el-table-column prop="size" label="大小" width="80" align="center" />
-          <el-table-column prop="note" label="备注" min-width="100" />
-          <el-table-column label="操作" width="80" align="center">
+          <el-table-column prop="mimeType" label="类型说明" width="180" show-overflow-tooltip />
+          <el-table-column prop="fileName" label="文件名称" min-width="220" show-overflow-tooltip />
+          <el-table-column prop="fileSuffix" label="后缀名" width="100" align="center" />
+          <el-table-column prop="fileSize" label="大小" width="100" align="center" />
+          <el-table-column prop="remark" label="备注" min-width="120" show-overflow-tooltip />
+          <el-table-column label="操作" width="120" align="center">
             <template slot-scope="{ row }">
               <el-button type="text" size="mini" @click="handleDialogFileAction(row)">查看</el-button>
+              <el-button type="text" size="mini" class="danger-action" @click="handleDialogFileDelete(row)">删除</el-button>
             </template>
           </el-table-column>
         </el-table>
 
         <div class="sub-table-toolbar upload-toolbar mt-16">
           <el-button size="mini" type="primary" plain icon="el-icon-printer">打印重要藏品交接现状描述表</el-button>
-          <el-upload
-            :action="uploadAction"
-            :headers="uploadHeaders"
-            :data="buildUploadData('condition')"
-            :show-file-list="false"
-            :before-upload="beforeConditionUpload"
-            :on-success="handleConditionUploadSuccess"
-            :on-error="handleUploadError"
-            multiple
-          >
+          <el-upload :action="uploadAction" :headers="uploadHeaders" :data="buildUploadData('condition')"
+            :show-file-list="false" :before-upload="beforeConditionUpload" :on-success="handleConditionUploadSuccess"
+            :on-error="handleUploadError" multiple>
             <el-button size="mini" type="primary" plain icon="el-icon-upload2">上传重要藏品交接现状描述表</el-button>
           </el-upload>
         </div>
         <el-table :data="dialogImportantFiles" size="small" empty-text="暂无数据">
           <el-table-column type="index" label="序" width="50" align="center" />
-          <el-table-column prop="type" label="类型说明" width="120" />
-          <el-table-column prop="name" label="文件名称" min-width="220" />
-          <el-table-column prop="ext" label="后缀名" width="80" align="center" />
-          <el-table-column prop="size" label="大小" width="80" align="center" />
-          <el-table-column prop="note" label="备注" min-width="100" />
-          <el-table-column label="操作" width="80" align="center">
+          <el-table-column prop="mimeType" label="类型说明" width="180" show-overflow-tooltip />
+          <el-table-column prop="fileName" label="文件名称" min-width="220" show-overflow-tooltip />
+          <el-table-column prop="fileSuffix" label="后缀名" width="100" align="center" />
+          <el-table-column prop="fileSize" label="大小" width="100" align="center" />
+          <el-table-column prop="remark" label="备注" min-width="120" show-overflow-tooltip />
+          <el-table-column label="操作" width="120" align="center">
             <template slot-scope="{ row }">
               <el-button type="text" size="mini" @click="handleDialogFileAction(row)">查看</el-button>
+              <el-button type="text" size="mini" class="danger-action" @click="handleDialogFileDelete(row)">删除</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -282,15 +232,8 @@
       </div>
     </el-dialog>
 
-    <el-dialog
-      title="藏品调用单"
-      :visible.sync="callDialogVisible"
-      width="1200px"
-      append-to-body
-      class="nested-dialog"
-      @open="handleCallDialogOpen"
-      @closed="handleCallDialogClosed"
-    >
+    <el-dialog title="藏品调用单" :visible.sync="callDialogVisible" width="1200px" append-to-body class="nested-dialog"
+      @open="handleCallDialogOpen" @closed="handleCallDialogClosed">
       <div class="nested-dialog-filters">
         <el-input v-model.trim="callFilters.number" placeholder="请输入关键字" size="small" style="width: 150px">
           <template slot="prepend">单号</template>
@@ -308,15 +251,8 @@
         <el-button type="primary" size="small" plain @click="handleCallSearch">查询</el-button>
       </div>
 
-      <el-table
-        ref="callMasterTable"
-        v-loading="callListLoading"
-        :data="filteredCallMaster"
-        size="small"
-        highlight-current-row
-        style="margin-bottom: 10px"
-        @current-change="handleCurrentCallChange"
-      >
+      <el-table ref="callMasterTable" v-loading="callListLoading" :data="filteredCallMaster" size="small"
+        highlight-current-row style="margin-bottom: 10px" @current-change="handleCurrentCallChange">
         <el-table-column type="index" label="序" width="50" align="center" />
         <el-table-column prop="number" label="单号" width="160" />
         <el-table-column prop="inOut" label="馆内/外" width="80" />
@@ -337,12 +273,7 @@
       </el-table>
 
       <div class="splitter-title"><i class="el-icon-document"></i> 清单详情</div>
-      <el-table
-        v-loading="callDetailLoading"
-        :data="callDetailRows"
-        size="small"
-        empty-text="请先点击上方调用单行查看清单详情"
-      >
+      <el-table v-loading="callDetailLoading" :data="callDetailRows" size="small" empty-text="请先点击上方调用单行查看清单详情">
         <el-table-column type="index" label="序" width="50" align="center" />
         <el-table-column prop="name" label="藏品名称" min-width="120" />
         <el-table-column prop="category1" label="类别一级" width="90" />
@@ -371,20 +302,10 @@
       </div>
     </el-dialog>
 
-    <el-dialog
-      title="藏品修复单"
-      :visible.sync="restorationDialogVisible"
-      width="1200px"
-      append-to-body
-      class="nested-dialog"
-    >
+    <el-dialog title="藏品修复单" :visible.sync="restorationDialogVisible" width="1200px" append-to-body
+      class="nested-dialog">
       <div class="nested-dialog-filters">
-        <el-input
-          v-model.trim="restorationFilters.number"
-          placeholder="请输入关键字"
-          size="small"
-          style="width: 160px"
-        >
+        <el-input v-model.trim="restorationFilters.number" placeholder="请输入关键字" size="small" style="width: 160px">
           <template slot="prepend">单号</template>
         </el-input>
         <div class="filter-group">
@@ -394,19 +315,14 @@
             <el-option label="张颖儿" value="张颖儿" />
           </el-select>
         </div>
-        <el-button type="primary" size="small" plain>查询</el-button>
+        <el-button type="primary" size="small" plain @click="handleRestorationSearch">查询</el-button>
       </div>
 
-      <el-table
-        :data="filteredRestorationMaster"
-        size="small"
-        highlight-current-row
-        style="margin-bottom: 10px"
-        @current-change="val => (restMasterSelected = val)"
-      >
+      <el-table ref="restorationMasterTable" v-loading="restorationListLoading" :data="filteredRestorationMaster"
+        size="small" highlight-current-row style="margin-bottom: 10px" @current-change="handleCurrentRestorationChange">
         <el-table-column type="index" label="序" width="50" align="center" />
         <el-table-column prop="projectName" label="项目名称" min-width="140" />
-        <el-table-column prop="projectCode" label="项目编号" width="120" />
+        <el-table-column prop="projectCode" label="单号" width="160" />
         <el-table-column prop="applicant" label="项目申请人" width="100" />
         <el-table-column prop="name" label="藏品名称" min-width="120" />
         <el-table-column prop="code" label="藏品编号" width="100" />
@@ -420,13 +336,15 @@
       </el-table>
 
       <div class="splitter-title"><i class="el-icon-picture-outline"></i> 藏品详情</div>
-      <el-table :data="restorationDetailRows" size="small" empty-text="暂无数据">
+      <el-table v-loading="restorationDetailLoading" :data="restorationDetailRows" size="small"
+        empty-text="请先点击上方修复单行查看图片信息">
         <el-table-column type="index" label="序" width="50" align="center" />
         <el-table-column prop="position" label="图片位置" min-width="150" align="center" />
         <el-table-column prop="code" label="图片编号" min-width="150" align="center" />
         <el-table-column label="图片" min-width="150" align="center">
-          <template>
-            <div class="mock-img-box mock-img-box--blue"></div>
+          <template slot-scope="{ row }">
+            <img v-if="row.fileUrl" :src="row.fileUrl" class="restoration-detail-image" />
+            <div v-else class="mock-img-box mock-img-box--blue"></div>
           </template>
         </el-table-column>
       </el-table>
@@ -444,7 +362,11 @@ import {
   collectionCallDetail,
   collectionCallList,
   collectionFileList,
+  collectionFilePreview,
+  collectionFileDelete,
   inventoryDetail,
+  restorationApplyDetail,
+  restorationApplyList,
   storageMovementDelete,
   storageMovementDetail,
   storageMovementList,
@@ -453,7 +375,6 @@ import {
 } from "@/api/yewu/sumapi";
 import {
   buildOutboundPayload,
-  CONDITION_BIZ_TYPE_OUTBOUND,
   createOutboundDialogForm,
   formatDialogDate,
   mapCallInventoryToOutboundDetail,
@@ -462,9 +383,41 @@ import {
   normalizeFileRows,
   normalizeInventoryDetailRows,
   normalizeMovementDetailRows,
-  normalizeMovementRows,
-  TRANSFER_BIZ_TYPE_OUTBOUND
+  normalizeMovementRows
 } from "./storageMovement";
+import { normalizeRestorationImageRows, normalizeRestorationRows } from "../xiufu/restorationApply";
+
+const OUTBOUND_TRANSFER_ATTACHMENT_BIZ_TYPE = "cpckjj";
+const OUTBOUND_IMPORTANT_ATTACHMENT_BIZ_TYPE = "cpzyjj";
+const OUTBOUND_IMPORTANT_ATTACHMENT_QUERY_BIZ_TYPE = "cpzzjj";
+const TRANSFER_BIZ_TYPE_OUTBOUND = OUTBOUND_TRANSFER_ATTACHMENT_BIZ_TYPE;
+const CONDITION_BIZ_TYPE_OUTBOUND = OUTBOUND_IMPORTANT_ATTACHMENT_QUERY_BIZ_TYPE;
+
+function normalizeRestorationMasterRows(rows) {
+  return normalizeRestorationRows(rows)
+    .filter((item) => item.direction === "出库")
+    .map((item) => ({
+      ...item,
+      projectCode: item.number || item.recordNo || "",
+      quantity: item.quantity || 1
+    }));
+}
+
+function mapRestorationToOutboundDetail(row, previewImage) {
+  return {
+    collectionDetailId: row.collectionDetailId || row.id || null,
+    name: row.name || "",
+    year: row.creationYear || row.year || "",
+    size: row.size || "",
+    quantity: row.quantity || row.actualCount || 1,
+    code: row.code || "",
+    form: row.form || "",
+    hasImg: Boolean(previewImage || row.previewImage),
+    previewImage: previewImage || row.previewImage || "",
+    statusNote: "",
+    storageArea: ""
+  };
+}
 
 export default {
   name: "StorageOutbound",
@@ -510,27 +463,17 @@ export default {
       callDetailCacheMap: {},
       callInventoryDetailCacheMap: {},
       restorationDialogVisible: false,
+      restorationListLoading: false,
+      restorationDetailLoading: false,
       restMasterSelected: null,
+      restorationSelectedDetailData: null,
       restorationFilters: {
         number: "",
         manager: ""
       },
-      mockRestorationMaster: [
-        {
-          projectName: "纸本文物修复二期",
-          projectCode: "XF-2026-003",
-          applicant: "李明",
-          name: "清代书法卷轴",
-          code: "S-5510",
-          category1: "书法",
-          category2: "明清卷轴",
-          category3: "",
-          material: "纸本",
-          size: "100 x 50",
-          form: "立轴",
-          reason: "受潮发霉"
-        }
-      ]
+      restorationRows: [],
+      restorationDetailRows: [],
+      restorationDetailCacheMap: {}
     };
   },
   created() {
@@ -544,11 +487,12 @@ export default {
         this.handleCallDialogClosed();
       }
     },
-    callMasterSelected(row) {
-      if (!this.callDialogVisible) {
-        return;
+    restorationDialogVisible(val) {
+      if (val) {
+        this.handleRestorationDialogOpen();
+      } else {
+        this.handleRestorationDialogClosed();
       }
-      this.handleCurrentCallChange(row);
     }
   },
   computed: {
@@ -586,30 +530,20 @@ export default {
       });
     },
     filteredRestorationMaster() {
-      return this.mockRestorationMaster.filter((row) => {
+      return this.restorationRows.filter((row) => {
         const matchNumber =
           !this.restorationFilters.number ||
-          [row.projectCode, row.projectName, row.code].some((item) =>
+          [row.projectCode, row.projectName, row.code, row.number].some((item) =>
             String(item || "").includes(this.restorationFilters.number)
           );
         const matchManager =
           !this.restorationFilters.manager ||
           this.restorationFilters.manager === "本人" ||
-          this.restorationFilters.manager === "张颖儿";
+          [row.applicant, row.manager].some((item) =>
+            String(item || "").includes(this.restorationFilters.manager)
+          );
         return matchNumber && matchManager;
       });
-    },
-    restorationDetailRows() {
-      const source = this.restMasterSelected || this.mockRestorationMaster[0];
-      if (!source) {
-        return [];
-      }
-      return [
-        {
-          position: "正面",
-          code: source.code + "-001"
-        }
-      ];
     }
   },
   methods: {
@@ -673,13 +607,24 @@ export default {
         archived: "success"
       }[status] || "info";
     },
-    getFileBizType(category) {
-      return category === "condition" ? CONDITION_BIZ_TYPE_OUTBOUND : TRANSFER_BIZ_TYPE_OUTBOUND;
+    getDialogFileBizId() {
+      return String(this.dialogForm.number || "").trim();
+    },
+    getUploadFileBizType(category) {
+      return category === "condition"
+        ? OUTBOUND_IMPORTANT_ATTACHMENT_BIZ_TYPE
+        : OUTBOUND_TRANSFER_ATTACHMENT_BIZ_TYPE;
+    },
+    getQueryFileBizType(category) {
+      return category === "condition"
+        ? OUTBOUND_IMPORTANT_ATTACHMENT_QUERY_BIZ_TYPE
+        : OUTBOUND_TRANSFER_ATTACHMENT_BIZ_TYPE;
     },
     buildUploadData(category) {
+      const bizValue = this.getDialogFileBizId();
       return {
-        bizType: this.getFileBizType(category),
-        bizId: this.dialogForm.id || ""
+        bizType: this.getUploadFileBizType(category),
+        bizld: bizValue
       };
     },
     beforeTransferUpload() {
@@ -712,14 +657,41 @@ export default {
     handleUploadError() {
       this.$message.error("附件上传失败");
     },
-    handleDialogFileAction(row) {
-      if (!row || !row.fileUrl) {
-        this.$message.warning("文件地址不存在");
+    async handleDialogFileAction(row) {
+      if (!row || !row.id) {
+        this.$message.warning("附件信息不存在");
         return;
       }
-      window.open(row.fileUrl, "_blank");
+      try {
+        const blob = await collectionFilePreview(row.id);
+        const previewUrl = window.URL.createObjectURL(blob);
+        window.open(previewUrl, "_blank");
+        window.setTimeout(() => window.URL.revokeObjectURL(previewUrl), 1000 * 60);
+      } catch (error) {
+        this.$message.error("附件预览失败");
+      }
     },
-    openCreateDialog() {
+    async handleDialogFileDelete(row) {
+      if (!row || !row.id) {
+        this.$message.warning("附件信息不存在");
+        return;
+      }
+      try {
+        await this.$confirm("确定删除当前附件吗？", "提示", {
+          confirmButtonText: "确定",
+          cancelButtonText: "取消",
+          type: "warning"
+        });
+        await collectionFileDelete({ fileIds: [row.id] });
+        this.$message.success("附件删除成功");
+        await this.loadDialogFiles(this.getDialogFileBizId());
+      } catch (error) {
+        if (error !== "cancel" && error !== "close") {
+          this.$message.error("附件删除失败");
+        }
+      }
+    },
+    async openCreateDialog() {
       this.dialogMode = "create";
       this.dialogTitle = "出库申请";
       this.dialogForm = createOutboundDialogForm();
@@ -731,6 +703,7 @@ export default {
       this.callDetailRows = [];
       this.restMasterSelected = null;
       this.dialogVisible = true;
+      await this.loadDialogFiles("");
     },
     async openViewDialog(record) {
       this.dialogMode = "edit";
@@ -760,11 +733,11 @@ export default {
       }
     },
     async loadDialogFiles(id) {
-      if (!id) {
-        this.dialogTransferFiles = [];
-        this.dialogImportantFiles = [];
-        return;
-      }
+      // if (!id) {
+      //   this.dialogTransferFiles = [];
+      //   this.dialogImportantFiles = [];
+      //   return;
+      // }
       try {
         const [transferRes, conditionRes] = await Promise.all([
           collectionFileList({ bizType: TRANSFER_BIZ_TYPE_OUTBOUND, bizId: id }),
@@ -787,7 +760,7 @@ export default {
         await storageMovementDelete({ id: record.id });
         this.$message.success("删除成功");
         await this.fetchList();
-      } catch (error) {}
+      } catch (error) { }
     },
     async handleSave() {
       const payload = buildOutboundPayload(this.dialogForm, this.dialogDetails);
@@ -803,7 +776,79 @@ export default {
         await this.loadDialogFiles(data.id || this.dialogForm.id);
         this.$message.success("保存成功");
         await this.fetchList();
-      } catch (error) {}
+      } catch (error) { }
+    },
+    buildUploadData(category) {
+      const bizValue = this.getDialogFileBizId();
+      return {
+        bizType: this.getUploadFileBizType(category),
+        bizld: bizValue,
+        bizId: bizValue
+      };
+    },
+    beforeTransferUpload() {
+      return this.beforeFileUpload();
+    },
+    beforeConditionUpload() {
+      return this.beforeFileUpload();
+    },
+    beforeFileUpload() {
+      return true;
+    },
+    async handleFileUploadSuccess(res) {
+      if (!res || res.code !== 200) {
+        this.$message.error((res && res.msg) || "上传失败");
+        return;
+      }
+      this.$message.success("上传成功");
+      await this.loadDialogFiles(this.getDialogFileBizId());
+    },
+    async loadMovementDetail(id) {
+      try {
+        const res = await storageMovementDetail({ id });
+        const data = (res && res.data) || {};
+        this.dialogForm = mapMovementToOutboundForm(data);
+        this.dialogDetails = normalizeMovementDetailRows(data.itemList || []);
+        await this.loadDialogFiles(this.dialogForm.number);
+      } catch (error) {
+        this.$message.error("出库详情加载失败");
+      }
+    },
+    async loadDialogFiles(recordNo) {
+      const bizValue = recordNo === undefined || recordNo === null ? "" : String(recordNo).trim();
+      try {
+        const [transferRes, conditionRes] = await Promise.all([
+          collectionFileList({
+            bizType: this.getQueryFileBizType("transfer"),
+            bizld: bizValue
+          }),
+          collectionFileList({
+            bizType: this.getQueryFileBizType("condition"),
+            bizld: bizValue
+          })
+        ]);
+        this.dialogTransferFiles = normalizeFileRows((transferRes && transferRes.data) || [], "藏品出库单-交接表");
+        this.dialogImportantFiles = normalizeFileRows((conditionRes && conditionRes.data) || [], "重要藏品交接现状描述表");
+      } catch (error) {
+        this.dialogTransferFiles = [];
+        this.dialogImportantFiles = [];
+      }
+    },
+    async handleSave() {
+      const payload = buildOutboundPayload(this.dialogForm, this.dialogDetails);
+      try {
+        const res = this.dialogForm.id
+          ? await storageMovementUpdate(payload)
+          : await storageMovementSave(payload);
+        const data = (res && res.data) || {};
+        this.dialogMode = "edit";
+        this.dialogTitle = "查看/修改出库申请";
+        this.dialogForm = mapMovementToOutboundForm(data);
+        this.dialogDetails = normalizeMovementDetailRows(data.itemList || []);
+        await this.loadDialogFiles(this.dialogForm.number || data.recordNo || data.number || "");
+        this.$message.success("保存成功");
+        await this.fetchList();
+      } catch (error) { }
     },
     getCallRecordKey(row) {
       return String((row && (row.id || row.recordNo || row.number)) || "");
@@ -871,6 +916,7 @@ export default {
       return rows.map((item) => ({ ...item }));
     },
     async handleCurrentCallChange(row) {
+      this.callMasterSelected = row || null;
       if (!row) {
         this.callSelectedDetailData = null;
         this.callDetailRows = [];
@@ -899,6 +945,7 @@ export default {
         this.callSelectedDetailData = { ...data };
         this.callDetailRows = detailRows.map((item) => ({ ...item }));
       } catch (error) {
+        this.callMasterSelected = null;
         this.callSelectedDetailData = null;
         this.callDetailRows = [];
         this.$message.error("调用详情加载失败");
@@ -939,38 +986,121 @@ export default {
       this.$message.success("调用单内容已关联");
       this.callDialogVisible = false;
     },
-    confirmRestoration() {
+    async fetchRestorationMasterList() {
+      this.restorationListLoading = true;
+      try {
+        const res = await restorationApplyList({
+          pageNum: 1,
+          pageSize: 9999,
+          direction: "出库"
+        });
+        this.restorationRows = normalizeRestorationMasterRows((res && res.rows) || []);
+      } catch (error) {
+        this.restorationRows = [];
+        this.$message.error("修复申请列表加载失败");
+      } finally {
+        this.restorationListLoading = false;
+      }
+    },
+    async handleRestorationDialogOpen() {
+      this.restorationFilters = {
+        number: "",
+        manager: ""
+      };
+      this.restMasterSelected = null;
+      this.restorationSelectedDetailData = null;
+      this.restorationDetailRows = [];
+      this.restorationDetailCacheMap = {};
+      await this.fetchRestorationMasterList();
+    },
+    handleRestorationDialogClosed() {
+      this.restMasterSelected = null;
+      this.restorationSelectedDetailData = null;
+      this.restorationDetailRows = [];
+      this.restorationDetailLoading = false;
+      if (this.$refs.restorationMasterTable) {
+        this.$refs.restorationMasterTable.setCurrentRow();
+      }
+    },
+    handleRestorationSearch() {
+      const selectedKey = this.getCallRecordKey(this.restMasterSelected);
+      const exists = this.filteredRestorationMaster.some((item) => this.getCallRecordKey(item) === selectedKey);
+      if (!exists) {
+        this.restMasterSelected = null;
+        this.restorationSelectedDetailData = null;
+        this.restorationDetailRows = [];
+        if (this.$refs.restorationMasterTable) {
+          this.$refs.restorationMasterTable.setCurrentRow();
+        }
+      }
+    },
+    async handleCurrentRestorationChange(row) {
+      this.restMasterSelected = row || null;
+      if (!row) {
+        this.restorationSelectedDetailData = null;
+        this.restorationDetailRows = [];
+        return;
+      }
+
+      const cacheKey = this.getCallRecordKey(row);
+      const cached = this.restorationDetailCacheMap[cacheKey];
+      if (cached) {
+        this.restorationSelectedDetailData = { ...cached.formData };
+        this.restorationDetailRows = cached.detailRows.map((item) => ({ ...item }));
+        return;
+      }
+
+      this.restorationDetailLoading = true;
+      try {
+        const res = await restorationApplyDetail({ id: row.id });
+        const rawData = (res && res.data) || {};
+        const formData = normalizeRestorationMasterRows([rawData])[0] || {
+          ...row,
+          imageList: rawData.imageList || []
+        };
+        const detailRows = normalizeRestorationImageRows(rawData.imageList || []);
+        this.$set(this.restorationDetailCacheMap, cacheKey, {
+          formData: { ...formData },
+          detailRows: detailRows.map((item) => ({ ...item }))
+        });
+        this.restorationSelectedDetailData = { ...formData };
+        this.restorationDetailRows = detailRows.map((item) => ({ ...item }));
+      } catch (error) {
+        this.restMasterSelected = null;
+        this.restorationSelectedDetailData = null;
+        this.restorationDetailRows = [];
+        this.$message.error("修复申请详情加载失败");
+      } finally {
+        this.restorationDetailLoading = false;
+      }
+    },
+    async confirmRestoration() {
       const item = this.restMasterSelected || this.filteredRestorationMaster[0];
       if (!item) {
         this.$message.warning("请选择一条修复单");
         return;
       }
+
+      if (!this.restorationSelectedDetailData || !this.restorationDetailRows.length) {
+        await this.handleCurrentRestorationChange(item);
+      }
+
+      const detailData = this.restorationSelectedDetailData || item;
+      const previewImage =
+        (this.restorationDetailRows[0] && this.restorationDetailRows[0].fileUrl) || detailData.previewImage || "";
+
       this.dialogForm.type = "修复";
       this.dialogForm.transferOrg = "浙江美术馆";
-      this.dialogForm.transferPerson = "张颖儿";
+      this.dialogForm.transferPerson = detailData.manager || item.manager || this.dialogForm.transferPerson || "";
       this.dialogForm.receiveDept = "修复部";
       this.dialogForm.receiveOrg = "馆内修复工作室";
-      this.dialogForm.receivePerson = item.applicant;
-      this.dialogForm.reason = item.reason;
+      this.dialogForm.receivePerson = detailData.applicant || item.applicant || "";
+      this.dialogForm.reason = detailData.reason || item.reason || "";
       this.dialogForm.relatedCallId = null;
       this.dialogForm.relatedCallNo = "";
       this.dialogForm.selectedInventoryId = null;
       this.dialogForm.selectedInventoryName = "";
-      this.dialogDetails = [
-        {
-          collectionDetailId: null,
-          name: item.name,
-          year: "未知",
-          size: item.size,
-          quantity: 1,
-          code: item.code,
-          form: item.form,
-          hasImg: true,
-          previewImage: "",
-          statusNote: "",
-          storageArea: ""
-        }
-      ];
+      this.dialogDetails = [mapRestorationToOutboundDetail(detailData, previewImage)];
       this.$message.success("修复单内容已关联");
       this.restorationDialogVisible = false;
     }
@@ -1126,8 +1256,23 @@ export default {
   border-color: #91d5ff;
 }
 
+.restoration-detail-image {
+  width: 56px;
+  height: 56px;
+  border-radius: 4px;
+  object-fit: cover;
+  border: 1px solid #d9e1ec;
+  display: block;
+  margin: 0 auto;
+  background: #f8fafc;
+}
+
 .dialog-footer {
   text-align: right;
+}
+
+.danger-action {
+  color: #f56c6c;
 }
 
 .nested-dialog-filters {

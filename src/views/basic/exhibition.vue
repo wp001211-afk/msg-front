@@ -1,33 +1,5 @@
 <template>
-    <div class="system-page exhibition-page compact-list-page">
-        <a-card :bordered="false" class="system-filter-card exhibition-filter-card">
-            <div class="exhibition-filter-shell">
-                <div class="exhibition-filter-fields">
-                    <div class="field-block field-block--inline">
-                        <label>展厅类型</label>
-                        <a-select v-model="filters.hallType" allow-clear placeholder="展厅类型" style="width: 200px">
-                            <a-select-option v-for="item in hallTypes" :key="item" :value="item">{{ item
-                                }}</a-select-option>
-                        </a-select>
-                    </div>
-                    <div class="field-block field-block--inline">
-                        <label>监测状态</label>
-                        <a-select v-model="filters.monitorStatus" allow-clear placeholder="监测状态" style="width: 200px">
-                            <a-select-option v-for="item in monitorStatusList" :key="item" :value="item">{{ item
-                                }}</a-select-option>
-                        </a-select>
-                    </div>
-                </div>
-
-                <div class="filter-actions exhibition-filter-actions">
-                    <a-button type="primary" class="amber-action" @click="handleSearch">查询</a-button>
-                    <a-button @click="resetFilters">重置</a-button>
-                    <a-button type="primary" class="amber-action" icon="plus" @click="openDialog()">新增</a-button>
-                </div>
-            </div>
-        </a-card>
-
-        <!-- 统计行 -->
+    <div class="exhibition-page">
         <div class="stat-row">
             <span>监测点位总数: {{ totalCount }}</span>
             <span>报警: {{ alarmCount }}</span>
@@ -36,132 +8,272 @@
             <span>数据异常: {{ errorCount }}</span>
         </div>
 
-        <a-card :bordered="false" class="system-table-card exhibition-table-card">
-            <a-table :data-source="filteredRecords" :columns="columns" :pagination="pagination" row-key="id"
-                :locale="{ emptyText: '非常抱歉~没有符合条件的数据' }">
-                <template slot="indexCell" slot-scope="text, record, index">
-                    {{ index + 1 }}
-                </template>
-                <template slot="actionCell" slot-scope="text, record">
-                    <a class="action-link" @click="openDialog(record)">编辑</a>
-                    <a class="action-link action-link--danger" @click="removeRecord(record.id)">删除</a>
-                </template>
-            </a-table>
-        </a-card>
+        <el-card shadow="never" class="exhibition-filter-card">
+            <el-form :model="filters" class="exhibition-filter-form" label-width="84px" @submit.native.prevent>
+                <el-row :gutter="18" type="flex" align="middle" class="exhibition-filter-row">
+                    <el-col :xl="5" :lg="6" :md="8" :sm="12" :xs="24">
+                        <el-form-item label="展厅类型">
+                            <el-select v-model="filters.hallType" clearable placeholder="展厅类型" class="full-width">
+                                <el-option v-for="item in hallTypes" :key="item" :label="item" :value="item" />
+                            </el-select>
+                        </el-form-item>
+                    </el-col>
 
-        <!-- 新增/编辑弹框 -->
-        <a-modal :visible="dialogVisible" :title="editingId ? '编辑' : '新增'" :width="1320" :footer="null"
-            :destroyOnClose="false" centered class="exhibition-modal" @cancel="closeDialog">
+                    <el-col :xl="5" :lg="6" :md="8" :sm="12" :xs="24">
+                        <el-form-item label="监测状态">
+                            <el-select
+                                v-model="filters.monitorStatus"
+                                clearable
+                                placeholder="监测状态"
+                                class="full-width"
+                            >
+                                <el-option
+                                    v-for="item in monitorStatusList"
+                                    :key="item"
+                                    :label="item"
+                                    :value="item"
+                                />
+                            </el-select>
+                        </el-form-item>
+                    </el-col>
+
+                    <el-col :xl="14" :lg="12" :md="8" :sm="24" :xs="24" class="exhibition-filter-actions-col">
+                        <div class="exhibition-filter-actions">
+                            <el-button type="primary" class="amber-action" @click="handleSearch">查询</el-button>
+                            <el-button @click="resetFilters">重置</el-button>
+                            <el-button type="primary" class="amber-action" icon="el-icon-plus" @click="openDialog()">
+                                新增
+                            </el-button>
+                        </div>
+                    </el-col>
+                </el-row>
+            </el-form>
+        </el-card>
+
+        <el-card shadow="never" class="exhibition-table-card">
+            <div class="exhibition-table-wrap">
+                <el-table
+                    :data="records"
+                    row-key="id"
+                    class="exhibition-table"
+                    style="height: calc(100vh - 344px)"
+                    empty-text="暂无符合条件的数据"
+                >
+                    <el-table-column prop="hallCode" label="编号" min-width="120" sortable />
+                    <el-table-column prop="hallName" label="展厅名称" min-width="180" sortable show-overflow-tooltip />
+                    <el-table-column prop="hallType" label="展厅类型" min-width="160" show-overflow-tooltip />
+                    <el-table-column prop="location" label="展厅所在位置" min-width="160" show-overflow-tooltip />
+                    <el-table-column prop="monitorStatus" label="监测状态" min-width="120" />
+                    <el-table-column prop="monitorData" label="实时监测数据" min-width="320" show-overflow-tooltip />
+                    <el-table-column label="操作" width="140" align="center">
+                        <template slot-scope="scope">
+                            <div class="table-actions">
+                                <el-button type="text" class="action-link" @click="openDialog(scope.row)">编辑</el-button>
+                                <el-button
+                                    type="text"
+                                    class="action-link action-link--danger"
+                                    @click="removeRecord(scope.row.id)"
+                                >
+                                    删除
+                                </el-button>
+                            </div>
+                        </template>
+                    </el-table-column>
+                </el-table>
+            </div>
+
+            <div class="exhibition-pagination">
+                <el-pagination
+                    :current-page="currentPage"
+                    :page-size="pageSize"
+                    :page-sizes="pageSizes"
+                    :total="pageCount"
+                    background
+                    layout="total, prev, pager, next, sizes"
+                    @current-change="handleCurrentChange"
+                    @size-change="handleSizeChange"
+                />
+            </div>
+        </el-card>
+
+        <el-dialog
+            :visible.sync="dialogVisible"
+            :title="editingId ? '编辑' : '新增'"
+            width="1400px"
+            top="18px"
+            :close-on-click-modal="false"
+            class="exhibition-modal"
+            @closed="handleDialogClosed"
+        >
             <div class="exhibition-form">
                 <div class="exhibition-form__body">
-                    <!-- 第一行：展厅编号、展厅名称 -->
-                    <div class="form-grid form-grid--double">
-                        <div class="form-item">
-                            <label><span class="required-star">*</span> 展厅编号：</label>
-                            <div class="input-with-prefix">
-                                <span class="prefix">ZT</span>
-                                <a-input v-model="form.hallCode" placeholder="编号为数字或数字与字母的组合，不能重复。建议：如陶瓷厅可命名为TCT01。" />
-                            </div>
-                        </div>
-                        <div class="form-item">
-                            <label><span class="required-star">*</span> 展厅名称：</label>
-                            <a-input v-model="form.hallName" placeholder="此处为必填" />
-                        </div>
-                    </div>
+                    <el-form ref="exhibitionForm" :model="form" :rules="formRules" label-width="140px" class="exhibition-detail-form">
+                        <el-row :gutter="28">
+                            <el-col :xl="12" :lg="12" :md="24">
+                                <el-form-item label="展厅编号" prop="hallCode">
+                                    <div class="input-with-prefix">
+                                        <span class="prefix">ZT</span>
+                                        <el-input
+                                            v-model.trim="form.hallCode"
+                                            placeholder="编号为数字或数字与字母的组合，不能重复。建议：如陶瓷厅可命名为 TCT01"
+                                        />
+                                    </div>
+                                </el-form-item>
+                            </el-col>
 
-                    <!-- 第二行：展厅负责人、展厅类型 -->
-                    <div class="form-grid form-grid--double">
-                        <div class="form-item">
-                            <label>展厅负责人：</label>
-                            <a-select v-model="form.managerName" placeholder="请选择展厅负责人" style="width: 100%">
-                                <a-select-option v-for="item in managerList" :key="item" :value="item">{{ item
-                                    }}</a-select-option>
-                            </a-select>
-                        </div>
-                        <div class="form-item">
-                            <label><span class="required-star">*</span> 展厅类型：</label>
-                            <a-select v-model="form.hallType" placeholder="请选择展厅类型" style="width: 100%">
-                                <a-select-option v-for="item in hallTypes" :key="item" :value="item">{{ item
-                                    }}</a-select-option>
-                            </a-select>
-                        </div>
-                    </div>
+                            <el-col :xl="12" :lg="12" :md="24">
+                                <el-form-item label="展厅名称" prop="hallName">
+                                    <el-input v-model.trim="form.hallName" placeholder="此处为必填" />
+                                </el-form-item>
+                            </el-col>
 
-                    <!-- 第三行：展厅大小 -->
-                    <div class="form-grid form-grid--double">
-                        <div class="form-item">
-                            <label><span class="required-star">*</span> 展厅大小(m)：</label>
-                            <div class="size-input-group">
-                                <a-input v-model.number="form.length" placeholder="长" style="width: 120px" />
-                                <span class="unit">m</span>
-                                <span class="divider">×</span>
-                                <a-input v-model.number="form.width" placeholder="宽" style="width: 120px" />
-                                <span class="unit">m</span>
-                                <a-input v-model="form.area" placeholder="面积" style="width: 120px" disabled />
-                                <span class="unit">m² (平方米)</span>
-                            </div>
-                        </div>
-                        <div class="form-item"></div>
-                    </div>
+                            <el-col :xl="12" :lg="12" :md="24">
+                                <el-form-item label="展厅负责人">
+                                    <el-select v-model="form.managerName" clearable placeholder="请选择展厅负责人" class="full-width">
+                                        <el-option v-for="item in managerList" :key="item" :label="item" :value="item" />
+                                    </el-select>
+                                </el-form-item>
+                            </el-col>
 
-                    <!-- 第四行：展厅所在位置 -->
-                    <div class="form-grid form-grid--double">
-                        <div class="form-item">
-                            <label>展厅所在位置：</label>
-                            <a-select v-model="form.location" placeholder="请选择展厅所在位置" style="width: 100%">
-                                <a-select-option v-for="item in locationList" :key="item" :value="item">{{ item
-                                    }}</a-select-option>
-                            </a-select>
-                        </div>
-                        <div class="form-item">
-                            <label></label>
-                            <a-input v-model="form.detailLocation" placeholder="详细位置" />
-                        </div>
-                    </div>
+                            <el-col :xl="12" :lg="12" :md="24">
+                                <el-form-item label="展厅类型" prop="hallType">
+                                    <el-select v-model="form.hallType" clearable placeholder="请选择展厅类型" class="full-width">
+                                        <el-option v-for="item in hallTypes" :key="item" :label="item" :value="item" />
+                                    </el-select>
+                                </el-form-item>
+                            </el-col>
 
-                    <!-- 展厅平面图 -->
-                    <div class="form-grid form-grid--single">
-                        <div class="form-item form-item--upload">
-                            <label>展厅平面图：</label>
-                            <div class="upload-group">
-                                <a-button type="primary" class="amber-action">上传附件</a-button>
-                                <span class="upload-tip">您可以上传多张图片，若您开通了监测预警与评估子系统，请务必及时补充展厅平面图</span>
-                            </div>
-                        </div>
-                    </div>
+                            <el-col :xl="12" :lg="12" :md="24">
+                                <el-form-item label="展厅大小(m)">
+                                    <div class="size-input-group">
+                                        <el-input v-model.number="form.length" placeholder="长" class="size-input-group__field" />
+                                        <span class="unit">m</span>
+                                        <span class="divider">×</span>
+                                        <el-input v-model.number="form.width" placeholder="宽" class="size-input-group__field" />
+                                        <span class="unit">m</span>
+                                        <el-input v-model="form.area" placeholder="面积" class="size-input-group__field" disabled />
+                                        <span class="unit">m² (平方米)</span>
+                                    </div>
+                                </el-form-item>
+                            </el-col>
 
-                    <!-- 当前展览 -->
-                    <div class="form-grid form-grid--single">
-                        <div class="form-item form-item--status">
-                            <label>当前展览：</label>
-                            <div class="status-group">
-                                <a-tag :color="currentExhibitionName ? 'green' : 'red'">{{ currentExhibitionStatus || '空闲' }}</a-tag>
-                                <div class="status-tip">
-                                    <p v-if="currentExhibitionName">当前展览：{{ currentExhibitionName }}</p>
-                                    <p>您可以通过<a class="link">展览信息管理</a>设置本展厅展览信息</p>
-                                    <p>您可以通过<a class="link">展柜信息管理</a>设置此展厅所有的展柜</p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                            <el-col :xl="12" :lg="12" :md="24" />
 
-                    <!-- 展览藏品 -->
+                            <el-col :xl="12" :lg="12" :md="24">
+                                <el-form-item label="展厅所在位置">
+                                    <el-select v-model="form.location" clearable placeholder="请选择展厅所在位置" class="full-width">
+                                        <el-option v-for="item in locationList" :key="item" :label="item" :value="item" />
+                                    </el-select>
+                                </el-form-item>
+                            </el-col>
+
+                            <el-col :xl="12" :lg="12" :md="24">
+                                <el-form-item label="详细位置">
+                                    <el-input v-model.trim="form.detailLocation" placeholder="详细位置" />
+                                </el-form-item>
+                            </el-col>
+
+                            <el-col :span="24">
+                                <el-form-item label="展厅平面图" class="form-item--upload">
+                                    <div class="plan-upload-panel">
+                                        <div class="plan-upload-panel__toolbar">
+                                            <el-upload
+                                                :action="uploadAction"
+                                                :headers="uploadHeaders"
+                                                :data="buildPlanUploadData()"
+                                                :show-file-list="false"
+                                                :multiple="true"
+                                                :before-upload="beforePlanUpload"
+                                                :on-success="handlePlanUploadSuccess"
+                                                :on-error="handlePlanUploadError"
+                                                class="plan-upload"
+                                            >
+                                                <el-button type="primary" class="amber-action" :loading="attachmentUploading">
+                                                    上传附件
+                                                </el-button>
+                                            </el-upload>
+                                            <span class="upload-tip">
+                                                您可以上传多张图片，若您开通了监测预警与评估子系统，请务必及时补充展厅平面图
+                                            </span>
+                                        </div>
+
+                                        <div v-loading="attachmentLoading" class="plan-file-list">
+                                            <div v-if="planFiles.length">
+                                                <div v-for="item in planFiles" :key="item.id" class="plan-file-list__row">
+                                                    <span class="plan-file-list__name">{{ item.fileName }}</span>
+                                                    <el-button type="text" class="plan-file-list__action" @click="previewPlanFile(item)">
+                                                        查看
+                                                    </el-button>
+                                                    <el-button
+                                                        type="text"
+                                                        class="plan-file-list__action plan-file-list__action--danger"
+                                                        @click="removePlanFile(item)"
+                                                    >
+                                                        删除
+                                                    </el-button>
+                                                </div>
+                                            </div>
+                                            <div v-else class="plan-file-list__empty">暂无附件</div>
+                                        </div>
+                                    </div>
+                                </el-form-item>
+                            </el-col>
+
+                            <el-col :span="24">
+                                <el-form-item label="当前展览" class="form-item--status">
+                                    <div class="status-group">
+                                        <el-tag :type="currentExhibitionTagType" effect="plain">
+                                            {{ currentExhibitionStatus || "空闲" }}
+                                        </el-tag>
+                                        <div class="status-tip">
+                                            <p v-if="currentExhibitionName">当前展览：{{ currentExhibitionName }}</p>
+                                            <p>
+                                                您可以通过
+                                                <el-link type="warning" :underline="false">展览信息管理</el-link>
+                                                设置本展厅展览信息
+                                            </p>
+                                            <p>
+                                                您可以通过
+                                                <el-link type="warning" :underline="false">展柜信息管理</el-link>
+                                                设置此展厅所拥有的展柜
+                                            </p>
+                                        </div>
+                                    </div>
+                                </el-form-item>
+                            </el-col>
+                        </el-row>
+                    </el-form>
+
                     <div class="detail-block">
                         <div class="detail-block__header">
-                            <div class="detail-block__label">展览藏品：</div>
-                            <a class="download-link" @click="downloadCollections">下载当前展厅藏品信息</a>
+                            <div class="detail-block__label">展览藏品</div>
+                            <el-button type="text" class="download-link" @click="downloadCollections">
+                                下载当前展厅藏品信息
+                            </el-button>
                         </div>
-                        <a-table :data-source="detailCollections" :columns="collectionColumns" :pagination="false"
-                            row-key="collectionCode" size="middle" :locale="{ emptyText: '暂无藏品列表' }" />
+
+                        <el-table
+                            :data="detailCollections"
+                            border
+                            size="small"
+                            row-key="collectionCode"
+                            class="exhibition-detail-table"
+                            empty-text="暂无藏品列表"
+                        >
+                            <el-table-column prop="cabinetCode" label="展柜编号" min-width="160" show-overflow-tooltip />
+                            <el-table-column prop="collectionCode" label="藏品编号" min-width="160" show-overflow-tooltip />
+                            <el-table-column prop="collectionName" label="藏品名称" min-width="160" show-overflow-tooltip />
+                            <el-table-column prop="category" label="藏品类别" min-width="160" show-overflow-tooltip />
+                        </el-table>
                     </div>
                 </div>
 
                 <div class="exhibition-form__footer">
-                    <a-button type="primary" class="amber-action" @click="saveRecord">保存</a-button>
-                    <a-button @click="closeDialog">取消</a-button>
+                    <el-button type="primary" class="amber-action" @click="saveRecord">保存</el-button>
+                    <el-button @click="closeDialog">取消</el-button>
                 </div>
             </div>
-        </a-modal>
+        </el-dialog>
     </div>
 </template>
 
@@ -171,25 +283,38 @@ import {
     exhibitionHallDetail,
     exhibitionHallSave,
     exhibitionHallUpdate,
-    exhibitionHallDelete
+    exhibitionHallDelete,
+    collectionFileList,
+    collectionFilePreview,
+    collectionFileDelete
 } from "@/api/yewu/sumapi";
+import { getToken } from "@/utils/auth";
 
 const hallTypes = ["基本陈列厅", "专题展厅", "临时展厅", "特展厅", "典藏厅"];
 const monitorStatusList = ["正常", "报警", "预警", "数据异常"];
 const managerList = ["张三", "李四", "王五", "赵六"];
 const locationList = ["一层", "二层", "三层", "地下一层"];
+const EXHIBITION_PLAN_BIZ_TYPE = "jczt";
 
 const createEmptyForm = () => ({
     hallCode: "",
     hallName: "",
-    managerName: undefined,
-    hallType: undefined,
+    managerName: "",
+    hallType: "",
     length: null,
     width: null,
-    area: null,
-    location: undefined,
+    area: "",
+    location: "",
     detailLocation: ""
 });
+
+function normalizePlanFileRows(rows) {
+    return (rows || []).map((item, index) => ({
+        id: item.id || item.fileId || item.uid || `${item.fileName || "file"}-${index}`,
+        fileName: item.fileName || "",
+        fileUrl: item.fileUrl || item.url || ""
+    }));
+}
 
 export default {
     name: "ExhibitionHallManagement",
@@ -200,8 +325,8 @@ export default {
             managerList,
             locationList,
             filters: {
-                hallType: undefined,
-                monitorStatus: undefined
+                hallType: "",
+                monitorStatus: ""
             },
             records: [],
             dialogVisible: false,
@@ -210,25 +335,24 @@ export default {
             detailCollections: [],
             currentExhibitionName: "",
             currentExhibitionStatus: "空闲",
-            columns: [
-                { title: "编号", dataIndex: "hallCode", sorter: true, width: 100 },
-                { title: "展厅名称", dataIndex: "hallName", sorter: true, width: 180 },
-                { title: "展厅类型", dataIndex: "hallType", width: 140 },
-                { title: "展厅所在位置", dataIndex: "location", width: 160 },
-                { title: "监测状态", dataIndex: "monitorStatus", width: 120 },
-                { title: "实时监测数据", dataIndex: "monitorData", width: 240 },
-                { title: "操作", key: "action", width: 140, scopedSlots: { customRender: "actionCell" } }
-            ],
-            collectionColumns: [
-                { title: "展柜编号", dataIndex: "cabinetCode", width: "25%" },
-                { title: "藏品编号", dataIndex: "collectionCode", width: "25%" },
-                { title: "藏品名称", dataIndex: "collectionName", width: "25%" },
-                { title: "藏品类别", dataIndex: "category", width: "25%" }
-            ],
+            attachmentLoading: false,
+            attachmentUploading: false,
+            planFiles: [],
+            uploadAction: process.env.VUE_APP_BASE_API + "/collection/file/upload",
+            uploadHeaders: {
+                Authorization: "Bearer " + getToken()
+            },
             pageSize: 50,
             pageSizes: [10, 20, 50],
             currentPage: 1,
-            pageCount: 0
+            pageCount: 0,
+            formRules: {
+                hallCode: [{ required: true, message: "请填写展厅编号", trigger: "blur" }],
+                hallName: [{ required: true, message: "请填写展厅名称", trigger: "blur" }],
+                hallType: [{ required: true, message: "请选择展厅类型", trigger: "change" }],
+                length: [{ required: true, message: "请填写展厅长度", trigger: "blur" }],
+                width: [{ required: true, message: "请填写展厅宽度", trigger: "blur" }]
+            }
         };
     },
     computed: {
@@ -247,29 +371,8 @@ export default {
         errorCount() {
             return this.records.reduce((sum, item) => sum + Number(item.errorCount || 0), 0);
         },
-        filteredRecords() {
-            return this.records;
-        },
-        pagination() {
-            return {
-                current: this.currentPage,
-                pageSize: this.pageSize,
-                total: this.pageCount,
-                showSizeChanger: true,
-                showQuickJumper: true,
-                pageSizeOptions: this.pageSizes.map(String),
-                showTotal: (total) => `共 ${total} 条`,
-                onChange: (page, pageSize) => {
-                    this.currentPage = page;
-                    this.pageSize = pageSize;
-                    this.listQuery();
-                },
-                onShowSizeChange: (page, pageSize) => {
-                    this.currentPage = 1;
-                    this.pageSize = pageSize;
-                    this.listQuery();
-                }
-            };
+        currentExhibitionTagType() {
+            return this.currentExhibitionName ? "success" : "danger";
         }
     },
     watch: {
@@ -289,14 +392,15 @@ export default {
             if (length && width) {
                 this.form.area = (Number(length) * Number(width)).toFixed(2);
             } else {
-                this.form.area = null;
+                this.form.area = "";
             }
         },
         listQuery() {
             const data = {
                 pageNum: this.currentPage,
                 pageSize: this.pageSize,
-                ...this.filters
+                hallType: this.filters.hallType || undefined,
+                monitorStatus: this.filters.monitorStatus || undefined
             };
             exhibitionHallList(data).then((res) => {
                 this.records = res.rows || [];
@@ -309,30 +413,128 @@ export default {
         },
         resetFilters() {
             this.filters = {
-                hallType: undefined,
-                monitorStatus: undefined
+                hallType: "",
+                monitorStatus: ""
             };
             this.currentPage = 1;
             this.listQuery();
         },
+        handleCurrentChange(page) {
+            this.currentPage = page;
+            this.listQuery();
+        },
+        handleSizeChange(size) {
+            this.pageSize = size;
+            this.currentPage = 1;
+            this.listQuery();
+        },
+        getPlanAttachmentBizld() {
+            if (!this.editingId) {
+                return "";
+            }
+            return String(this.form.hallCode || "").trim();
+        },
+        buildPlanUploadData() {
+            const bizld = this.getPlanAttachmentBizld();
+            return {
+                bizType: EXHIBITION_PLAN_BIZ_TYPE,
+                bizld,
+                bizId: bizld
+            };
+        },
+        beforePlanUpload() {
+            this.attachmentUploading = true;
+            return true;
+        },
+        async loadPlanFiles(recordCode) {
+            this.attachmentLoading = true;
+            try {
+                const bizld = recordCode || "";
+                const res = await collectionFileList({
+                    bizType: EXHIBITION_PLAN_BIZ_TYPE,
+                    bizld,
+                    bizId: bizld
+                });
+                this.planFiles = normalizePlanFileRows((res && res.rows) || (res && res.data) || []);
+            } catch (error) {
+                this.planFiles = [];
+            } finally {
+                this.attachmentLoading = false;
+            }
+        },
+        async handlePlanUploadSuccess(res) {
+            this.attachmentUploading = false;
+            if (!res || res.code !== 200) {
+                this.$message.error((res && res.msg) || "展厅平面图上传失败");
+                return;
+            }
+            this.$message.success((res && res.msg) || "展厅平面图上传成功");
+            await this.loadPlanFiles(this.getPlanAttachmentBizld());
+        },
+        handlePlanUploadError() {
+            this.attachmentUploading = false;
+            this.$message.error("展厅平面图上传失败");
+        },
+        async previewPlanFile(row) {
+            if (!row || !row.id) {
+                this.$message.warning("附件不存在");
+                return;
+            }
+            const previewWindow = window.open("", "_blank");
+            try {
+                const blob = await collectionFilePreview(row.id);
+                const blobUrl = window.URL.createObjectURL(blob);
+                if (previewWindow) {
+                    previewWindow.location.href = blobUrl;
+                } else {
+                    window.open(blobUrl, "_blank");
+                }
+                setTimeout(() => {
+                    window.URL.revokeObjectURL(blobUrl);
+                }, 60000);
+            } catch (error) {
+                if (previewWindow) {
+                    previewWindow.close();
+                }
+                this.$message.error("附件预览失败");
+            }
+        },
+        removePlanFile(row) {
+            if (!row || !row.id) {
+                this.$message.warning("附件不存在");
+                return;
+            }
+            this.$confirm("是否确认删除当前附件?", "提示", {
+                confirmButtonText: "确认",
+                cancelButtonText: "取消",
+                type: "warning"
+            })
+                .then(() => collectionFileDelete({ fileIds: [row.id] }))
+                .then(() => {
+                    this.$message.success("附件已删除");
+                    return this.loadPlanFiles(this.getPlanAttachmentBizld());
+                })
+                .catch(() => {});
+        },
         fetchDetail(id) {
-            return exhibitionHallDetail({ id }).then((res) => {
+            return exhibitionHallDetail({ id }).then(async (res) => {
                 const detail = res.data || {};
                 this.editingId = detail.id || id;
                 this.form = {
                     hallCode: detail.hallCode || "",
                     hallName: detail.hallName || "",
-                    managerName: detail.managerName || undefined,
-                    hallType: detail.hallType || undefined,
+                    managerName: detail.managerName || "",
+                    hallType: detail.hallType || "",
                     length: detail.length != null ? Number(detail.length) : null,
                     width: detail.width != null ? Number(detail.width) : null,
-                    area: detail.area != null ? String(detail.area) : null,
-                    location: detail.location || undefined,
+                    area: detail.area != null ? String(detail.area) : "",
+                    location: detail.location || "",
                     detailLocation: detail.detailLocation || ""
                 };
                 this.detailCollections = detail.collectionList || [];
                 this.currentExhibitionName = detail.currentExhibitionName || "";
                 this.currentExhibitionStatus = detail.currentExhibitionStatus || "空闲";
+                await this.loadPlanFiles(String(detail.hallCode || "").trim());
                 this.dialogVisible = true;
             });
         },
@@ -348,37 +550,48 @@ export default {
             this.detailCollections = [];
             this.currentExhibitionName = "";
             this.currentExhibitionStatus = "空闲";
+            this.planFiles = [];
             this.dialogVisible = true;
+            this.loadPlanFiles("");
+            this.$nextTick(() => {
+                if (this.$refs.exhibitionForm) {
+                    this.$refs.exhibitionForm.clearValidate();
+                }
+            });
         },
         closeDialog() {
             this.dialogVisible = false;
+        },
+        handleDialogClosed() {
             this.editingId = "";
             this.form = createEmptyForm();
             this.detailCollections = [];
             this.currentExhibitionName = "";
             this.currentExhibitionStatus = "空闲";
+            this.planFiles = [];
+            this.attachmentLoading = false;
+            this.attachmentUploading = false;
+            if (this.$refs.exhibitionForm) {
+                this.$refs.exhibitionForm.clearValidate();
+            }
         },
         validateForm() {
-            if (!this.form.hallCode) {
-                this.$message.warning("请填写展厅编号。");
-                return false;
-            }
-            if (!this.form.hallName) {
-                this.$message.warning("请填写展厅名称。");
-                return false;
-            }
-            if (!this.form.hallType) {
-                this.$message.warning("请选择展厅类型。");
-                return false;
-            }
-            if (!this.form.length || !this.form.width) {
-                this.$message.warning("请填写展厅长和宽。");
-                return false;
-            }
-            return true;
+            return new Promise((resolve) => {
+                if (!this.$refs.exhibitionForm) {
+                    resolve(true);
+                    return;
+                }
+                this.$refs.exhibitionForm.validate((valid) => {
+                    resolve(valid);
+                });
+            });
         },
-        saveRecord() {
-            if (!this.validateForm()) return;
+        async saveRecord() {
+            const valid = await this.validateForm();
+            if (!valid) {
+                this.$message.warning("请先补全表单中的必填信息");
+                return;
+            }
 
             const payload = {
                 hallCode: String(this.form.hallCode).trim(),
@@ -396,24 +609,24 @@ export default {
                 ? exhibitionHallUpdate({ ...payload, id: this.editingId })
                 : exhibitionHallSave(payload);
 
-            request.then(() => {
-                this.$message.success(this.editingId ? "展厅信息已更新。" : "展厅信息已新增。");
-                this.closeDialog();
-                this.listQuery();
-            });
+            await request;
+            this.$message.success(this.editingId ? "展厅信息已更新" : "展厅信息已新增");
+            this.dialogVisible = false;
+            this.listQuery();
         },
         removeRecord(id) {
             this.$confirm("确定要删除该展厅吗？", "提示", {
                 type: "warning"
-            }).then(() => {
-                return exhibitionHallDelete({ id });
-            }).then(() => {
-                this.$message.success("展厅信息已删除。");
-                this.listQuery();
-            }).catch(() => { });
+            })
+                .then(() => exhibitionHallDelete({ id }))
+                .then(() => {
+                    this.$message.success("展厅信息已删除");
+                    this.listQuery();
+                })
+                .catch(() => {});
         },
         downloadCollections() {
-            this.$message.success("已准备当前展厅藏品信息下载。");
+            this.$message.success("已准备当前展厅藏品信息下载");
         }
     }
 };
@@ -424,54 +637,120 @@ export default {
     display: flex;
     flex-direction: column;
     gap: 12px;
-    padding: 20px;
+    min-height: 100%;
+    padding: 18px 10px;
+    background: #edf3fb;
 }
 
-/* 统计行 */
 .stat-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0;
+    padding: 0 2px;
+    color: #163963;
     font-size: 16px;
-    font-weight: bold;
-    margin-bottom: 8px;
+    font-weight: 700;
 }
 
 .stat-row span {
-    margin-right: 20px;
+    margin-right: 24px;
 }
 
-/* 筛选区 */
-.exhibition-filter-shell {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 16px;
+.exhibition-filter-card,
+.exhibition-table-card {
+    border: 1px solid #d9e1ec;
+    border-radius: 10px;
+    background: #ffffff;
 }
 
-.exhibition-filter-fields {
-    flex: 1;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px 16px;
-    max-width: 600px;
+.exhibition-filter-card :deep(.el-card__body),
+.exhibition-table-card :deep(.el-card__body) {
+    padding: 12px 14px;
+}
+
+.exhibition-filter-form :deep(.el-form-item) {
+    margin-bottom: 0;
+}
+
+.exhibition-filter-form :deep(.el-form-item__label) {
+    color: #17365d;
+    font-weight: 600;
+}
+
+.exhibition-filter-row {
+    flex-wrap: nowrap;
+    align-items: center;
+}
+
+.exhibition-filter-actions-col {
+    margin-left: auto;
 }
 
 .exhibition-filter-actions {
     display: flex;
+    justify-content: flex-end;
     align-items: center;
+    gap: 8px;
+    height: 40px;
+}
+
+.full-width {
+    width: 100%;
+}
+
+.amber-action {
+    background: #f0a84a;
+    border-color: #f0a84a;
+    color: #fff;
+}
+
+.amber-action:hover,
+.amber-action:focus {
+    background: #d98c20;
+    border-color: #d98c20;
+    color: #fff;
+}
+
+.exhibition-table-wrap {
+    overflow-x: auto;
+}
+
+.exhibition-table :deep(.el-table__header-wrapper th) {
+    background: #f5f9ff;
+    color: #395374;
+    font-weight: 700;
+}
+
+.exhibition-table :deep(.el-table td),
+.exhibition-table :deep(.el-table th) {
+    padding: 10px 0;
+}
+
+.exhibition-table :deep(.el-table::before) {
+    background: #dfe7f2;
+}
+
+.table-actions {
+    display: flex;
+    justify-content: center;
     gap: 10px;
-    padding-bottom: 2px;
 }
 
-/* 表格样式 */
-.exhibition-table-card :deep(.ant-table-thead > tr > th) {
-    background: #fbf7f0;
-    color: #5c4a32;
+.action-link {
+    color: #31445e;
 }
 
-.action-link+.action-link {
-    margin-left: 10px;
+.action-link--danger {
+    color: #f56c6c;
 }
 
-/* 表单样式 */
+.exhibition-pagination {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 16px;
+}
+
 .exhibition-form {
     display: flex;
     flex-direction: column;
@@ -484,136 +763,177 @@ export default {
     padding: 8px 8px 0;
 }
 
-.form-grid {
-    display: grid;
-    gap: 18px 28px;
+.exhibition-detail-form :deep(.el-form-item) {
     margin-bottom: 18px;
 }
 
-.form-grid--single {
-    grid-template-columns: minmax(0, 1fr);
-}
-
-.form-grid--double {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.form-item {
-    display: grid;
-    grid-template-columns: 140px minmax(0, 1fr);
-    align-items: center;
-    gap: 10px;
-}
-
-.form-item>label {
-    margin: 0;
+.exhibition-detail-form :deep(.el-form-item__label) {
     color: #4d5d73;
-    text-align: right;
     white-space: nowrap;
 }
 
-/* 带前缀的输入框 */
+.exhibition-detail-form :deep(.el-input__inner),
+.exhibition-detail-form :deep(.el-select .el-input__inner) {
+    height: 36px;
+    line-height: 36px;
+    border-radius: 4px;
+}
+
 .input-with-prefix {
     display: flex;
     align-items: center;
 }
 
-.input-with-prefix .prefix {
-    background: #f0f0f0;
-    padding: 4px 12px;
-    border: 1px solid #d9d9d9;
-    border-right: none;
+.prefix {
+    flex: 0 0 50px;
+    height: 36px;
+    line-height: 34px;
+    border: 1px solid #dcdfe6;
+    border-right: 0;
     border-radius: 4px 0 0 4px;
+    background: #f5f7fa;
+    color: #606266;
+    text-align: center;
 }
 
-.input-with-prefix .ant-input {
+.input-with-prefix :deep(.el-input) {
+    flex: 1;
+}
+
+.input-with-prefix :deep(.el-input__inner) {
     border-radius: 0 4px 4px 0;
 }
 
-/* 尺寸输入组 */
 .size-input-group {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
 }
 
-.size-input-group .unit {
-    color: #666;
+.size-input-group__field {
+    width: 120px;
 }
 
+.size-input-group .unit,
 .size-input-group .divider {
-    margin: 0 4px;
+    color: #667085;
 }
 
-/* 上传组 */
-.upload-group {
+.plan-upload-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.plan-upload-panel__toolbar {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 14px;
+    flex-wrap: wrap;
 }
 
 .upload-tip {
-    color: #999;
+    color: #8b95a7;
     font-size: 13px;
+    line-height: 1.6;
 }
 
-/* 状态组 */
+.plan-file-list {
+    min-height: 48px;
+    padding-left: 0;
+}
+
+.plan-file-list__row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-height: 28px;
+    color: #5b6679;
+}
+
+.plan-file-list__name {
+    max-width: 420px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.plan-file-list__action {
+    padding: 0;
+    color: #f0a84a;
+}
+
+.plan-file-list__action:hover,
+.plan-file-list__action:focus {
+    color: #d98c20;
+}
+
+.plan-file-list__action--danger {
+    color: #ff5b57;
+}
+
+.plan-file-list__action--danger:hover,
+.plan-file-list__action--danger:focus {
+    color: #e44843;
+}
+
+.plan-file-list__empty {
+    color: #9ba6b6;
+    font-size: 13px;
+    line-height: 28px;
+}
+
 .status-group {
     display: flex;
     align-items: flex-start;
-    gap: 16px;
+    gap: 12px;
 }
 
 .status-tip {
+    color: #7d8898;
+    font-size: 13px;
     line-height: 1.8;
 }
 
-.status-tip .link {
-    color: #f0a84a;
-    margin: 0 4px;
+.status-tip p {
+    margin: 0;
 }
 
-/* 详情块 */
 .detail-block {
-    margin-top: 10px;
-    padding-top: 8px;
-}
-
-.detail-block+.detail-block {
-    margin-top: 22px;
-}
-
-.detail-block__label {
-    font-size: 15px;
-    font-weight: 700;
-    color: #31445e;
-    margin-bottom: 10px;
+    margin-top: 12px;
 }
 
 .detail-block__header {
     display: flex;
     align-items: center;
-    gap: 16px;
-    margin-bottom: 10px;
+    justify-content: space-between;
+    margin-bottom: 12px;
+}
+
+.detail-block__label {
+    color: #395374;
+    font-size: 16px;
+    font-weight: 700;
 }
 
 .download-link {
     color: #f0a84a;
 }
 
-.download-link:hover {
+.download-link:hover,
+.download-link:focus {
     color: #d98c20;
 }
 
-.exhibition-form :deep(.ant-table) {
-    border: 1px solid #edf1f6;
-    border-radius: 10px;
-    overflow: hidden;
-}
-
-.exhibition-form :deep(.ant-table-thead > tr > th) {
+.exhibition-detail-table :deep(.el-table__header-wrapper th) {
     background: #fbf7f0;
     color: #5b4b39;
+    font-weight: 700;
+}
+
+.exhibition-detail-table :deep(.el-table::before) {
+    background: #e7ecf3;
 }
 
 .exhibition-form__footer {
@@ -625,51 +945,68 @@ export default {
     margin-top: 16px;
 }
 
-.required-star {
-    color: #ff6b57;
+.exhibition-modal :deep(.el-dialog) {
+    border-radius: 12px;
+    overflow: hidden;
 }
 
-/* 琥珀色按钮 */
-.amber-action {
-    background: #f0a84a;
-    border-color: #f0a84a;
+.exhibition-modal :deep(.el-dialog__header) {
+    padding: 18px 22px 14px;
+    border-bottom: 1px solid #eef2f7;
 }
 
-.amber-action:hover {
-    background: #d98c20;
-    border-color: #d98c20;
+.exhibition-modal :deep(.el-dialog__body) {
+    padding: 0 18px 18px;
 }
 
-@media (max-width: 1440px) {
-    .exhibition-filter-shell {
-        flex-direction: column;
-        align-items: stretch;
+@media (max-width: 1200px) {
+    .stat-row {
+        font-size: 15px;
+    }
+}
+
+@media (max-width: 992px) {
+    .exhibition-filter-row {
+        flex-wrap: wrap;
+    }
+
+    .exhibition-filter-actions-col {
+        margin-left: 0;
     }
 
     .exhibition-filter-actions {
-        justify-content: flex-end;
+        justify-content: flex-start;
     }
 
-    .exhibition-filter-fields {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .form-grid--double {
-        grid-template-columns: minmax(0, 1fr);
+    .size-input-group__field {
+        width: 100px;
     }
 }
 
-@media (max-width: 960px) {
-    .exhibition-filter-fields {
-        grid-template-columns: minmax(0, 1fr);
+@media (max-width: 768px) {
+    .exhibition-page {
+        padding: 14px 8px;
     }
 
-    .form-item {
-        grid-template-columns: minmax(0, 1fr);
+    .stat-row {
+        gap: 8px 0;
+        font-size: 14px;
     }
 
-    .form-item>label {
-        text-align: left;
+    .status-group,
+    .plan-upload-panel__toolbar {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .size-input-group {
+        gap: 6px;
+    }
+
+    .plan-file-list__row {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 4px;
     }
 }
 </style>

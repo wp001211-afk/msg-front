@@ -1,10 +1,9 @@
-<template>
+﻿<template>
   <div class="image-apply-page">
     <el-card class="image-apply-filter-card" shadow="never">
       <el-form :inline="true" :model="filters" class="image-apply-filter-form" @submit.native.prevent>
         <el-form-item label="单号">
-          <el-input v-model.trim="filters.requestNo" clearable placeholder="单号 / 关键字"
-            @keyup.enter.native="handleSearch" />
+          <el-input v-model.trim="filters.requestNo" clearable placeholder="单号 / 关键字" @keyup.enter.native="handleSearch" />
         </el-form-item>
 
         <el-form-item label="馆内/外">
@@ -39,29 +38,28 @@
       </div>
 
       <div class="image-apply-table-wrap">
-        <el-table ref="listTable" v-loading="loading" :data="rows" style="height: calc(100vh - 352px)" class="image-apply-table"
-          empty-text="暂无高清图像调用申请">
-          <el-table-column label="序号" align="center" type="index">
-
-          </el-table-column>
-
-          <el-table-column prop="requestNo" label="单号" min-width="140"  show-overflow-tooltip />
-
-          <el-table-column label=" 馆内/外" width="110" align="center">
+        <el-table
+          ref="listTable"
+          v-loading="loading"
+          :data="rows"
+          style="height: calc(100vh - 352px)"
+          class="image-apply-table"
+          empty-text="暂无高清图像调用申请"
+        >
+          <el-table-column label="序号" align="center" type="index" />
+          <el-table-column prop="requestNo" label="单号" min-width="140" show-overflow-tooltip />
+          <el-table-column label="馆内/外" width="110" align="center">
             <template slot-scope="scope">
               <el-tag :type="requestTypeTagType(scope.row.requestType)" effect="plain">
-                {{ scope.row.requestType || "--" }}
+                {{ scope.row.requestType || '--' }}
               </el-tag>
             </template>
           </el-table-column>
-
           <el-table-column prop="unitName" label="调用单位" min-width="140" show-overflow-tooltip />
           <el-table-column prop="department" label="调用部门" width="120" show-overflow-tooltip />
           <el-table-column prop="applicant" label="申请人" width="120" show-overflow-tooltip />
           <el-table-column prop="reason" label="调用事由" min-width="230" show-overflow-tooltip />
           <el-table-column prop="manager" label="图像数据管理员" width="140" show-overflow-tooltip />
-          <!-- <el-table-column prop="expectedAt" label="预计办理时间" width="160" align="center" /> -->
-
           <el-table-column label="状态" width="110" align="center">
             <template slot-scope="scope">
               <el-tag :type="approvalTagType(scope.row.approvalStatus)" effect="plain">
@@ -69,7 +67,6 @@
               </el-tag>
             </template>
           </el-table-column>
-
           <el-table-column label="操作" width="150" align="center">
             <template slot-scope="scope">
               <div class="image-apply-table-actions">
@@ -82,19 +79,22 @@
       </div>
 
       <div class="image-apply-pagination">
-        <el-pagination :current-page="currentPage" :page-size="pageSize" :page-sizes="pageSizes"
-          :total="total" background layout="total, sizes, prev, pager, next, jumper"
-          @current-change="handleCurrentChange" @size-change="handleSizeChange" />
+        <el-pagination
+          :current-page="currentPage"
+          :page-size="pageSize"
+          :page-sizes="pageSizes"
+          :total="total"
+          background
+          layout="total, sizes, prev, pager, next, jumper"
+          @current-change="handleCurrentChange"
+          @size-change="handleSizeChange"
+        />
       </div>
     </el-card>
 
     <el-dialog :visible.sync="dialogVisible" :close-on-click-modal="false" custom-class="image-apply-dialog" title="申请"
       top="18px" width="96%" @closed="resetMainDialog">
       <div v-loading="dialogLoading" class="image-apply-dialog__content">
-        <el-steps :active="dialogStep" align-center class="image-apply-dialog__steps">
-          <el-step v-for="item in dialogSteps" :key="item" :title="item" />
-        </el-steps>
-
         <div class="image-apply-dialog__panel">
           <el-form ref="requestFormRef" :model="requestForm" :rules="requestFormRules" class="image-request-form"
             label-width="82px">
@@ -121,6 +121,20 @@
               <el-form-item label="申请人" prop="applicant">
                 <el-input v-model.trim="requestForm.applicant" placeholder="申请人" />
               </el-form-item>
+
+              <el-form-item label="经办人" prop="manager">
+                <el-input v-model.trim="requestForm.manager" placeholder="经办人" />
+              </el-form-item>
+
+              <el-form-item label="调用时间" prop="requestedAt">
+                <el-date-picker v-model="requestForm.requestedAt" type="date" placeholder="调用时间"
+                  style="width: 100%" value-format="yyyy-MM-dd" />
+              </el-form-item>
+
+              <el-form-item label="预计入库" prop="expectedAt">
+                <el-date-picker v-model="requestForm.expectedAt" type="date" placeholder="预计入库"
+                  style="width: 100%" value-format="yyyy-MM-dd" />
+              </el-form-item>
             </div>
 
             <el-form-item label="调用事由" prop="reason">
@@ -135,8 +149,8 @@
               <el-button type="primary" plain @click="openListDialog">添加</el-button>
             </div>
 
-            <el-table :data="requestItems"  class="image-request-items__table" empty-text="暂无数据">
-              <el-table-column label="序" width="56" align="center">
+            <el-table :data="requestItems" class="image-request-items__table" empty-text="暂无数据">
+              <el-table-column label="序号" width="56" align="center">
                 <template slot-scope="scope">
                   {{ scope.$index + 1 }}
                 </template>
@@ -144,10 +158,10 @@
               <el-table-column prop="name" label="藏品名称" min-width="280" show-overflow-tooltip />
               <el-table-column prop="creationYear" label="创作年代" width="100" align="center" />
               <el-table-column prop="size" label="尺寸" min-width="380" show-overflow-tooltip />
-              <el-table-column prop="actualCount" label="实际数量" width="64" align="center" />
-              <el-table-column prop="registerNo" label="藏品登记号" width="96" align="center" />
-              <el-table-column prop="form" label="形态形制" width="64" align="center" />
-              <el-table-column prop="storageStatus" label="库存状态" width="72" align="center" />
+              <el-table-column prop="actualCount" label="实际数量" width="84" align="center" />
+              <el-table-column prop="registerNo" label="藏品登记号" width="120" align="center" />
+              <el-table-column prop="form" label="形态形制" width="100" align="center" />
+              <el-table-column prop="storageStatus" label="库存状态" width="100" align="center" />
               <el-table-column label="图片" width="74" align="center">
                 <template slot="header">
                   图片
@@ -159,12 +173,44 @@
               </el-table-column>
             </el-table>
           </div>
+
+          <div class="image-request-items image-request-attachments">
+            <div class="image-request-items__header">
+              <div class="image-request-items__title">附件材料</div>
+              <div class="image-request-attachments__upload">
+                <el-upload :action="uploadAction" :headers="uploadHeaders" :data="buildAttachmentUploadData()"
+                  :show-file-list="false" :before-upload="beforeAttachmentUpload"
+                  :on-success="handleAttachmentUploadSuccess" :on-error="handleAttachmentUploadError">
+                  <el-button size="small" type="primary" plain>上传附件</el-button>
+                </el-upload>
+              </div>
+            </div>
+
+            <el-table v-loading="attachmentLoading" :data="requestFiles" class="image-request-items__table" empty-text="暂无数据">
+              <el-table-column label="序号" width="72" align="center">
+                <template slot-scope="scope">
+                  {{ scope.$index + 1 }}
+                </template>
+              </el-table-column>
+              <el-table-column prop="mimeType" label="类型说明" min-width="180" show-overflow-tooltip />
+              <el-table-column prop="fileName" label="文件名称" min-width="320" show-overflow-tooltip />
+              <el-table-column prop="fileSuffix" label="后缀名" width="110" align="center" />
+              <el-table-column prop="fileSize" label="大小" width="110" align="center" />
+              <el-table-column prop="remark" label="备注" min-width="160" show-overflow-tooltip />
+              <el-table-column label="操作" width="120" align="center">
+                <template slot-scope="scope">
+                  <el-button type="text" size="mini" @click="previewAttachment(scope.row)">查看</el-button>
+                  <el-button type="text" size="mini" @click="deleteAttachment(scope.row)">删除</el-button>
+                </template>
+              </el-table-column>
+            </el-table>
+          </div>
         </div>
       </div>
 
       <div slot="footer" class="image-apply-dialog__footer">
         <el-button @click="closeMainDialog">取消</el-button>
-        <el-button :loading="dialogSubmitLoading" type="primary" @click="submitRequestForm">下一步</el-button>
+        <el-button :loading="dialogSubmitLoading" type="primary" @click="submitRequestForm">保存</el-button>
       </div>
     </el-dialog>
 
@@ -173,11 +219,11 @@
       <div class="image-list-select">
         <div class="image-list-select__block">
           <div class="image-list-select__title">藏品清单</div>
-          <el-table ref="dialogListTable" v-loading="listLoading" :data="listPageRows"  class="image-list-select__table" height="235"
+          <el-table ref="dialogListTable" v-loading="listLoading" :data="listPageRows" class="image-list-select__table" height="235"
             highlight-current-row row-key="id" @current-change="handleCurrentListChange"
             @row-click="handleCurrentListChange">
-            <el-table-column type="index" label="序" width="60" align="center" />
-            <el-table-column prop="name" label="清单名" min-width="320" show-overflow-tooltip />
+            <el-table-column type="index" label="序号" width="60" align="center" />
+            <el-table-column prop="name" label="清单名称" min-width="320" show-overflow-tooltip />
             <el-table-column prop="createdAt" label="创建时间" width="180" align="center" />
             <el-table-column prop="count" label="藏品数" width="120" align="center" />
           </el-table>
@@ -192,8 +238,8 @@
 
         <div class="image-list-select__block image-list-select__block--detail">
           <div class="image-list-select__title">清单详情</div>
-          <el-table v-loading="detailLoading" :data="currentListDetails"  class="image-list-select__table" height="365">
-            <el-table-column type="index" label="序" width="56" align="center" />
+          <el-table v-loading="detailLoading" :data="currentListDetails" class="image-list-select__table" height="365">
+            <el-table-column type="index" label="序号" width="56" align="center" />
             <el-table-column prop="name" label="藏品名称" min-width="220" show-overflow-tooltip />
             <el-table-column prop="category1" label="类别一级" width="110" align="center" />
             <el-table-column prop="category2" label="类别二级" width="130" align="center" />
@@ -217,24 +263,27 @@
 
       <div slot="footer" class="image-list-select__footer">
         <el-button @click="listDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="confirmListSelection">确认</el-button>
+        <el-button type="primary" @click="confirmListSelection">确定</el-button>
       </div>
     </el-dialog>
   </div>
-</template>
-
-<script>
+</template><script>
+import { getToken } from "@/utils/auth";
 import {
   imageCallList,
   imageCallDetail,
   imageCallSave,
   imageCallUpdate,
   imageCallDelete,
+  collectionFileList,
+  collectionFilePreview,
+  collectionFileDelete,
   inventoryList,
   inventoryDetail
 } from "@/api/yewu/sumapi";
 
 const approvalStatusOptions = ["待审核", "审核中", "已通过", "已归档"];
+const IMAGE_CALL_ATTACHMENT_BIZ_TYPE = "cpdygq";
 
 function createDefaultForm() {
   return {
@@ -334,6 +383,38 @@ function mapDetailRow(row) {
   };
 }
 
+function formatFileSize(size) {
+  if (size === undefined || size === null || size === "") {
+    return "";
+  }
+  if (typeof size === "string" && /[a-zA-Z]/.test(size)) {
+    return size;
+  }
+  const value = Number(size);
+  if (Number.isNaN(value)) {
+    return size;
+  }
+  if (value >= 1024 * 1024) {
+    return `${(value / 1024 / 1024).toFixed(2)} MB`;
+  }
+  if (value >= 1024) {
+    return `${Math.round(value / 1024)} KB`;
+  }
+  return `${value} B`;
+}
+
+function normalizeAttachmentRows(rows) {
+  return (rows || []).map((item) => ({
+    ...item,
+    mimeType: item.mimeType || item.typeName || item.type || "",
+    fileName: item.fileName || item.name || "",
+    fileSuffix: item.fileSuffix || item.ext || "",
+    fileSize: formatFileSize(item.fileSize || item.size || ""),
+    remark: item.remark || item.description || "",
+    fileUrl: item.fileUrl || item.url || ""
+  }));
+}
+
 export default {
   name: "ImageCallApply",
   data() {
@@ -368,6 +449,12 @@ export default {
       currentListDetails: [],
       collectionLists: [],
       detailCacheMap: {},
+      attachmentLoading: false,
+      requestFiles: [],
+      uploadAction: process.env.VUE_APP_BASE_API + "/collection/file/upload",
+      uploadHeaders: {
+        Authorization: "Bearer " + getToken()
+      },
       requestFormRules: {
         requestType: [
           { required: true, message: "请选择馆内或馆外", trigger: "change" }
@@ -480,6 +567,93 @@ export default {
         this.detailLoading = false;
       }
     },
+    getAttachmentBizld() {
+      return this.requestForm && this.requestForm.requestNo ? this.requestForm.requestNo : "";
+    },
+    buildAttachmentUploadData() {
+      const bizld = this.getAttachmentBizld();
+      return {
+        bizType: IMAGE_CALL_ATTACHMENT_BIZ_TYPE,
+        bizld,
+        bizId: bizld
+      };
+    },
+    beforeAttachmentUpload() {
+      return true;
+    },
+    async loadAttachmentFiles(recordNo) {
+      this.attachmentLoading = true;
+      try {
+        const bizld = recordNo || "";
+        const res = await collectionFileList({
+          bizType: IMAGE_CALL_ATTACHMENT_BIZ_TYPE,
+          bizld,
+          bizId: bizld
+        });
+        this.requestFiles = normalizeAttachmentRows((res && res.rows) || (res && res.data) || []);
+      } catch (error) {
+        this.requestFiles = [];
+      } finally {
+        this.attachmentLoading = false;
+      }
+    },
+    async handleAttachmentUploadSuccess(res) {
+      if (!res || res.code !== 200) {
+        this.$message.error((res && res.msg) || "附件上传失败");
+        return;
+      }
+      this.$message.success((res && res.msg) || "附件上传成功");
+      await this.loadAttachmentFiles(this.getAttachmentBizld());
+    },
+    handleAttachmentUploadError() {
+      this.$message.error("附件上传失败");
+    },
+    async previewAttachment(row) {
+      if (!row || !row.id) {
+        this.$message.warning("附件不存在");
+        return;
+      }
+
+      const previewWindow = window.open("", "_blank");
+      try {
+        const blob = await collectionFilePreview(row.id);
+        const fileUrl = window.URL.createObjectURL(blob);
+        if (previewWindow) {
+          previewWindow.location.href = fileUrl;
+        } else {
+          window.open(fileUrl, "_blank");
+        }
+        setTimeout(() => {
+          window.URL.revokeObjectURL(fileUrl);
+        }, 60000);
+      } catch (error) {
+        if (previewWindow) {
+          previewWindow.close();
+        }
+        this.$message.error("附件预览失败");
+      }
+    },
+    async deleteAttachment(row) {
+      if (!row || !row.id) {
+        this.$message.warning("附件不存在");
+        return;
+      }
+
+      try {
+        await this.$confirm("确定删除当前附件吗？", "提示", {
+          type: "warning"
+        });
+        await collectionFileDelete({
+          fileIds: [row.id]
+        });
+        this.$message.success("附件删除成功");
+        await this.loadAttachmentFiles(this.getAttachmentBizld());
+      } catch (error) {
+        if (error !== "cancel") {
+          this.$message.error("附件删除失败");
+        }
+      }
+    },
     handleSearch() {
       this.currentPage = 1;
       this.fetchList();
@@ -503,10 +677,12 @@ export default {
       this.requestForm = createDefaultForm();
       this.requestItems = [];
       this.selectedListId = "";
+      this.requestFiles = [];
       this.currentDialogListId = this.collectionLists.length ? this.collectionLists[0].id : "";
       if (this.currentDialogListId) {
         await this.loadInventoryDetailRows(this.currentDialogListId);
       }
+      await this.loadAttachmentFiles("");
       this.dialogVisible = true;
       this.$nextTick(() => {
         if (this.$refs.requestFormRef) {
@@ -535,6 +711,7 @@ export default {
         };
         this.requestItems = (data.itemList || []).map((item) => mapDetailRow(item));
         this.selectedListId = data.selectedInventoryId || "";
+        await this.loadAttachmentFiles(data.requestNo || "");
         this.currentDialogListId = this.selectedListId || (this.collectionLists.length ? this.collectionLists[0].id : "");
         if (this.currentDialogListId) {
           await this.loadInventoryDetailRows(this.currentDialogListId);
@@ -566,6 +743,8 @@ export default {
       this.requestItems = [];
       this.selectedListId = "";
       this.currentListDetails = [];
+      this.requestFiles = [];
+      this.attachmentLoading = false;
     },
     submitRequestForm() {
       if (!this.$refs.requestFormRef) {
@@ -590,11 +769,22 @@ export default {
             unitName: this.requestForm.unitName,
             department: this.requestForm.department,
             applicant: this.requestForm.applicant,
+            manager: this.requestForm.manager,
+            requestedAt: this.requestForm.requestedAt,
+            expectedAt: this.requestForm.expectedAt,
             reason: this.requestForm.reason,
             selectedInventoryId: this.selectedListId
           };
           const request = payload.id ? imageCallUpdate : imageCallSave;
           const res = await request(payload);
+          const savedData = (res && res.data) || {};
+          if (savedData && savedData.requestNo) {
+            this.requestForm = {
+              ...this.requestForm,
+              ...savedData
+            };
+            await this.loadAttachmentFiles(savedData.requestNo);
+          }
           this.currentPage = 1;
           await this.fetchList();
           this.closeMainDialog();
@@ -822,18 +1012,13 @@ export default {
   background: #ffffff;
 }
 
-.image-apply-dialog__steps {
-  padding: 12px 18px 14px;
-}
-
 .image-apply-dialog__panel {
   min-height: 610px;
-  padding: 8px 10px 16px;
-  border-top: 1px solid #dbe4ee;
+  padding: 14px 10px 16px;
 }
 
 .image-request-form {
-  margin-bottom: 10px;
+  margin-bottom: 14px;
 }
 
 .image-request-form__grid {
@@ -852,8 +1037,16 @@ export default {
 }
 
 .image-request-form /deep/ .el-input,
-.image-request-form /deep/ .el-select {
+.image-request-form /deep/ .el-select,
+.image-request-form /deep/ .el-date-editor {
   width: 100%;
+}
+
+.image-request-form /deep/ .el-input__inner,
+.image-request-form /deep/ .el-textarea__inner {
+  border-radius: 6px;
+  border-color: #d7e3f3;
+  background: #fbfdff;
 }
 
 .image-request-items {
@@ -864,9 +1057,11 @@ export default {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 12px;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
   border-bottom: 1px solid #dbe4ee;
-  background: #ffffff;
+  background: #f8fbff;
 }
 
 .image-request-items__title {
@@ -875,9 +1070,15 @@ export default {
   font-weight: 600;
 }
 
+.image-request-items__source {
+  margin-left: auto;
+  color: #6e86a6;
+  font-size: 13px;
+}
+
 .image-request-items__table /deep/ th {
-  background: #ffffff;
-  color: #4a5568;
+  background: #f7faff;
+  color: #17365d;
   font-weight: 700;
 }
 
@@ -892,6 +1093,14 @@ export default {
 
 .image-column-check {
   margin-left: 4px;
+}
+
+.image-request-attachments {
+  margin-top: 16px;
+}
+
+.image-request-attachments__upload {
+  margin-left: auto;
 }
 
 .image-apply-dialog__footer {
@@ -1045,3 +1254,10 @@ export default {
   }
 }
 </style>
+
+
+
+
+
+
+

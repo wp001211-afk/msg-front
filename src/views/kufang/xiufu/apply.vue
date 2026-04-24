@@ -203,38 +203,25 @@
 
                 <div class="sub-table-section">
                     <div class="sub-table-toolbar">
-                        <el-upload :action="imageUploadAction" :headers="uploadHeaders" :data="buildImageUploadData('全图')"
+                        <el-upload :action="imageUploadAction" :headers="uploadHeaders" :data="buildImageUploadData()"
                             :show-file-list="false" :before-upload="beforeImageUpload"
                             :on-success="handleImageUploadSuccess" :on-error="handleUploadError" :disabled="isDialogReadonly">
                             <el-button size="mini" plain icon="el-icon-plus" :disabled="isDialogReadonly"
-                                class="sub-table-toolbar__primary">上传藏品现状全图</el-button>
+                                class="sub-table-toolbar__primary">上传藏品现状全图/局部图</el-button>
                         </el-upload>
-                        <el-upload :action="imageUploadAction" :headers="uploadHeaders" :data="buildImageUploadData('局部图')"
-                            :show-file-list="false" :before-upload="beforeImageUpload"
-                            :on-success="handleImageUploadSuccess" :on-error="handleUploadError" :disabled="isDialogReadonly">
-                            <el-button size="mini" plain icon="el-icon-picture-outline" :disabled="isDialogReadonly"
-                                class="sub-table-toolbar__primary">上传藏品现状局部图</el-button>
-                        </el-upload>
-                        <el-button size="mini" plain :disabled="isDialogReadonly"
-                            class="sub-table-toolbar__danger" @click="handleDeleteSelectedImages">删除</el-button>
                     </div>
-                    <el-table :data="imagesData" border size="small" empty-text="暂无数据"
-                        @selection-change="handleImageSelectionChange">
-                        <el-table-column type="selection" width="45" align="center" :selectable="() => !isDialogReadonly" />
+                    <el-table :data="imagesData" border size="small" empty-text="暂无数据">
                         <el-table-column type="index" label="序" width="50" align="center" />
-                        <el-table-column prop="position" label="图片位置" min-width="120" />
-                        <el-table-column prop="code" label="图片编号" min-width="150" />
-                        <el-table-column label="图片" min-width="160" align="center">
-                            <template slot-scope="{ row }">
-                                <img v-if="row.fileUrl" :src="row.fileUrl" class="detail-image-preview" />
-                                <div v-else class="detail-image-preview detail-image-preview--empty">暂无图片</div>
-                            </template>
-                        </el-table-column>
-                        <el-table-column label="操作" width="140" align="center">
+                        <el-table-column prop="mimeType" label="类型说明" min-width="160" show-overflow-tooltip />
+                        <el-table-column prop="fileName" label="文件名称" min-width="250" show-overflow-tooltip />
+                        <el-table-column prop="fileSuffix" label="后缀名" width="100" align="center" />
+                        <el-table-column prop="fileSize" label="大小" width="100" align="center" />
+                        <el-table-column prop="remark" label="备注" min-width="120" show-overflow-tooltip />
+                        <el-table-column label="操作" width="120" align="center">
                             <template slot-scope="{ row }">
                                 <el-button type="text" size="mini" @click="handleFilePreview(row)">查看</el-button>
-                                <el-button v-if="!isDialogReadonly" type="text" size="mini"
-                                    @click="handleDeleteImage(row)">删除</el-button>
+                                <el-button type="text" size="mini" class="danger-action" :disabled="isDialogReadonly"
+                                    @click="handleFileDelete(row)">删除</el-button>
                             </template>
                         </el-table-column>
                     </el-table>
@@ -252,12 +239,16 @@
                     </div>
                     <el-table :data="attachmentsData" border size="small" empty-text="暂无数据">
                         <el-table-column type="index" label="序" width="50" align="center" />
-                        <el-table-column prop="name" label="文件名称" min-width="250" />
-                        <el-table-column prop="ext" label="后缀名" width="90" align="center" />
-                        <el-table-column prop="size" label="大小" width="100" align="center" />
-                        <el-table-column label="操作" width="100" align="center">
+                        <el-table-column prop="mimeType" label="类型说明" min-width="160" show-overflow-tooltip />
+                        <el-table-column prop="fileName" label="文件名称" min-width="250" show-overflow-tooltip />
+                        <el-table-column prop="fileSuffix" label="后缀名" width="100" align="center" />
+                        <el-table-column prop="fileSize" label="大小" width="100" align="center" />
+                        <el-table-column prop="remark" label="备注" min-width="120" show-overflow-tooltip />
+                        <el-table-column label="操作" width="120" align="center">
                             <template slot-scope="{ row }">
                                 <el-button type="text" size="mini" @click="handleFilePreview(row)">查看</el-button>
+                                <el-button type="text" size="mini" class="danger-action" :disabled="isDialogReadonly"
+                                    @click="handleFileDelete(row)">删除</el-button>
                             </template>
                         </el-table-column>
                     </el-table>
@@ -322,33 +313,34 @@
 import { getToken } from "@/utils/auth";
 import {
     collectionFileList,
-    collectionQueryList,
+    collectionFilePreview,
+    collectionFileDelete,
+    collectionList,
     restorationApplyDelete,
-    restorationApplyDeleteImage,
     restorationApplyDetail,
     restorationApplyList,
     restorationApplySave,
     restorationApplyUpdate
 } from "@/api/yewu/sumapi";
 import {
-    RESTORATION_ATTACHMENT_BIZ_TYPE,
     buildRestorationPayload,
     createDialogForm,
     mapRestorationToDialogForm,
     normalizeCollectionRows,
     normalizeFileRows,
-    normalizeRestorationImageRows,
     normalizeRestorationRows
 } from "./restorationApply";
 
 const statusOptions = ["新增", "待审批", "审批中", "已完成", "已归档"];
 const directionOptions = ["出库", "入库"];
+const RESTORATION_ATTACHMENT_UPLOAD_BIZ_TYPE = "cpxffj";
+const RESTORATION_IMAGE_ATTACHMENT_BIZ_TYPE = "cpxfjb";
 
 export default {
     name: "StorageRestorationApply",
     data() {
         return {
-            imageUploadAction: process.env.VUE_APP_BASE_API + "/collection/restorationApply/uploadImage",
+            imageUploadAction: process.env.VUE_APP_BASE_API + "/collection/file/upload",
             attachmentUploadAction: process.env.VUE_APP_BASE_API + "/collection/file/upload",
             uploadHeaders: {
                 Authorization: "Bearer " + getToken()
@@ -474,13 +466,14 @@ export default {
                 已归档: "success"
             }[status] || "info";
         },
-        openCreateDialog() {
+        async openCreateDialog() {
             this.dialogMode = "create";
             this.dialogForm = createDialogForm("出库");
             this.imagesData = [];
             this.attachmentsData = [];
             this.selectedImageRows = [];
             this.dialogVisible = true;
+            await Promise.all([this.loadImageFiles(""), this.loadAttachmentFiles("")]);
         },
         async handleInboundApply() {
             if (!this.currentRow) {
@@ -528,10 +521,11 @@ export default {
                 sourceApplyNo: sourceRecord.number || this.currentRow.number || "",
                 approvalStatus: "待审批"
             };
-            this.imagesData = normalizeRestorationImageRows(sourceRecord.imageList || []);
+            this.imagesData = [];
             this.attachmentsData = [];
             this.selectedImageRows = [];
             this.dialogVisible = true;
+            await Promise.all([this.loadImageFiles(""), this.loadAttachmentFiles("")]);
         },
         async openViewDialog(row) {
             this.currentRow = row || null;
@@ -550,44 +544,61 @@ export default {
                 const res = await restorationApplyDetail({ id });
                 const data = normalizeRestorationRows([(res && res.data) || {}])[0] || {};
                 this.dialogForm = mapRestorationToDialogForm(data);
-                this.imagesData = normalizeRestorationImageRows((res && res.data && res.data.imageList) || []);
-                await this.loadAttachmentFiles(id);
+                await Promise.all([this.loadImageFiles(this.getAttachmentBizld()), this.loadAttachmentFiles(this.getAttachmentBizld())]);
             } catch (error) {
                 this.$message.error("修复申请详情加载失败");
             }
         },
-        async loadAttachmentFiles(id) {
-            if (!id) {
-                this.attachmentsData = [];
-                return;
-            }
+        getAttachmentBizld() {
+            return String(this.dialogForm.recordNo || "").trim();
+        },
+        async loadImageFiles(recordNo) {
+            const bizValue = recordNo === undefined || recordNo === null ? "" : String(recordNo).trim();
             try {
                 const res = await collectionFileList({
-                    bizType: RESTORATION_ATTACHMENT_BIZ_TYPE,
-                    bizId: id
+                    bizType: RESTORATION_IMAGE_ATTACHMENT_BIZ_TYPE,
+                    bizld: bizValue
+                });
+                this.imagesData = normalizeFileRows((res && res.data) || []);
+            } catch (error) {
+                this.imagesData = [];
+            }
+        },
+        async loadAttachmentFiles(recordNo) {
+            const bizValue = recordNo === undefined || recordNo === null ? "" : String(recordNo).trim();
+            try {
+                const res = await collectionFileList({
+                    bizType: RESTORATION_ATTACHMENT_UPLOAD_BIZ_TYPE,
+                    bizld: bizValue
                 });
                 this.attachmentsData = normalizeFileRows((res && res.data) || []);
             } catch (error) {
                 this.attachmentsData = [];
             }
         },
-        buildImageUploadData(position) {
+        buildImageUploadData() {
             return {
-                restorationApplyId: this.dialogForm.id || "",
-                position: position
+                bizType: RESTORATION_IMAGE_ATTACHMENT_BIZ_TYPE,
+                bizld: this.getAttachmentBizld()
             };
         },
         buildAttachmentUploadData() {
             return {
-                bizType: RESTORATION_ATTACHMENT_BIZ_TYPE,
-                bizId: this.dialogForm.id || ""
+                bizType: RESTORATION_ATTACHMENT_UPLOAD_BIZ_TYPE,
+                bizld: this.getAttachmentBizld()
             };
         },
         beforeImageUpload() {
-            return this.beforeUpload("请先保存修复申请后再上传图片");
+            if (this.isDialogReadonly) {
+                return false;
+            }
+            return true;
         },
         beforeAttachmentUpload() {
-            return this.beforeUpload("请先保存修复申请后再上传附件");
+            if (this.isDialogReadonly) {
+                return false;
+            }
+            return true;
         },
         beforeUpload(message) {
             if (this.isDialogReadonly) {
@@ -604,9 +615,8 @@ export default {
                 this.$message.error((res && res.msg) || "图片上传失败");
                 return;
             }
-            const rows = normalizeRestorationImageRows([res.data]);
-            this.imagesData = this.imagesData.concat(rows);
             this.$message.success("图片上传成功");
+            this.loadImageFiles(this.getAttachmentBizld());
         },
         async handleAttachmentUploadSuccess(res) {
             if (!res || res.code !== 200) {
@@ -614,57 +624,47 @@ export default {
                 return;
             }
             this.$message.success("附件上传成功");
-            await this.loadAttachmentFiles(this.dialogForm.id);
+            await this.loadAttachmentFiles(this.getAttachmentBizld());
         },
         handleUploadError() {
             this.$message.error("上传失败");
         },
-        handleFilePreview(row) {
-            if (!row || !row.fileUrl) {
-                this.$message.warning("文件地址不存在");
-                return;
-            }
-            window.open(row.fileUrl, "_blank");
-        },
-        handleImageSelectionChange(rows) {
-            this.selectedImageRows = rows || [];
-        },
-        async handleDeleteSelectedImages() {
-            if (this.isDialogReadonly) {
-                return;
-            }
-            if (!this.selectedImageRows.length) {
-                this.$message.warning("请先勾选要删除的图片");
+        async handleFilePreview(row) {
+            if (!row || !row.id) {
+                this.$message.warning("附件信息不存在");
                 return;
             }
             try {
-                await this.$confirm("确定删除选中的图片吗？", "提示", {
-                    type: "warning"
-                });
-                const ids = this.selectedImageRows.map((item) => item.id).filter(Boolean);
-                if (ids.length) {
-                    await restorationApplyDeleteImage({ ids });
-                }
-                this.imagesData = this.imagesData.filter((item) => !ids.includes(item.id));
-                this.selectedImageRows = [];
-                this.$message.success("删除成功");
-            } catch (error) { }
+                const blob = await collectionFilePreview(row.id);
+                const previewUrl = window.URL.createObjectURL(blob);
+                window.open(previewUrl, "_blank");
+                window.setTimeout(() => window.URL.revokeObjectURL(previewUrl), 1000 * 60);
+            } catch (error) {
+                this.$message.error("附件预览失败");
+            }
         },
-        async handleDeleteImage(row) {
-            if (!row) {
+        async handleFileDelete(row) {
+            if (!row || !row.id) {
+                this.$message.warning("附件信息不存在");
                 return;
             }
             try {
-                await this.$confirm("确定删除该图片吗？", "提示", {
+                await this.$confirm("确定删除当前附件吗？", "提示", {
+                    confirmButtonText: "确定",
+                    cancelButtonText: "取消",
                     type: "warning"
                 });
-                if (row.id) {
-                    await restorationApplyDeleteImage({ id: row.id });
+                await collectionFileDelete({ fileIds: [row.id] });
+                this.$message.success("附件删除成功");
+                await Promise.all([
+                    this.loadImageFiles(this.getAttachmentBizld()),
+                    this.loadAttachmentFiles(this.getAttachmentBizld())
+                ]);
+            } catch (error) {
+                if (error !== "cancel" && error !== "close") {
+                    this.$message.error("附件删除失败");
                 }
-                this.imagesData = this.imagesData.filter((item) => item.id !== row.id);
-                this.selectedImageRows = this.selectedImageRows.filter((item) => item.id !== row.id);
-                this.$message.success("删除成功");
-            } catch (error) { }
+            }
         },
         async handleNextStep() {
             if (!this.dialogForm.projectName) {
@@ -687,8 +687,7 @@ export default {
                     : await restorationApplySave(payload);
                 const data = normalizeRestorationRows([(res && res.data) || {}])[0] || {};
                 this.dialogForm = mapRestorationToDialogForm(data);
-                this.imagesData = normalizeRestorationImageRows((res && res.data && res.data.imageList) || []);
-                await this.loadAttachmentFiles(this.dialogForm.id);
+                await Promise.all([this.loadImageFiles(this.getAttachmentBizld()), this.loadAttachmentFiles(this.getAttachmentBizld())]);
                 this.$message.success(this.dialogForm.direction === "入库" ? "入库申请已保存" : "修复申请已保存");
                 await this.fetchList();
             } catch (error) { }
@@ -725,14 +724,12 @@ export default {
             this.tempSelectedCollection = null;
             this.collectionSearchQuery = "";
             this.collectionDialogVisible = true;
-            if (!this.collectionRows.length) {
-                await this.fetchCollectionRows();
-            }
+            await this.fetchCollectionRows();
         },
         async fetchCollectionRows() {
             this.collectionLoading = true;
             try {
-                const res = await collectionQueryList({
+                const res = await collectionList({
                     pageNum: 1,
                     pageSize: 9999
                 });
@@ -947,6 +944,10 @@ export default {
 .dialog-footer {
     text-align: right;
     padding-top: 10px;
+}
+
+.danger-action {
+    color: #f56c6c;
 }
 
 .clickable-input ::v-deep .el-input__inner {

@@ -1,187 +1,241 @@
 <template>
-    <div class="system-page cabinet-page compact-list-page">
-        <a-card :bordered="false" class="system-filter-card cabinet-filter-card">
-            <div class="cabinet-filter-shell">
-                <div class="cabinet-filter-fields">
-                    <div class="field-block field-block--inline">
-                        <label>所属展厅</label>
-                        <a-select v-model="filters.hallId" allow-clear placeholder="所属展厅" style="width: 100%">
-                            <a-select-option v-for="hall in hallOptions" :key="hall.id" :value="hall.id">{{
-                                hall.hallName }}</a-select-option>
-                        </a-select>
-                    </div>
-                    <div class="field-block field-block--inline">
-                        <label>展柜类型</label>
-                        <a-select v-model="filters.cabinetType" allow-clear placeholder="展柜类型" style="width: 100%">
-                            <a-select-option v-for="item in cabinetTypes" :key="item" :value="item">{{ item
-                                }}</a-select-option>
-                        </a-select>
-                    </div>
-                    <div class="field-block field-block--inline">
-                        <label>监测状态</label>
-                        <a-select v-model="filters.monitorStatus" allow-clear placeholder="监测状态" style="width: 100%">
-                            <a-select-option v-for="item in monitorStatuses" :key="item" :value="item">{{ item
-                                }}</a-select-option>
-                        </a-select>
-                    </div>
-                    <div class="field-block field-block--inline">
-                        <label>功能类型</label>
-                        <a-select v-model="filters.functionType" allow-clear placeholder="功能类型" style="width: 100%">
-                            <a-select-option v-for="item in functionTypes" :key="item" :value="item">{{ item
-                                }}</a-select-option>
-                        </a-select>
-                    </div>
-                </div>
-
-                <div class="filter-actions cabinet-filter-actions">
-                    <a-button type="primary" class="amber-action" @click="handleSearch">查询</a-button>
-                    <a-button @click="resetFilters">重置</a-button>
-                    <a-button type="primary" class="ocean-action" icon="plus" @click="openDialog()">新增</a-button>
-                </div>
-            </div>
-        </a-card>
-
-        <div class="cabinet-stat-bar">
-            <span>监测点位总数：{{ statusSummary.total }}</span>
-            <span>报警：{{ statusSummary.alert }}</span>
-            <span>预警：{{ statusSummary.warning }}</span>
-            <span>正常：{{ statusSummary.normal }}</span>
-            <span>数据异常：{{ statusSummary.error }}</span>
+    <div class="cabinets-page">
+        <div class="cabinets-stat-bar">
+            <span>监测点位总数: {{ statusSummary.total }}</span>
+            <span>报警: {{ statusSummary.alert }}</span>
+            <span>预警: {{ statusSummary.warning }}</span>
+            <span>正常: {{ statusSummary.normal }}</span>
+            <span>数据异常: {{ statusSummary.error }}</span>
         </div>
 
-        <a-card :bordered="false" class="system-table-card cabinet-table-card">
-            <a-table :data-source="filteredRecords" :columns="columns" :pagination="pagination" row-key="id"
-                :locale="{ emptyText: '非常抱歉~没有符合条件的数据' }">
-                <template slot="indexCell" slot-scope="text">
-                    {{ text }}
-                </template>
-                <template slot="monitorStatusCell" slot-scope="text">
-                    <a-tag :color="statusColor(text)">{{ text }}</a-tag>
-                </template>
-                <template slot="monitorDataCell" slot-scope="text, record">
-                    <span>{{ record.monitorRemark || text || '暂无数据' }}</span>
-                </template>
-                <template slot="actionCell" slot-scope="text, record">
-                    <a class="action-link" @click="openDialog(record)">编辑</a>
-                    <a class="action-link action-link--danger" @click="removeRecord(record.id)">删除</a>
-                </template>
-            </a-table>
-        </a-card>
+        <div shadow="never" class="cabinets-filter-card" style="padding-top: 15px;">
+            <el-form :model="filters" class="cabinets-filter-form" label-width="78px" @submit.native.prevent>
+                <el-row :gutter="16" type="flex" align="middle" class="cabinets-filter-row">
+                    <el-col :xl="4" :lg="6" :md="12" :sm="12" :xs="24">
+                        <el-form-item label="所属展厅">
+                            <el-select v-model="filters.hallId" clearable placeholder="所属展厅" class="full-width">
+                                <el-option v-for="hall in hallOptions" :key="hall.id" :label="hall.hallName"
+                                    :value="hall.id" />
+                            </el-select>
+                        </el-form-item>
+                    </el-col>
 
-        <a-modal :visible="dialogVisible" :title="editingId ? '编辑' : '新增'" :width="1360" :footer="null" centered
-            class="cabinet-modal" @cancel="closeDialog">
+                    <el-col :xl="4" :lg="6" :md="12" :sm="12" :xs="24">
+                        <el-form-item label="展柜类型">
+                            <el-select v-model="filters.cabinetType" clearable placeholder="展柜类型" class="full-width">
+                                <el-option v-for="item in cabinetTypes" :key="item" :label="item" :value="item" />
+                            </el-select>
+                        </el-form-item>
+                    </el-col>
+
+                    <el-col :xl="4" :lg="6" :md="12" :sm="12" :xs="24">
+                        <el-form-item label="监测状态">
+                            <el-select v-model="filters.monitorStatus" clearable placeholder="监测状态" class="full-width">
+                                <el-option v-for="item in monitorStatuses" :key="item" :label="item" :value="item" />
+                            </el-select>
+                        </el-form-item>
+                    </el-col>
+
+                    <el-col :xl="4" :lg="6" :md="12" :sm="12" :xs="24">
+                        <el-form-item label="功能类型">
+                            <el-select v-model="filters.functionType" clearable placeholder="功能类型" class="full-width">
+                                <el-option v-for="item in functionTypes" :key="item" :label="item" :value="item" />
+                            </el-select>
+                        </el-form-item>
+                    </el-col>
+
+                    <el-col :xl="8" :lg="24" :md="24" :sm="24" :xs="24" class="cabinets-filter-actions-col" style="margin-right: 20px;">
+                        <div class="cabinets-filter-actions">
+                            <el-button type="primary" class="amber-action" @click="handleSearch">查询</el-button>
+                            <el-button @click="resetFilters">重置</el-button>
+                            <el-button type="primary" class="ocean-action" icon="el-icon-plus"
+                                @click="openDialog()">新增</el-button>
+                        </div>
+                    </el-col>
+                </el-row>
+            </el-form>
+        </div>
+
+        <el-card shadow="never" class="cabinets-table-card">
+            <div class="cabinets-table-wrap">
+                <el-table :data="records" row-key="id" class="cabinets-table" style="height: calc(100vh - 336px)"
+                    empty-text="非常抱歉~没有符合条件的数据">
+                    <el-table-column prop="cabinetCode" label="编号" min-width="120" show-overflow-tooltip />
+                    <el-table-column prop="cabinetType" label="展柜类型" min-width="150" show-overflow-tooltip />
+                    <el-table-column prop="volume" label="展柜大小（m³）" min-width="150" show-overflow-tooltip />
+                    <el-table-column prop="functionType" label="展柜功能类型" min-width="170" show-overflow-tooltip />
+                    <el-table-column prop="hallName" label="所属展厅" min-width="160" show-overflow-tooltip />
+
+                    <el-table-column label="监测状态" min-width="120">
+                        <template slot-scope="scope">
+                            <span :class="['monitor-status-text', statusTextClass(scope.row.monitorStatus)]">
+                                {{ scope.row.monitorStatus || "--" }}
+                            </span>
+                        </template>
+                    </el-table-column>
+
+                    <el-table-column label="实时监测数据" min-width="260" show-overflow-tooltip>
+                        <template slot-scope="scope">
+                            <span class="monitor-data-text">{{ scope.row.monitorRemark || scope.row.monitorData ||
+                                "暂无数据" }}</span>
+                        </template>
+                    </el-table-column>
+
+                    <el-table-column label="操作" width="140" align="center">
+                        <template slot-scope="scope">
+                            <div class="table-actions">
+                                <el-button type="text" class="action-link" @click="openDialog(scope.row)">编辑</el-button>
+                                <el-button type="text" class="action-link action-link--danger"
+                                    @click="removeRecord(scope.row.id)">删除</el-button>
+                            </div>
+                        </template>
+                    </el-table-column>
+                </el-table>
+            </div>
+
+            <div class="cabinets-pagination">
+                <el-pagination :current-page="currentPage" :page-size="pageSize" :page-sizes="pageSizes"
+                    :total="pageCount" background layout="total, prev, pager, next, sizes"
+                    @current-change="handleCurrentChange" @size-change="handleSizeChange" />
+            </div>
+        </el-card>
+
+        <el-dialog :visible.sync="dialogVisible" :title="editingId ? '编辑' : '新增'" width="1600px" top="18px"
+            :close-on-click-modal="false" class="cabinet-modal" @closed="handleDialogClosed">
             <div class="cabinet-form">
                 <div class="cabinet-form__body">
-                    <div class="cabinet-grid cabinet-grid--code">
-                        <div class="cabinet-item cabinet-item--code">
-                            <label><span class="required-star">*</span> 展柜编号：</label>
-                            <div class="cabinet-code-input">
-                                <span class="cabinet-code-prefix">ZG</span>
-                                <a-input v-model="form.codeSuffix" />
-                            </div>
-                        </div>
-                        <div class="cabinet-helper">编号为数字或数字与字母的组合，不能重复。建议：如可命名为001。</div>
-                    </div>
+                    <el-form ref="cabinetForm" :model="form" :rules="formRules" label-width="128px"
+                        class="cabinet-detail-form">
+                        <el-row :gutter="28">
+                            <el-col :span="24">
+                                <div class="cabinet-code-row">
+                                    <el-form-item label="展柜编号" prop="codeSuffix" class="cabinet-code-row__item">
+                                        <div class="cabinet-code-input">
+                                            <span class="cabinet-code-prefix">ZG</span>
+                                            <el-input v-model.trim="form.codeSuffix" />
+                                        </div>
+                                    </el-form-item>
+                                    <div class="cabinet-helper">编号为数字或数字与字母的组合，不能重复。建议：如可命名为001。</div>
+                                </div>
+                            </el-col>
 
-                    <div class="cabinet-grid cabinet-grid--double">
-                        <div class="cabinet-item">
-                            <label><span class="required-star">*</span> 展柜所在位置：</label>
-                            <a-select v-model="form.hallId" placeholder="所属展厅" style="width: 100%">
-                                <a-select-option v-for="hall in hallOptions" :key="hall.id" :value="hall.id">{{
-                                    hall.hallName
-                                    }}</a-select-option>
-                            </a-select>
-                        </div>
-                        <div class="cabinet-item">
-                            <label></label>
-                            <a-input v-model="form.locationDesc" placeholder="具体位置描述" />
-                        </div>
-                    </div>
+                            <el-col :xl="12" :lg="12" :md="24">
+                                <el-form-item label="展柜所在位置" prop="hallId">
+                                    <el-select v-model="form.hallId" placeholder="所属展厅" class="full-width">
+                                        <el-option v-for="hall in hallOptions" :key="hall.id" :label="hall.hallName"
+                                            :value="hall.id" />
+                                    </el-select>
+                                </el-form-item>
+                            </el-col>
 
-                    <div class="cabinet-grid cabinet-grid--double">
-                        <div class="cabinet-item">
-                            <label><span class="required-star">*</span> 展柜类型：</label>
-                            <a-select v-model="form.cabinetType" placeholder="请选择展柜类型" style="width: 100%">
-                                <a-select-option v-for="item in cabinetTypes" :key="item" :value="item">{{ item
-                                    }}</a-select-option>
-                            </a-select>
-                        </div>
-                        <div class="cabinet-item cabinet-item--volume">
-                            <label><span class="required-star">*</span> 展柜大小（m）：</label>
-                            <div class="volume-inputs">
-                                <a-input-number v-model="form.length" :min="0" :precision="2" placeholder="长"
-                                    style="width: 100%" />
-                                <span class="measure-suffix">m</span>
-                                <span class="volume-operator">x</span>
-                                <a-input-number v-model="form.width" :min="0" :precision="2" placeholder="宽"
-                                    style="width: 100%" />
-                                <span class="measure-suffix">m</span>
-                                <span class="volume-operator">x</span>
-                                <a-input-number v-model="form.height" :min="0" :precision="2" placeholder="高"
-                                    style="width: 100%" />
-                                <span class="measure-suffix">m</span>
-                                <a-input :value="volumeText" placeholder="体积" disabled />
-                                <span class="volume-unit">m³（立方米）</span>
-                            </div>
-                        </div>
-                    </div>
+                            <el-col :xl="12" :lg="12" :md="24">
+                                <el-form-item label="具体位置描述">
+                                    <el-input v-model.trim="form.locationDesc" placeholder="具体位置描述" />
+                                </el-form-item>
+                            </el-col>
 
-                    <div class="cabinet-grid cabinet-grid--double">
-                        <div class="cabinet-item">
-                            <label>展柜功能类型：</label>
-                            <a-select v-model="form.functionType" placeholder="请选择展柜功能类型" style="width: 100%">
-                                <a-select-option v-for="item in functionTypes" :key="item" :value="item">{{ item
-                                    }}</a-select-option>
-                            </a-select>
-                        </div>
-                        <div class="cabinet-item">
-                            <label></label>
-                            <a-input v-model="form.controlContent" placeholder="若含控制设备，请描述具体控制内容，如：恒温恒湿" />
-                        </div>
-                    </div>
+                            <el-col :xl="12" :lg="12" :md="24">
+                                <el-form-item label="展柜类型" prop="cabinetType">
+                                    <el-select v-model="form.cabinetType" placeholder="请选择展柜类型" class="full-width">
+                                        <el-option v-for="item in cabinetTypes" :key="item" :label="item"
+                                            :value="item" />
+                                    </el-select>
+                                </el-form-item>
+                            </el-col>
 
-                    <div class="cabinet-grid cabinet-grid--double">
-                        <div class="cabinet-item">
-                            <label>展柜厂商：</label>
-                            <a-input v-model="form.vendor" />
-                        </div>
-                        <div class="cabinet-item">
-                            <label>展柜型号：</label>
-                            <a-input v-model="form.model" />
-                        </div>
-                    </div>
+                            <el-col :xl="12" :lg="12" :md="24">
+                                <el-form-item label="展柜大小（m）">
+                                    <div class="volume-inputs">
+                                        <el-input-number v-model="form.length" :min="0" :precision="2" :controls="false"
+                                            class="volume-inputs__field" />
+                                        <span class="measure-suffix">m</span>
+                                        <span class="volume-operator">x</span>
+                                        <el-input-number v-model="form.width" :min="0" :precision="2" :controls="false"
+                                            class="volume-inputs__field" />
+                                        <span class="measure-suffix">m</span>
+                                        <span class="volume-operator">x</span>
+                                        <el-input-number v-model="form.height" :min="0" :precision="2" :controls="false"
+                                            class="volume-inputs__field" />
+                                        <span class="measure-suffix">m</span>
+                                        <el-input :value="volumeText" placeholder="体积" disabled
+                                            class="volume-inputs__field" />
+                                        <span class="volume-unit">m³（立方米）</span>
+                                    </div>
+                                </el-form-item>
+                            </el-col>
 
-                    <div class="cabinet-grid cabinet-grid--triple">
-                        <div class="cabinet-item">
-                            <label>厂商电话</label>
-                            <a-input v-model="form.vendorPhone" />
-                        </div>
-                        <div class="cabinet-item">
-                            <label>厂商联系人：</label>
-                            <a-input v-model="form.contactPerson" />
-                        </div>
-                        <div class="cabinet-item">
-                            <label>联系人电话</label>
-                            <a-input v-model="form.contactPhone" />
-                        </div>
-                    </div>
+                            <el-col :xl="12" :lg="12" :md="24">
+                                <el-form-item label="展柜功能类型">
+                                    <el-select v-model="form.functionType" placeholder="请选择展柜功能类型" class="full-width">
+                                        <el-option v-for="item in functionTypes" :key="item" :label="item"
+                                            :value="item" />
+                                    </el-select>
+                                </el-form-item>
+                            </el-col>
+
+                            <el-col :xl="12" :lg="12" :md="24">
+                                <el-form-item label="控制内容">
+                                    <el-input v-model.trim="form.controlContent"
+                                        placeholder="若含控制设备，请描述具体控制内容，如：恒温恒湿" />
+                                </el-form-item>
+                            </el-col>
+
+                            <el-col :xl="12" :lg="12" :md="24">
+                                <el-form-item label="展柜厂商">
+                                    <el-input v-model.trim="form.vendor" />
+                                </el-form-item>
+                            </el-col>
+
+                            <el-col :xl="12" :lg="12" :md="24">
+                                <el-form-item label="展柜型号">
+                                    <el-input v-model.trim="form.model" />
+                                </el-form-item>
+                            </el-col>
+
+                            <el-col :xl="8" :lg="8" :md="24">
+                                <el-form-item label="厂商电话">
+                                    <el-input v-model.trim="form.vendorPhone" />
+                                </el-form-item>
+                            </el-col>
+
+                            <el-col :xl="8" :lg="8" :md="24">
+                                <el-form-item label="厂商联系人">
+                                    <el-input v-model.trim="form.contactPerson" />
+                                </el-form-item>
+                            </el-col>
+
+                            <el-col :xl="8" :lg="8" :md="24">
+                                <el-form-item label="联系人电话">
+                                    <el-input v-model.trim="form.contactPhone" />
+                                </el-form-item>
+                            </el-col>
+                        </el-row>
+                    </el-form>
 
                     <div class="cabinet-detail-block">
                         <div class="cabinet-detail-block__header">
                             <div class="cabinet-detail-block__label">柜内藏品信息：</div>
-                            <a class="download-link" @click="downloadCabinetCollections">下载当前展柜藏品信息</a>
+                            <el-button type="text" class="download-link"
+                                @click="downloadCabinetCollections">下载当前展柜藏品信息</el-button>
                         </div>
-                        <a-table :data-source="currentCollections" :columns="collectionColumns" :pagination="false"
-                            row-key="collectionCode" size="middle" :locale="{ emptyText: '暂无藏品列表' }" />
+                        <el-table :data="currentCollections" border size="small" row-key="collectionCode"
+                            class="cabinet-detail-table" empty-text="暂无藏品列表">
+                            <el-table-column prop="cabinetCode" label="展柜编号" min-width="150" show-overflow-tooltip />
+                            <el-table-column prop="ownership" label="藏品归属" min-width="150" show-overflow-tooltip />
+                            <el-table-column prop="collectionAlias" label="藏品别名名称" min-width="170"
+                                show-overflow-tooltip />
+                            <el-table-column prop="collectionCode" label="藏品编号" min-width="160" show-overflow-tooltip />
+                            <el-table-column prop="collectionName" label="藏品名称" min-width="180" show-overflow-tooltip />
+                        </el-table>
                     </div>
                 </div>
 
                 <div class="cabinet-form__footer">
-                    <a-button type="primary" class="amber-action" @click="saveRecord">保存</a-button>
-                    <a-button @click="closeDialog">取消</a-button>
+                    <el-button type="primary" class="amber-action" @click="saveRecord">保存</el-button>
+                    <el-button @click="closeDialog">取消</el-button>
                 </div>
             </div>
-        </a-modal>
+        </el-dialog>
     </div>
 </template>
 
@@ -201,10 +255,10 @@ const monitorStatuses = ["报警", "预警", "正常", "数据异常"];
 
 const createEmptyForm = () => ({
     codeSuffix: "",
-    hallId: undefined,
+    hallId: "",
     locationDesc: "",
-    cabinetType: undefined,
-    functionType: undefined,
+    cabinetType: "",
+    functionType: "",
     length: null,
     width: null,
     height: null,
@@ -227,43 +281,28 @@ export default {
             functionTypes,
             monitorStatuses,
             filters: {
-                hallId: undefined,
-                cabinetType: undefined,
-                monitorStatus: undefined,
-                functionType: undefined
+                hallId: "",
+                cabinetType: "",
+                monitorStatus: "",
+                functionType: ""
             },
             records: [],
             dialogVisible: false,
             editingId: "",
             form: createEmptyForm(),
             currentCollections: [],
-            columns: [
-                { title: "编号", dataIndex: "cabinetCode", width: 120, scopedSlots: { customRender: "indexCell" } },
-                { title: "展柜类型", dataIndex: "cabinetType", width: 180 },
-                { title: "展柜大小（m³）", dataIndex: "volume", width: 180 },
-                { title: "展柜功能类型", dataIndex: "functionType", width: 190 },
-                { title: "所属展厅", dataIndex: "hallName", width: 180 },
-                { title: "监测状态", dataIndex: "monitorStatus", width: 140, scopedSlots: { customRender: "monitorStatusCell" } },
-                { title: "监测数据", dataIndex: "monitorData", width: 250, scopedSlots: { customRender: "monitorDataCell" } },
-                { title: "操作", key: "action", width: 140, scopedSlots: { customRender: "actionCell" } }
-            ],
-            collectionColumns: [
-                { title: "展柜编号", dataIndex: "cabinetCode" },
-                { title: "藏品归属", dataIndex: "ownership" },
-                { title: "藏品别名名称", dataIndex: "collectionAlias" },
-                { title: "藏品编号", dataIndex: "collectionCode" },
-                { title: "藏品名称", dataIndex: "collectionName" }
-            ],
             pageSize: 50,
             pageSizes: [10, 20, 50],
             currentPage: 1,
-            pageCount: 0
+            pageCount: 0,
+            formRules: {
+                codeSuffix: [{ required: true, message: "请填写展柜编号。", trigger: "blur" }],
+                hallId: [{ required: true, message: "请选择所属展厅。", trigger: "change" }],
+                cabinetType: [{ required: true, message: "请选择展柜类型。", trigger: "change" }]
+            }
         };
     },
     computed: {
-        filteredRecords() {
-            return this.records;
-        },
         statusSummary() {
             const summary = { total: this.records.length, alert: 0, warning: 0, normal: 0, error: 0 };
             this.records.forEach((item) => {
@@ -276,29 +315,10 @@ export default {
         },
         volumeText() {
             const { length, width, height } = this.form;
-            if (!length || !width || !height) return "";
+            if (length === null || width === null || height === null || length === "" || width === "" || height === "") {
+                return "";
+            }
             return (Number(length) * Number(width) * Number(height)).toFixed(2);
-        },
-        pagination() {
-            return {
-                current: this.currentPage,
-                pageSize: this.pageSize,
-                total: this.pageCount,
-                showSizeChanger: true,
-                showQuickJumper: true,
-                pageSizeOptions: this.pageSizes.map(String),
-                showTotal: (total) => `共 ${total} 条`,
-                onChange: (page, pageSize) => {
-                    this.currentPage = page;
-                    this.pageSize = pageSize;
-                    this.listQuery();
-                },
-                onShowSizeChange: (page, pageSize) => {
-                    this.currentPage = 1;
-                    this.pageSize = pageSize;
-                    this.listQuery();
-                }
-            };
         }
     },
     mounted() {
@@ -306,11 +326,11 @@ export default {
         this.listQuery();
     },
     methods: {
-        statusColor(status) {
-            if (status === "报警") return "red";
-            if (status === "预警") return "orange";
-            if (status === "正常") return "green";
-            return "purple";
+        statusTextClass(status) {
+            if (status === "报警") return "is-alert";
+            if (status === "预警") return "is-warning";
+            if (status === "正常") return "is-normal";
+            return "is-error";
         },
         fullCabinetCode(suffix) {
             return suffix ? `ZG${String(suffix).trim()}` : "";
@@ -319,10 +339,10 @@ export default {
             const data = {
                 pageNum: this.currentPage,
                 pageSize: this.pageSize,
-                hallId: this.filters.hallId,
-                cabinetType: this.filters.cabinetType,
-                monitorStatus: this.filters.monitorStatus,
-                functionType: this.filters.functionType
+                hallId: this.filters.hallId || undefined,
+                cabinetType: this.filters.cabinetType || undefined,
+                monitorStatus: this.filters.monitorStatus || undefined,
+                functionType: this.filters.functionType || undefined
             };
             exhibitionCabinetList(data).then((res) => {
                 this.records = (res.rows || []).map((item) => ({
@@ -343,82 +363,103 @@ export default {
         },
         resetFilters() {
             this.filters = {
-                hallId: undefined,
-                cabinetType: undefined,
-                monitorStatus: undefined,
-                functionType: undefined
+                hallId: "",
+                cabinetType: "",
+                monitorStatus: "",
+                functionType: ""
             };
+            this.currentPage = 1;
+            this.listQuery();
+        },
+        handleCurrentChange(page) {
+            this.currentPage = page;
+            this.listQuery();
+        },
+        handleSizeChange(size) {
+            this.pageSize = size;
             this.currentPage = 1;
             this.listQuery();
         },
         openDialog(record) {
             if (record && record.id) {
-                exhibitionCabinetDetail({ id: record.id }).then((res) => {
-                    const detail = res.data || {};
-                    this.editingId = detail.id || record.id;
-                    this.form = {
-                        codeSuffix: String(detail.cabinetCode || "").replace(/^ZG/i, ""),
-                        hallId: detail.hallId || undefined,
-                        locationDesc: detail.locationDesc || "",
-                        cabinetType: detail.cabinetType || undefined,
-                        functionType: detail.functionType || undefined,
-                        length: detail.length != null ? Number(detail.length) : null,
-                        width: detail.width != null ? Number(detail.width) : null,
-                        height: detail.height != null ? Number(detail.height) : null,
-                        controlContent: detail.controlContent || "",
-                        vendor: detail.vendor || "",
-                        model: detail.model || "",
-                        vendorPhone: detail.vendorPhone || "",
-                        contactPerson: detail.contactPerson || "",
-                        contactPhone: detail.contactPhone || "",
-                        monitorStatus: detail.monitorStatus || "正常",
-                        monitorRemark: detail.monitorRemark || ""
-                    };
-                    this.currentCollections = detail.collectionList || [];
-                    this.dialogVisible = true;
-                }).catch(() => {
-                    this.$message.error("获取展柜详情失败");
-                });
+                exhibitionCabinetDetail({ id: record.id })
+                    .then((res) => {
+                        const detail = res.data || {};
+                        this.editingId = detail.id || record.id;
+                        this.form = {
+                            codeSuffix: String(detail.cabinetCode || "").replace(/^ZG/i, ""),
+                            hallId: detail.hallId || "",
+                            locationDesc: detail.locationDesc || "",
+                            cabinetType: detail.cabinetType || "",
+                            functionType: detail.functionType || "",
+                            length: detail.length != null ? Number(detail.length) : null,
+                            width: detail.width != null ? Number(detail.width) : null,
+                            height: detail.height != null ? Number(detail.height) : null,
+                            controlContent: detail.controlContent || "",
+                            vendor: detail.vendor || "",
+                            model: detail.model || "",
+                            vendorPhone: detail.vendorPhone || "",
+                            contactPerson: detail.contactPerson || "",
+                            contactPhone: detail.contactPhone || "",
+                            monitorStatus: detail.monitorStatus || "正常",
+                            monitorRemark: detail.monitorRemark || ""
+                        };
+                        this.currentCollections = detail.collectionList || [];
+                        this.dialogVisible = true;
+                    })
+                    .catch(() => {
+                        this.$message.error("获取展柜详情失败");
+                    });
                 return;
             }
             this.editingId = "";
             this.form = createEmptyForm();
             this.currentCollections = [];
             this.dialogVisible = true;
+            this.$nextTick(() => {
+                if (this.$refs.cabinetForm) {
+                    this.$refs.cabinetForm.clearValidate();
+                }
+            });
         },
         closeDialog() {
             this.dialogVisible = false;
+        },
+        handleDialogClosed() {
             this.editingId = "";
             this.form = createEmptyForm();
             this.currentCollections = [];
+            if (this.$refs.cabinetForm) {
+                this.$refs.cabinetForm.clearValidate();
+            }
         },
-        validateForm() {
-            const code = this.fullCabinetCode(this.form.codeSuffix);
-            if (!this.form.codeSuffix) {
-                this.$message.warning("请填写展柜编号。");
+        async validateForm() {
+            const valid = await new Promise((resolve) => {
+                if (!this.$refs.cabinetForm) {
+                    resolve(true);
+                    return;
+                }
+                this.$refs.cabinetForm.validate((result) => resolve(result));
+            });
+            if (!valid) {
                 return false;
             }
-            if (!this.form.hallId) {
-                this.$message.warning("请选择所属展厅。");
-                return false;
-            }
-            if (!this.form.cabinetType) {
-                this.$message.warning("请选择展柜类型。");
-                return false;
-            }
-            if (!this.form.length || !this.form.width || !this.form.height) {
+            if (this.form.length === null || this.form.width === null || this.form.height === null) {
                 this.$message.warning("请填写完整的展柜尺寸。");
                 return false;
             }
+            const code = this.fullCabinetCode(this.form.codeSuffix);
             if (this.records.some((item) => item.id !== this.editingId && item.cabinetCode === code)) {
                 this.$message.error("展柜编号不能重复。");
                 return false;
             }
             return true;
         },
-        saveRecord() {
-            if (!this.validateForm()) return;
-
+        async saveRecord() {
+            const valid = await this.validateForm();
+            if (!valid) {
+                return;
+            }
             const payload = {
                 cabinetCode: this.fullCabinetCode(this.form.codeSuffix),
                 hallId: this.form.hallId,
@@ -438,26 +479,25 @@ export default {
                 monitorStatus: this.form.monitorStatus || "正常",
                 monitorRemark: this.form.monitorRemark || this.form.controlContent || ""
             };
-
             const request = this.editingId
                 ? exhibitionCabinetUpdate({ ...payload, id: this.editingId })
                 : exhibitionCabinetSave(payload);
-
             request.then(() => {
                 this.$message.success(this.editingId ? "展柜信息已更新。" : "展柜信息已新增。");
-                this.closeDialog();
+                this.dialogVisible = false;
                 this.listQuery();
             });
         },
         removeRecord(id) {
             this.$confirm("确定要删除该展柜吗？", "提示", {
                 type: "warning"
-            }).then(() => {
-                return exhibitionCabinetDelete({ id });
-            }).then(() => {
-                this.$message.success("展柜信息已删除。");
-                this.listQuery();
-            }).catch(() => { });
+            })
+                .then(() => exhibitionCabinetDelete({ id }))
+                .then(() => {
+                    this.$message.success("展柜信息已删除。");
+                    this.listQuery();
+                })
+                .catch(() => { });
         },
         downloadCabinetCollections() {
             this.$message.success("已准备当前展柜藏品信息下载。");
@@ -467,95 +507,198 @@ export default {
 </script>
 
 <style scoped>
-.cabinet-page {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 20px;
+.cabinets-page {
+    min-height: 100%;
+    padding: 18px 10px;
+    background: #edf3fb;
 }
 
-.cabinet-filter-shell {
+.cabinets-stat-bar {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 16px;
+    flex-wrap: wrap;
+    gap: 0;
+    padding: 0 2px 10px;
+    color: #163963;
+    font-size: 16px;
+    font-weight: 700;
 }
 
-.cabinet-filter-fields {
-    flex: 1;
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 12px;
+.cabinets-stat-bar span {
+    margin-right: 24px;
 }
 
-.cabinet-filter-actions {
-    display: flex;
-    gap: 10px;
-    align-items: center;
+.cabinets-filter-card,
+.cabinets-table-card {
+    margin-bottom: 12px;
+    border: 1px solid #d9e1ec;
+    border-radius: 12px;
+    background: #fff;
 }
 
-.cabinet-stat-bar {
-    display: flex;
-    gap: 18px;
-    align-items: center;
-    color: #2f3d51;
-    font-size: 14px;
+.cabinets-filter-card :deep(.el-card__body),
+.cabinets-table-card :deep(.el-card__body) {
+    padding: 12px 14px;
+}
+
+.cabinets-filter-form :deep(.el-form-item) {
+    margin-bottom: 0;
+}
+
+.cabinets-filter-form :deep(.el-form-item__label) {
+    color: #17365d;
     font-weight: 600;
-    padding: 2px 4px 0;
 }
 
-.cabinet-table-card :deep(.ant-table-thead > tr > th) {
-    background: #fbf7f0;
-    color: #5c4a32;
+.cabinets-filter-row {
+    flex-wrap: nowrap;
+    align-items: center;
+}
+
+.cabinets-filter-actions-col {
+    margin-left: auto;
+}
+
+.cabinets-filter-actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 10px;
+    height: 40px;
+}
+
+.full-width {
+    width: 100%;
+}
+
+.amber-action {
+    background: #f0a84a;
+    border-color: #f0a84a;
+    color: #fff;
+}
+
+.amber-action:hover,
+.amber-action:focus {
+    background: #da8e1d;
+    border-color: #da8e1d;
+    color: #fff;
+}
+
+.ocean-action {
+    background: #4c9dff;
+    border-color: #4c9dff;
+    color: #fff;
+}
+
+.ocean-action:hover,
+.ocean-action:focus {
+    background: #2f87ff;
+    border-color: #2f87ff;
+    color: #fff;
+}
+
+.cabinets-table-wrap {
+    overflow-x: auto;
+}
+
+.cabinets-table :deep(.el-table__header-wrapper th) {
+    background: #f6f9fe;
+    color: #395374;
+    font-weight: 700;
+}
+
+.cabinets-table :deep(.el-table td),
+.cabinets-table :deep(.el-table th) {
+    padding: 10px 0;
+}
+
+.cabinets-table :deep(.el-table::before) {
+    background: #dfe7f2;
+}
+
+.monitor-status-text {
+    font-weight: 600;
+}
+
+.monitor-status-text.is-alert {
+    color: #f56c6c;
+}
+
+.monitor-status-text.is-warning {
+    color: #e6a23c;
+}
+
+.monitor-status-text.is-normal {
+    color: #67c23a;
+}
+
+.monitor-status-text.is-error {
+    color: #909399;
+}
+
+.monitor-data-text {
+    color: #536b8c;
+    line-height: 1.6;
+}
+
+.table-actions {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+}
+
+.action-link {
+    color: #31445e;
+}
+
+.action-link--danger {
+    color: #f56c6c;
+}
+
+.cabinets-pagination {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 14px;
 }
 
 .cabinet-form {
     display: flex;
     flex-direction: column;
-    max-height: 76vh;
+    max-height: 78vh;
 }
 
 .cabinet-form__body {
     flex: 1;
     overflow-y: auto;
-    padding: 8px 6px 0;
+    padding: 8px 8px 0;
 }
 
-.cabinet-grid {
-    display: grid;
-    gap: 18px 26px;
+.cabinet-detail-form :deep(.el-form-item) {
     margin-bottom: 18px;
 }
 
-.cabinet-grid--code {
-    grid-template-columns: 560px minmax(0, 1fr);
-    align-items: center;
-}
-
-.cabinet-grid--double {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.cabinet-grid--triple {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.cabinet-item {
-    display: grid;
-    grid-template-columns: 110px minmax(0, 1fr);
-    align-items: center;
-    gap: 10px;
-}
-
-.cabinet-item>label {
-    margin: 0;
-    text-align: right;
+.cabinet-detail-form :deep(.el-form-item__label) {
     color: #4d5d73;
     white-space: nowrap;
 }
 
-.cabinet-item--code {
-    grid-template-columns: 110px minmax(0, 1fr);
+.cabinet-detail-form :deep(.el-input__inner),
+.cabinet-detail-form :deep(.el-select .el-input__inner),
+.cabinet-detail-form :deep(.el-input-number),
+.cabinet-detail-form :deep(.el-input-number .el-input__inner) {
+    height: 36px;
+    line-height: 36px;
+}
+
+.cabinet-code-row {
+    display: grid;
+    grid-template-columns: 560px minmax(0, 1fr);
+    align-items: center;
+    gap: 20px;
+}
+
+.cabinet-code-row__item {
+    margin-bottom: 0 !important;
 }
 
 .cabinet-code-input {
@@ -567,7 +710,7 @@ export default {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    height: 32px;
+    height: 36px;
     border: 1px solid #d9dee8;
     border-right: 0;
     border-radius: 6px 0 0 6px;
@@ -576,17 +719,14 @@ export default {
     font-weight: 700;
 }
 
-.cabinet-code-input :deep(.ant-input) {
+.cabinet-code-input :deep(.el-input__inner) {
     border-radius: 0 6px 6px 0;
 }
 
 .cabinet-helper {
     color: #97a1b1;
     font-size: 13px;
-}
-
-.cabinet-item--volume {
-    grid-template-columns: 126px minmax(0, 1fr);
+    line-height: 1.6;
 }
 
 .volume-inputs {
@@ -594,6 +734,10 @@ export default {
     grid-template-columns: 108px 18px 16px 108px 18px 16px 108px 18px 108px auto;
     align-items: center;
     gap: 8px;
+}
+
+.volume-inputs__field {
+    width: 100%;
 }
 
 .measure-suffix,
@@ -621,22 +765,23 @@ export default {
 }
 
 .download-link {
+    padding: 0;
     color: #f0a84a;
 }
 
-.download-link:hover {
+.download-link:hover,
+.download-link:focus {
     color: #d98c20;
 }
 
-.cabinet-form :deep(.ant-table) {
-    border: 1px solid #edf1f6;
-    border-radius: 10px;
-    overflow: hidden;
-}
-
-.cabinet-form :deep(.ant-table-thead > tr > th) {
+.cabinet-detail-table :deep(.el-table__header-wrapper th) {
     background: #fbf7f0;
     color: #5b4b39;
+    font-weight: 700;
+}
+
+.cabinet-detail-table :deep(.el-table::before) {
+    background: #e7ecf3;
 }
 
 .cabinet-form__footer {
@@ -648,31 +793,35 @@ export default {
     margin-top: 14px;
 }
 
-.required-star {
-    color: #ff6b57;
+.cabinet-modal :deep(.el-dialog) {
+    border-radius: 12px;
+    overflow: hidden;
 }
 
-.action-link+.action-link {
-    margin-left: 10px;
+.cabinet-modal :deep(.el-dialog__header) {
+    padding: 18px 22px 14px;
+    border-bottom: 1px solid #eef2f7;
 }
 
-@media (max-width: 1480px) {
-    .cabinet-filter-shell {
-        flex-direction: column;
-        align-items: stretch;
+.cabinet-modal :deep(.el-dialog__body) {
+    padding: 18px 20px 20px;
+}
+
+@media (max-width: 1600px) {
+    .cabinets-filter-row {
+        flex-wrap: wrap;
     }
 
-    .cabinet-filter-fields {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+    .cabinets-filter-actions-col {
+        margin-left: 0;
     }
 
-    .cabinet-filter-actions {
-        justify-content: flex-end;
+    .cabinets-filter-actions {
+        justify-content: flex-start;
+        margin-top: 4px;
     }
 
-    .cabinet-grid--double,
-    .cabinet-grid--triple,
-    .cabinet-grid--code {
+    .cabinet-code-row {
         grid-template-columns: minmax(0, 1fr);
     }
 
@@ -681,23 +830,13 @@ export default {
     }
 }
 
-@media (max-width: 960px) {
-    .cabinet-filter-fields {
-        grid-template-columns: minmax(0, 1fr);
+@media (max-width: 992px) {
+    .cabinets-page {
+        padding: 16px 10px;
     }
 
-    .cabinet-item,
-    .cabinet-item--volume,
-    .cabinet-item--code {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
-    .cabinet-item>label {
-        text-align: left;
-    }
-
-    .volume-inputs {
-        grid-template-columns: minmax(0, 1fr);
+    .cabinets-stat-bar {
+        font-size: 14px;
     }
 }
 </style>

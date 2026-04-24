@@ -7,7 +7,7 @@
                 <a-card class="page-card" :bordered="false">
                     <div class="page-section-title">流程总览</div>
                     <div class="hero-panel">
-                        <div class="hero-title">浙江美术馆藏品高清图像调用工作流程</div>
+                        <div class="hero-title">高清图像调用工作流程</div>
                         <div class="hero-desc">先在藏品查询中选择条目，再按照馆内 / 馆外审批路径完成申请、协议与通知。</div>
                     </div>
                     <div class="step-list">

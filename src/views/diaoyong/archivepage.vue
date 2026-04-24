@@ -116,7 +116,7 @@
       :close-on-click-modal="false" append-to-body destroy-on-close class="archive-editor-dialog"
       @closed="handleEditorClosed">
       <call-page v-if="editorDialogVisible" ref="callEditor" :record-id="editorDialogRecordId"
-        :record-no-value="editorDialogRecordNo" mode="edit" :show-header="false" :show-step-card="true"
+        :record-no-value="editorDialogRecordNo" mode="edit" :show-header="false" :show-step-card="false"
         :embedded="true" @saved="handleDialogSaved" @saving-change="handleEditorSavingChange" />
 
       <span slot="footer" class="archive-editor-dialog__footer">
@@ -458,13 +458,15 @@ export default {
 }
 
 .archive-editor-dialog /deep/ .el-dialog {
-  border-radius: 10px;
+  border-radius: 8px;
+  overflow: hidden;
 }
 
 .archive-editor-dialog /deep/ .el-dialog__body {
-  padding: 16px 20px 10px;
+  padding: 18px 18px 8px;
   max-height: calc(100vh - 180px);
   overflow-y: auto;
+  background: #fff;
 }
 
 .archive-editor-dialog__footer {

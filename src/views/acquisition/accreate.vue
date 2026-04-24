@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="acquisition-create-page">
     <el-card class="acquisition-filter-card" shadow="never">
       <el-form :inline="true" :model="filters" class="acquisition-filter-form" @submit.native.prevent>
@@ -67,7 +67,7 @@
           <el-table-column label="征集方式" width="110" align="center">
             <template slot-scope="scope">
               <el-tag :type="methodTagType(scope.row.method)" effect="plain">
-                {{ scope.row.method || "--" }}
+                {{ scope.row.method || '--' }}
               </el-tag>
             </template>
           </el-table-column>
@@ -80,7 +80,7 @@
           <el-table-column label="状态" width="108" align="center">
             <template slot-scope="scope">
               <el-tag :type="approvalStatusTagType(scope.row.approvalStatus)" effect="plain">
-                {{ scope.row.approvalStatus || "--" }}
+                {{ scope.row.approvalStatus || '--' }}
               </el-tag>
             </template>
           </el-table-column>
@@ -203,6 +203,7 @@
             row-key="key"
             class="compact-editor-table"
             empty-text="暂无数据"
+            :row-class-name="getArtworkRowClass"
             @selection-change="handleArtworkSelectionChange"
           >
             <el-table-column type="selection" width="36" align="center" />
@@ -215,7 +216,7 @@
 
             <el-table-column label="作品名称" min-width="220">
               <template slot-scope="scope">
-                <el-input v-model.trim="scope.row.name" size="mini" class="table-cell-input" placeholder="" />
+                <el-input v-model.trim="scope.row.name" size="mini" class="table-cell-input" placeholder="作品名称" />
               </template>
             </el-table-column>
 
@@ -227,7 +228,21 @@
 
             <el-table-column label="类别" width="220">
               <template slot-scope="scope">
-                <el-input v-model.trim="scope.row.category" size="mini" class="table-cell-input" placeholder="" />
+                <el-select
+                  v-model="scope.row.category"
+                  size="mini"
+                  clearable
+                  filterable
+                  class="table-cell-select"
+                  placeholder="点击去选择"
+                >
+                  <el-option
+                    v-for="item in artworkCategoryOptions"
+                    :key="item"
+                    :label="item"
+                    :value="item"
+                  />
+                </el-select>
               </template>
             </el-table-column>
 
@@ -239,7 +254,31 @@
 
             <el-table-column label="尺寸(cm)" width="180">
               <template slot-scope="scope">
-                <el-input v-model.trim="scope.row.size" size="mini" class="table-cell-input" placeholder="" />
+                <div class="artwork-size-fields">
+                  <el-input
+                    v-model.trim="scope.row.sizeLength"
+                    size="mini"
+                    class="table-cell-input artwork-size-fields__input"
+                    placeholder="长"
+                    @input="syncArtworkSize(scope.row)"
+                  />
+                  <span class="artwork-size-fields__split">x</span>
+                  <el-input
+                    v-model.trim="scope.row.sizeWidth"
+                    size="mini"
+                    class="table-cell-input artwork-size-fields__input"
+                    placeholder="宽"
+                    @input="syncArtworkSize(scope.row)"
+                  />
+                  <span class="artwork-size-fields__split">x</span>
+                  <el-input
+                    v-model.trim="scope.row.sizeHeight"
+                    size="mini"
+                    class="table-cell-input artwork-size-fields__input"
+                    placeholder="高"
+                    @input="syncArtworkSize(scope.row)"
+                  />
+                </div>
               </template>
             </el-table-column>
 
@@ -249,7 +288,7 @@
               </template>
             </el-table-column>
 
-            <el-table-column label="形态形式" width="70">
+            <el-table-column label="形态形制" width="70">
               <template slot-scope="scope">
                 <el-input v-model.trim="scope.row.form" size="mini" class="table-cell-input" placeholder="" />
               </template>
@@ -257,59 +296,80 @@
 
             <el-table-column label="来源" min-width="140">
               <template slot-scope="scope">
-                <el-input v-model.trim="scope.row.source" size="mini" class="table-cell-input" placeholder="" />
+                <el-input v-model.trim="scope.row.source" size="mini" class="table-cell-input" placeholder="来源" />
               </template>
             </el-table-column>
 
             <el-table-column label="图片" width="160" align="center">
               <template slot-scope="scope">
-                <el-checkbox :value="scope.row.image === '有'" @input="scope.row.image = $event ? '有' : '无'" />
+                <el-upload
+                  action="#"
+                  :show-file-list="false"
+                  :auto-upload="false"
+                  accept="image/*"
+                  class="artwork-image-upload"
+                  :on-change="(file) => handleArtworkImageChange(file, scope.row)"
+                >
+                  <div class="artwork-image-uploader">
+                    <el-image
+                      v-if="scope.row.imageUrl"
+                      :src="scope.row.imageUrl"
+                      :preview-src-list="[scope.row.imageUrl]"
+                      fit="cover"
+                      class="artwork-image-uploader__preview"
+                    />
+                    <template v-else>
+                      <i class="el-icon-plus artwork-image-uploader__icon" />
+                      <div v-if="scope.row.image === '有'" class="artwork-image-uploader__text">已录入</div>
+                    </template>
+                  </div>
+                </el-upload>
               </template>
             </el-table-column>
           </el-table>
         </div>
 
         <div class="acquisition-upload-row">
-          <el-button type="primary" plain size="mini" icon="el-icon-upload2" @click="addAttachment">上传拟征集作品附件</el-button>
+          <el-upload
+            :action="uploadAction"
+            :headers="uploadHeaders"
+            :data="buildAttachmentUploadData()"
+            :show-file-list="false"
+            :before-upload="beforeAttachmentUpload"
+            :on-success="handleAttachmentUploadSuccess"
+            :on-error="handleAttachmentUploadError"
+          >
+            <el-button type="primary" plain size="mini" icon="el-icon-upload2">上传拟征集作品附件</el-button>
+          </el-upload>
         </div>
 
         <div class="acquisition-section-block acquisition-section-block--attachment">
-          <el-table :data="attachments" border size="small" row-key="key" class="compact-editor-table" empty-text="暂无数据">
+          <el-table
+            v-loading="attachmentLoading"
+            :data="attachments"
+            border
+            size="small"
+            row-key="key"
+            class="compact-editor-table"
+            empty-text="暂无数据"
+          >
             <el-table-column label="序" width="44" align="center">
               <template slot-scope="scope">
                 {{ scope.$index + 1 }}
               </template>
             </el-table-column>
 
-            <el-table-column label="类型说明" width="140">
-              <template slot-scope="scope">
-                <el-input v-model.trim="scope.row.type" size="mini" class="table-cell-input" placeholder="" />
-              </template>
-            </el-table-column>
+            <el-table-column label="类型说明" min-width="150" prop="mimeType" show-overflow-tooltip />
+            <el-table-column label="文件名称" min-width="380" prop="fileName" show-overflow-tooltip />
+            <el-table-column label="后缀名" width="90" align="center" prop="fileSuffix" />
+            <el-table-column label="大小" width="110" align="center" prop="fileSize" />
+            <el-table-column label="备注" min-width="180" prop="remark" show-overflow-tooltip />
 
-            <el-table-column label="文件名称" min-width="420">
-              <template slot-scope="scope">
-                <el-input v-model.trim="scope.row.name" size="mini" class="table-cell-input" placeholder="" />
-              </template>
-            </el-table-column>
-
-            <el-table-column label="后缀名" width="78">
-              <template slot-scope="scope">
-                <el-input v-model.trim="scope.row.ext" size="mini" class="table-cell-input table-cell-input--center" placeholder="" />
-              </template>
-            </el-table-column>
-
-            <el-table-column label="大小" width="74">
-              <template slot-scope="scope">
-                <el-input v-model.trim="scope.row.size" size="mini" class="table-cell-input table-cell-input--center" placeholder="" />
-              </template>
-            </el-table-column>
-
-            <el-table-column label="操作" width="120" align="center">
+            <el-table-column label="操作" width="130" align="center">
               <template slot-scope="scope">
                 <div class="table-action-buttons">
-                  <el-button type="text" size="mini" @click="mockUpload(scope.row)">上传</el-button>
-                  <el-button type="text" size="mini" @click="renameAttachment(scope.row)">重命名</el-button>
+                  <el-button type="text" size="mini" @click="previewAttachment(scope.row)">查看</el-button>
+                  <el-button type="text" size="mini" @click="deleteAttachment(scope.row)">删除</el-button>
                 </div>
               </template>
             </el-table-column>
@@ -325,9 +385,9 @@
       </div>
     </el-dialog>
   </div>
-</template>
-
-<script>
+</template><script>
+import { getToken } from "@/utils/auth";
+import { collectionFileList, collectionFilePreview, collectionFileDelete } from "@/api/yewu/sumapi";
 import {
   acquisitionWorkflowSteps,
   acquisitionMethodOptions,
@@ -337,6 +397,8 @@ import {
   getAcquisitionProjects,
   saveAcquisitionProject
 } from "../../mock/acquisitionData";
+
+const ACQUISITION_ATTACHMENT_BIZ_TYPE = "cpzjfj";
 
 function createProjectCode() {
   const now = new Date();
@@ -370,11 +432,16 @@ function createArtwork(key) {
     category: "",
     author: "",
     size: "",
+    sizeLength: "",
+    sizeWidth: "",
+    sizeHeight: "",
     year: "",
     form: "",
     source: "",
     quantity: 1,
-    image: "无"
+    image: "无",
+    imageUrl: "",
+    imageName: ""
   };
 }
 
@@ -387,6 +454,106 @@ function createAttachment(key) {
     size: "--",
     status: "待上传"
   };
+}
+
+function formatFileSize(size) {
+  if (size === undefined || size === null || size === "") {
+    return "";
+  }
+  if (typeof size === "string" && /[a-zA-Z]/.test(size)) {
+    return size;
+  }
+  const value = Number(size);
+  if (Number.isNaN(value)) {
+    return size;
+  }
+  if (value >= 1024 * 1024) {
+    return `${(value / 1024 / 1024).toFixed(2)} MB`;
+  }
+  if (value >= 1024) {
+    return `${Math.round(value / 1024)} KB`;
+  }
+  return `${value} B`;
+}
+
+function normalizeAttachmentRows(rows) {
+  return (rows || []).map((item, index) => ({
+    ...item,
+    key: item.key || index + 1,
+    mimeType: item.mimeType || item.typeName || item.type || "",
+    fileName: item.fileName || item.name || "",
+    fileSuffix: item.fileSuffix || item.ext || "",
+    fileSize: formatFileSize(item.fileSize || item.size || ""),
+    remark: item.remark || item.description || "",
+    fileUrl: item.fileUrl || item.url || "",
+    type: item.mimeType || item.typeName || item.type || "",
+    name: item.fileName || item.name || "",
+    ext: item.fileSuffix || item.ext || "",
+    size: formatFileSize(item.fileSize || item.size || "")
+  }));
+}
+
+function parseArtworkSize(size) {
+  const text = String(size || "");
+  if (!text) {
+    return {
+      sizeLength: "",
+      sizeWidth: "",
+      sizeHeight: ""
+    };
+  }
+  const labeledLength = (text.match(/长\s*[:：]?\s*([\d.]+)/) || [])[1] || "";
+  const labeledWidth = (text.match(/宽\s*[:：]?\s*([\d.]+)/) || [])[1] || "";
+  const labeledHeight = (text.match(/高\s*[:：]?\s*([\d.]+)/) || [])[1] || "";
+  if (labeledLength || labeledWidth || labeledHeight) {
+    return {
+      sizeLength: labeledLength,
+      sizeWidth: labeledWidth,
+      sizeHeight: labeledHeight
+    };
+  }
+  const simpleParts = text
+    .split(/[xX脳*]/)
+    .map((item) => item.replace(/[^\d.]/g, "").trim())
+    .filter(Boolean);
+  return {
+    sizeLength: simpleParts[0] || "",
+    sizeWidth: simpleParts[1] || "",
+    sizeHeight: simpleParts[2] || ""
+  };
+}
+
+function formatArtworkSize(artwork) {
+  const parts = [];
+  if (artwork.sizeLength) {
+    parts.push(`长${artwork.sizeLength}cm`);
+  }
+  if (artwork.sizeWidth) {
+    parts.push(`宽${artwork.sizeWidth}cm`);
+  }
+  if (artwork.sizeHeight) {
+    parts.push(`高${artwork.sizeHeight}cm`);
+  }
+  return parts.join(" x ");
+}
+
+function normalizeArtworkRows(rows) {
+  return (rows || []).map((item, index) => {
+    const sizeInfo = parseArtworkSize(item.size);
+    const normalized = {
+      ...createArtwork(item.key || index + 1),
+      ...item,
+      key: item.key || index + 1,
+      sizeLength: item.sizeLength || sizeInfo.sizeLength || "",
+      sizeWidth: item.sizeWidth || sizeInfo.sizeWidth || "",
+      sizeHeight: item.sizeHeight || sizeInfo.sizeHeight || "",
+      imageUrl: item.imageUrl || item.url || item.fileUrl || "",
+      imageName: item.imageName || item.fileName || ""
+    };
+    normalized.size = formatArtworkSize(normalized) || item.size || "";
+    normalized.image = normalized.imageUrl || item.image === "有" ? "有" : "无";
+    return normalized;
+  });
 }
 
 export default {
@@ -405,11 +572,17 @@ export default {
       },
       rows: [],
       selectedArtworkRows: [],
+      attachmentLoading: false,
       currentPage: 1,
       pageSize: 20,
       pageSizes: [20, 50, 100],
       workflowSteps: acquisitionWorkflowSteps,
       methodOptions: acquisitionMethodOptions,
+      artworkCategoryOptions: ["中国画", "油画", "版画", "雕塑", "书法", "综合材料", "影像", "装置", "其他"],
+      uploadAction: process.env.VUE_APP_BASE_API + "/collection/file/upload",
+      uploadHeaders: {
+        Authorization: "Bearer " + getToken()
+      },
       form: createDefaultForm(),
       artworks: [],
       attachments: [],
@@ -471,7 +644,7 @@ export default {
           method: item.method || "--",
           currentTask: item.currentTask || item.stage || "--",
           storageManager: item.storageManager || "--",
-          approvalStatus: item.approvalStatus || "草稿"
+          approvalStatus: item.approvalStatus || "鑽夌"
         }));
         this.ensureCurrentPageInRange();
       } finally {
@@ -499,13 +672,102 @@ export default {
       this.currentPage = 1;
       this.ensureCurrentPageInRange();
     },
-    openCreateDialog() {
+    getAttachmentBizld() {
+      return this.dialogMode === "edit" ? (this.form.code || "") : "";
+    },
+    buildAttachmentUploadData() {
+      const bizld = this.getAttachmentBizld();
+      return {
+        bizType: ACQUISITION_ATTACHMENT_BIZ_TYPE,
+        bizld,
+        bizId: bizld
+      };
+    },
+    beforeAttachmentUpload() {
+      return true;
+    },
+    async loadAttachmentFiles(projectCode, fallbackRows) {
+      this.attachmentLoading = true;
+      try {
+        const bizld = projectCode || "";
+        const res = await collectionFileList({
+          bizType: ACQUISITION_ATTACHMENT_BIZ_TYPE,
+          bizld,
+          bizId: bizld
+        });
+        const rows = normalizeAttachmentRows((res && res.rows) || (res && res.data) || []);
+        this.attachments = rows.length ? rows : normalizeAttachmentRows(fallbackRows || []);
+      } catch (error) {
+        this.attachments = normalizeAttachmentRows(fallbackRows || []);
+      } finally {
+        this.attachmentLoading = false;
+      }
+    },
+    async handleAttachmentUploadSuccess(res) {
+      if (!res || res.code !== 200) {
+        this.$message.error((res && res.msg) || "闄勪欢涓婁紶澶辫触");
+        return;
+      }
+      this.$message.success((res && res.msg) || "闄勪欢涓婁紶鎴愬姛");
+      await this.loadAttachmentFiles(this.getAttachmentBizld(), this.attachments);
+    },
+    handleAttachmentUploadError() {
+      this.$message.error("闄勪欢涓婁紶澶辫触");
+    },
+    async previewAttachment(row) {
+      if (!row || !row.id) {
+        this.$message.warning("附件不存在");
+        return;
+      }
+
+      const previewWindow = window.open("", "_blank");
+      try {
+        const blob = await collectionFilePreview(row.id);
+        const fileUrl = window.URL.createObjectURL(blob);
+        if (previewWindow) {
+          previewWindow.location.href = fileUrl;
+        } else {
+          window.open(fileUrl, "_blank");
+        }
+        setTimeout(() => {
+          window.URL.revokeObjectURL(fileUrl);
+        }, 60000);
+      } catch (error) {
+        if (previewWindow) {
+          previewWindow.close();
+        }
+        this.$message.error("附件预览失败");
+      }
+    },
+    async deleteAttachment(row) {
+      if (!row || !row.id) {
+        this.$message.warning("附件不存在");
+        return;
+      }
+
+      try {
+        await this.$confirm("确定删除当前附件吗？", "提示", {
+          type: "warning"
+        });
+        await collectionFileDelete({
+          fileIds: [row.id]
+        });
+        this.$message.success("附件删除成功");
+        await this.loadAttachmentFiles(this.getAttachmentBizld(), this.attachments);
+      } catch (error) {
+        if (error !== "cancel") {
+          this.$message.error("附件删除失败");
+        }
+      }
+    },
+    async openCreateDialog() {
       this.dialogMode = "create";
       this.dialogStepIndex = 0;
       this.resetEditor();
+      await this.loadAttachmentFiles("");
       this.dialogVisible = true;
     },
-    openEditDialog(row) {
+    async openEditDialog(row) {
       this.dialogMode = "edit";
       this.dialogStepIndex = Number.isInteger(row.stepIndex) ? row.stepIndex : 0;
       this.form = {
@@ -517,8 +779,9 @@ export default {
         donorIntro: row.donorIntro === "--" ? "" : row.donorIntro,
         plan: row.plan === "--" ? "" : row.plan
       };
-      this.artworks = Array.isArray(row.artworks) && row.artworks.length ? clone(row.artworks) : [];
+      this.artworks = Array.isArray(row.artworks) && row.artworks.length ? normalizeArtworkRows(clone(row.artworks)) : [];
       this.attachments = Array.isArray(row.attachments) && row.attachments.length ? clone(row.attachments) : [];
+      await this.loadAttachmentFiles(this.form.code, this.attachments);
       this.selectedArtworkRows = [];
       this.dialogVisible = true;
       this.$nextTick(() => {
@@ -540,6 +803,7 @@ export default {
       this.artworks = [];
       this.attachments = [];
       this.selectedArtworkRows = [];
+      this.attachmentLoading = false;
       this.$nextTick(() => {
         if (this.$refs.projectForm) {
           this.$refs.projectForm.clearValidate();
@@ -563,8 +827,31 @@ export default {
     addArtwork() {
       this.artworks = [...this.artworks, createArtwork(this.artworks.length + 1)];
     },
+    getArtworkRowClass() {
+      return "artwork-entry-row";
+    },
     handleArtworkSelectionChange(selection) {
       this.selectedArtworkRows = selection;
+    },
+    syncArtworkSize(row) {
+      if (!row) {
+        return;
+      }
+      this.$set(row, "size", formatArtworkSize(row));
+    },
+    handleArtworkImageChange(file, row) {
+      const rawFile = file && (file.raw || file);
+      if (!rawFile || !row) {
+        return false;
+      }
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        this.$set(row, "imageUrl", event.target.result);
+        this.$set(row, "imageName", rawFile.name || "");
+        this.$set(row, "image", "有");
+      };
+      reader.readAsDataURL(rawFile);
+      return false;
     },
     removeSelectedArtworks() {
       if (!this.selectedArtworkRows.length) {
@@ -601,13 +888,16 @@ export default {
       Object.assign(record, {
         name: record.name || "拟征集作品",
         category: record.category || "中国画",
-        author: record.author || "待填写",
-        size: record.size || "待填写",
-        year: record.year || "待填写",
+        author: record.author || "待补充",
+        sizeLength: record.sizeLength || "68",
+        sizeWidth: record.sizeWidth || "46",
+        sizeHeight: record.sizeHeight || "",
+        year: record.year || "待补充",
         form: record.form || "镜片",
         source: record.source || "征集项目",
         image: "有"
       });
+      this.syncArtworkSize(record);
     },
     fillArtworkSamples() {
       if (!this.artworks.length) {
@@ -617,7 +907,7 @@ export default {
       targetRows.forEach((item) => this.fillSample(item));
     },
     addAttachment() {
-      this.attachments = [...this.attachments, createAttachment(this.attachments.length + 1)];
+      return false;
     },
     mockUpload(record) {
       this.$set(record, "status", "已上传");
@@ -659,6 +949,12 @@ export default {
       }[method] || "info";
     },
     buildProject(approvalStatus, stage, stepIndex, currentTask) {
+      const artworks = this.artworks.map((item, index) => {
+        const normalized = normalizeArtworkRows([{ ...item, key: item.key || index + 1 }])[0];
+        normalized.size = formatArtworkSize(normalized);
+        normalized.image = normalized.imageUrl || normalized.image === "有" ? "有" : "无";
+        return normalized;
+      });
       return createAcquisitionProjectDraft({
         ...this.form,
         approvalStatus,
@@ -667,7 +963,7 @@ export default {
         currentTask,
         approvalNode: stage,
         archiveStatus: approvalStatus === "草稿" ? "未归档" : "整理中",
-        artworks: this.artworks,
+        artworks,
         attachments: this.attachments
       });
     },
@@ -696,7 +992,7 @@ export default {
         }
 
         const project = this.buildProject("待审核", "上传专家意见表", 1, "等待上传专家意见表并提交审核");
-        this.persistProject(project, "征集项目已提交，已进入审核列表");
+        this.persistProject(project, "征集项目已提交，已进入审核队列");
       });
     }
   }
@@ -917,6 +1213,10 @@ export default {
   padding-right: 8px;
 }
 
+.compact-editor-table /deep/ .artwork-entry-row > td {
+  background: #eaf3ff;
+}
+
 .table-cell-input /deep/ .el-input__inner {
   height: 38px;
   padding: 0;
@@ -928,6 +1228,80 @@ export default {
 
 .table-cell-input--center /deep/ .el-input__inner {
   text-align: center;
+}
+
+.table-cell-select {
+  display: block;
+}
+
+.table-cell-select /deep/ .el-input__inner {
+  height: 38px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+}
+
+.table-cell-select /deep/ .el-input__suffix {
+  right: 4px;
+}
+
+.artwork-size-fields {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.artwork-size-fields__input {
+  flex: 1;
+  min-width: 0;
+}
+
+.artwork-size-fields__split {
+  flex: 0 0 auto;
+  color: #409eff;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.artwork-image-upload {
+  display: flex;
+  justify-content: center;
+}
+
+.artwork-image-upload /deep/ .el-upload {
+  width: 100%;
+}
+
+.artwork-image-uploader {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  width: 100%;
+  height: 98px;
+  border: 1px solid #d7e4f7;
+  border-radius: 4px;
+  background: #f3f8ff;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.artwork-image-uploader__icon {
+  color: #7d99bd;
+  font-size: 30px;
+  line-height: 1;
+}
+
+.artwork-image-uploader__text {
+  margin-top: 6px;
+  color: #7d99bd;
+  font-size: 12px;
+}
+
+.artwork-image-uploader__preview {
+  width: 100%;
+  height: 100%;
 }
 
 .table-action-buttons {
@@ -1192,3 +1566,8 @@ export default {
   }
 }
 </style>
+
+
+
+
+

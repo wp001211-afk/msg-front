@@ -1,4 +1,4 @@
-<template>
+﻿<template>
     <div :class="['collection-call-page', { 'collection-call-page--embedded': embedded }]">
         <el-card v-if="showHeader" shadow="never" class="call-header-card">
             <div class="call-header">
@@ -23,11 +23,110 @@
         </el-card>
 
         <el-row :gutter="16" class="content-row">
-            <el-col :xl="16" :lg="16" :md="24" :sm="24">
+            <el-col :xl="embedded ? 24 : 16" :lg="embedded ? 24 : 16" :md="24" :sm="24">
                 <el-card shadow="never" class="panel-card info-card">
                     <div slot="header" class="panel-title">调用信息</div>
-                    <el-form :model="form" label-width="80px" class="call-form">
-                        <!-- Row 1: 调用单号 | 馆内/外 -->
+
+                    <el-form v-if="embedded" :model="form" label-width="80px" class="call-form call-form--embedded">
+                        <el-row :gutter="24">
+                            <el-col :span="6">
+                                <el-form-item label="单号">
+                                    <el-input v-model="form.recordNo" disabled placeholder="系统自动生成" />
+                                </el-form-item>
+                            </el-col>
+                            <el-col :span="6">
+                                <el-form-item label="馆内/外" class="required-label">
+                                    <el-select
+                                        v-model="form.requestType"
+                                        :disabled="isViewMode"
+                                        placeholder="请选择"
+                                        style="width: 100%"
+                                        @change="handleRequestTypeChange"
+                                    >
+                                        <el-option label="馆内" value="inside" />
+                                        <el-option label="馆外" value="outside" />
+                                    </el-select>
+                                </el-form-item>
+                            </el-col>
+                            <el-col :span="6">
+                                <el-form-item label="调用单位" class="required-label">
+                                    <el-input v-model="form.callingUnit" :disabled="isViewMode" placeholder="请填写调用单位" />
+                                </el-form-item>
+                            </el-col>
+                            <el-col :span="6">
+                                <el-form-item label="单位/个人">
+                                    <el-select v-model="form.unitType" :disabled="isViewMode" placeholder="请选择" style="width: 100%">
+                                        <el-option label="单位" value="unit" />
+                                        <el-option label="个人" value="person" />
+                                    </el-select>
+                                </el-form-item>
+                            </el-col>
+                        </el-row>
+                        <el-row :gutter="24">
+                            <el-col :span="6">
+                                <el-form-item label="调用人" class="required-label">
+                                    <el-input v-model="form.caller" :disabled="isViewMode" placeholder="请输入调用人" />
+                                </el-form-item>
+                            </el-col>
+                            <el-col :span="6">
+                                <el-form-item label="经办人">
+                                    <el-input v-model="form.handler" :disabled="isViewMode" placeholder="请输入经办人" />
+                                </el-form-item>
+                            </el-col>
+                            <el-col :span="6">
+                                <el-form-item label="调用时间">
+                                    <el-date-picker
+                                        v-model="form.callTime"
+                                        type="datetime"
+                                        :disabled="isViewMode"
+                                        placeholder="请选择调用时间"
+                                        style="width: 100%"
+                                        value-format="yyyy-MM-dd HH:mm:ss"
+                                    />
+                                </el-form-item>
+                            </el-col>
+                            <el-col :span="6">
+                                <el-form-item label="预计入库">
+                                    <el-date-picker
+                                        v-model="form.expectedInTime"
+                                        type="datetime"
+                                        :disabled="isViewMode"
+                                        placeholder="请选择入库时间"
+                                        style="width: 100%"
+                                        value-format="yyyy-MM-dd HH:mm:ss"
+                                    />
+                                </el-form-item>
+                            </el-col>
+                        </el-row>
+                        <el-row :gutter="24">
+                            <el-col :span="24">
+                                <el-form-item label="调用原因" class="textarea-item required-label">
+                                    <el-input
+                                        v-model="form.reason"
+                                        :disabled="isViewMode"
+                                        type="textarea"
+                                        :rows="3"
+                                        placeholder="请输入调用原因"
+                                    />
+                                </el-form-item>
+                            </el-col>
+                        </el-row>
+                        <el-row v-if="form.remarks || !isViewMode" :gutter="24">
+                            <el-col :span="24">
+                                <el-form-item label="备注" class="textarea-item">
+                                    <el-input
+                                        v-model="form.remarks"
+                                        :disabled="isViewMode"
+                                        type="textarea"
+                                        :rows="2"
+                                        placeholder="请输入备注"
+                                    />
+                                </el-form-item>
+                            </el-col>
+                        </el-row>
+                    </el-form>
+
+                    <el-form v-else :model="form" label-width="80px" class="call-form">
                         <el-row :gutter="14">
                             <el-col :span="12">
                                 <el-form-item label="调用单号">
@@ -36,8 +135,13 @@
                             </el-col>
                             <el-col :span="12">
                                 <el-form-item label="馆内/外">
-                                    <el-select v-model="form.requestType" :disabled="isViewMode" placeholder="请选择"
-                                        style="width:100%" @change="handleRequestTypeChange">
+                                    <el-select
+                                        v-model="form.requestType"
+                                        :disabled="isViewMode"
+                                        placeholder="请选择"
+                                        style="width: 100%"
+                                        @change="handleRequestTypeChange"
+                                    >
                                         <el-option label="馆内" value="inside" />
                                         <el-option label="馆外" value="outside" />
                                     </el-select>
@@ -47,8 +151,7 @@
                         <el-row :gutter="14">
                             <el-col :span="12">
                                 <el-form-item label="单位/个人">
-                                    <el-select v-model="form.unitType" :disabled="isViewMode" placeholder="请选择"
-                                        style="width:100%">
+                                    <el-select v-model="form.unitType" :disabled="isViewMode" placeholder="请选择" style="width: 100%">
                                         <el-option label="单位" value="unit" />
                                         <el-option label="个人" value="person" />
                                     </el-select>
@@ -56,49 +159,69 @@
                             </el-col>
                             <el-col :span="12">
                                 <el-form-item label="调用单位">
-                                    <el-input v-model="form.callingUnit" :disabled="isViewMode" placeholder="请选调用单位" />
+                                    <el-input v-model="form.callingUnit" :disabled="isViewMode" placeholder="请输入调用单位" />
                                 </el-form-item>
                             </el-col>
                         </el-row>
                         <el-row :gutter="14">
                             <el-col :span="12">
                                 <el-form-item label="调用人">
-                                    <el-input v-model="form.caller" :disabled="isViewMode" placeholder="调用人" />
+                                    <el-input v-model="form.caller" :disabled="isViewMode" placeholder="请输入调用人" />
                                 </el-form-item>
                             </el-col>
                             <el-col :span="12">
                                 <el-form-item label="经办人">
-                                    <el-input v-model="form.handler" :disabled="isViewMode" placeholder="经办人" />
+                                    <el-input v-model="form.handler" :disabled="isViewMode" placeholder="请输入经办人" />
                                 </el-form-item>
                             </el-col>
                         </el-row>
-                        <!-- Row 2: 调用时间 | 预计入库时间 -->
                         <el-row :gutter="14">
                             <el-col :span="12">
                                 <el-form-item label="调用时间">
-                                    <el-date-picker v-model="form.callTime" type="datetime" :disabled="isViewMode"
-                                        placeholder="请选择调用时间" style="width:100%" value-format="yyyy-MM-dd HH:mm:ss" />
+                                    <el-date-picker
+                                        v-model="form.callTime"
+                                        type="datetime"
+                                        :disabled="isViewMode"
+                                        placeholder="请选择调用时间"
+                                        style="width: 100%"
+                                        value-format="yyyy-MM-dd HH:mm:ss"
+                                    />
                                 </el-form-item>
                             </el-col>
                             <el-col :span="12">
                                 <el-form-item label="预计入库">
-                                    <el-date-picker v-model="form.expectedInTime" type="datetime" :disabled="isViewMode"
-                                        placeholder="请选择入库时间" style="width:100%" value-format="yyyy-MM-dd HH:mm:ss" />
+                                    <el-date-picker
+                                        v-model="form.expectedInTime"
+                                        type="datetime"
+                                        :disabled="isViewMode"
+                                        placeholder="请选择入库时间"
+                                        style="width: 100%"
+                                        value-format="yyyy-MM-dd HH:mm:ss"
+                                    />
                                 </el-form-item>
                             </el-col>
                         </el-row>
-                        <!-- Row 3: 调用原因 | 备注 -->
                         <el-row :gutter="14">
                             <el-col :span="12">
                                 <el-form-item label="调用原因" class="textarea-item">
-                                    <el-input v-model="form.reason" :disabled="isViewMode" type="textarea" :rows="3"
-                                        placeholder="调用原因" />
+                                    <el-input
+                                        v-model="form.reason"
+                                        :disabled="isViewMode"
+                                        type="textarea"
+                                        :rows="3"
+                                        placeholder="请输入调用原因"
+                                    />
                                 </el-form-item>
                             </el-col>
                             <el-col :span="12">
                                 <el-form-item label="备注" class="textarea-item">
-                                    <el-input v-model="form.remarks" :disabled="isViewMode" type="textarea" :rows="3"
-                                        placeholder="备注" />
+                                    <el-input
+                                        v-model="form.remarks"
+                                        :disabled="isViewMode"
+                                        type="textarea"
+                                        :rows="3"
+                                        placeholder="请输入备注"
+                                    />
                                 </el-form-item>
                             </el-col>
                         </el-row>
@@ -108,56 +231,120 @@
                 <el-card shadow="never" class="panel-card list-card">
                     <div slot="header" class="list-header">
                         <div class="panel-title-wrap">
-                            <span class="panel-title">调用清单</span>
+                            <span class="panel-title">{{ embedded ? '藏品明细' : '调用清单' }}</span>
                             <span v-if="selectedListName" class="list-source">来源清单：{{ selectedListName }}</span>
                         </div>
                         <div v-if="!isViewMode" class="list-header__actions">
-                            <!-- <el-button size="small" type="primary" plain @click="goCollectionSearch">
-                                从查询页添加
-                            </el-button> -->
-                            <el-button size="small" @click="openListDialog">
-                                从清单选择
-                            </el-button>
+                            <el-button size="small" @click="openListDialog">从清单选择</el-button>
                         </div>
                     </div>
 
-                    <el-table :data="selectedCollections" class="collection-table"
-                        header-row-class-name="table-header-row">
+                    <el-table
+                        v-if="embedded"
+                        :data="currentListDetails"
+                        class="collection-table collection-table--embedded"
+                        header-row-class-name="table-header-row"
+                        border
+                    >
+                        <el-table-column type="index" label="序号" width="72" align="center" />
+                        <el-table-column prop="name" label="藏品名称" min-width="220" show-overflow-tooltip />
+                        <el-table-column prop="creationYear" label="创作年代" width="110" align="center" />
+                        <el-table-column prop="size" label="尺寸" min-width="220" show-overflow-tooltip />
+                        <el-table-column prop="actualCount" label="数量" width="80" align="center" />
+                        <el-table-column prop="registerNo" label="藏品登记号" width="140" align="center" />
+                        <el-table-column prop="form" label="形制" width="100" align="center" />
+                        <el-table-column prop="storageStatus" label="库存状态" width="100" align="center" />
+                    </el-table>
+
+                    <el-table v-else :data="selectedCollections" class="collection-table" header-row-class-name="table-header-row">
                         <el-table-column prop="collectionCode" label="藏品编号" min-width="120" />
                         <el-table-column prop="name" label="藏品名称" min-width="220" />
                         <el-table-column prop="author" label="作者" min-width="120" />
                         <el-table-column label="当前状态" min-width="120">
                             <template slot-scope="{ row }">
                                 <span
-                                    :class="['status-pill', row.storageStatus === '在库' ? 'status-pill--success' : 'status-pill--warning']">
+                                    :class="[
+                                        'status-pill',
+                                        row.storageStatus === '在库' ? 'status-pill--success' : 'status-pill--warning'
+                                    ]"
+                                >
                                     {{ row.storageStatus }}
                                 </span>
                             </template>
                         </el-table-column>
                     </el-table>
                 </el-card>
-            </el-col>
 
-            <el-col :xl="8" :lg="8" :md="24" :sm="24">
-                <el-card shadow="never" class="panel-card attachment-card">
-                    <div slot="header" class="panel-title">附件材料</div>
-                    <div v-for="item in attachments" :key="item.key" class="attachment-row">
-                        <div class="attachment-row__info">
-                            <div class="attachment-row__name">{{ item.name }}</div>
-                            <div class="attachment-row__desc">{{ item.desc }}</div>
-                        </div>
-                        <div class="attachment-row__action">
-                            <span
-                                :class="['attachment-status', item.status === '已上传' ? 'attachment-status--done' : 'attachment-status--waiting']">
-                                {{ item.status }}
-                            </span>
-                            <el-button size="small" plain :disabled="true" @click="triggerUpload(item.key)">
-                                上传
-                            </el-button>
-                            <input :ref="'uploader-' + item.key" class="hidden-uploader" type="file"
-                                @change="handleAttachmentUpload($event, item.key)" />
+                <el-card v-if="embedded" shadow="never" class="panel-card attachment-card attachment-card--embedded">
+                    <div slot="header" class="attachment-card__header">
+                        <span class="panel-title">附件材料</span>
+                        <div class="attachment-upload-bar">
+                            <el-upload
+                                :action="uploadAction"
+                                :headers="uploadHeaders"
+                                :data="buildRequestUploadData()"
+                                :show-file-list="false"
+                                :before-upload="beforeRequestUpload"
+                                :on-success="handleRequestUploadSuccess"
+                                :on-error="handleUploadError"
+                                :disabled="isViewMode"
+                            >
+                                <el-button size="small" type="primary" plain :disabled="isViewMode">上传调用申请函</el-button>
+                            </el-upload>
                         </div>
                     </div>
+                    <el-table v-loading="attachmentLoading" :data="requestFiles" size="small" border empty-text="暂无数据">
+                        <el-table-column type="index" label="序号" width="72" align="center" />
+                        <el-table-column prop="mimeType" label="类型说明" min-width="160" show-overflow-tooltip />
+                        <el-table-column prop="fileName" label="文件名称" min-width="260" show-overflow-tooltip />
+                        <el-table-column prop="fileSuffix" label="后缀名" width="100" align="center" />
+                        <el-table-column prop="fileSize" label="大小" width="100" align="center" />
+                        <el-table-column label="操作" width="130" align="center">
+                            <template slot-scope="{ row }">
+                                <el-button type="text" size="mini" @click="handleFilePreview(row)">查看</el-button>
+                                <el-button v-if="!isViewMode" type="text" size="mini" @click="handleFileDelete(row)">删除</el-button>
+                            </template>
+                        </el-table-column>
+                    </el-table>
+                </el-card>
+            </el-col>
+
+            <el-col v-if="!embedded" :xl="8" :lg="8" :md="24" :sm="24">
+                <el-card shadow="never" class="panel-card attachment-card">
+                    <div slot="header" class="attachment-card__header">
+                        <div class="panel-title">附件材料</div>
+                        <div class="attachment-card__desc">
+                            {{ form.requestType === 'inside' ? '上传签字或盖章后的馆内调用申请函。' : '上传签字或盖章后的调用申请函。' }}
+                        </div>
+                    </div>
+                    <div class="attachment-upload-bar">
+                        <el-upload
+                            :action="uploadAction"
+                            :headers="uploadHeaders"
+                            :data="buildRequestUploadData()"
+                            :show-file-list="false"
+                            :before-upload="beforeRequestUpload"
+                            :on-success="handleRequestUploadSuccess"
+                            :on-error="handleUploadError"
+                            :disabled="isViewMode"
+                        >
+                            <el-button size="small" type="primary" plain :disabled="isViewMode">上传调用申请函</el-button>
+                        </el-upload>
+                    </div>
+                    <el-table v-loading="attachmentLoading" :data="requestFiles" size="small" border empty-text="暂无数据">
+                        <el-table-column type="index" label="序号" width="56" align="center" />
+                        <el-table-column prop="mimeType" label="类型说明" min-width="150" show-overflow-tooltip />
+                        <el-table-column prop="fileName" label="文件名称" min-width="220" show-overflow-tooltip />
+                        <el-table-column prop="fileSuffix" label="后缀名" width="100" align="center" />
+                        <el-table-column prop="fileSize" label="大小" width="100" align="center" />
+                        <el-table-column prop="remark" label="备注" min-width="100" show-overflow-tooltip />
+                        <el-table-column label="操作" width="130" align="center">
+                            <template slot-scope="{ row }">
+                                <el-button type="text" size="mini" @click="handleFilePreview(row)">查看</el-button>
+                                <el-button v-if="!isViewMode" type="text" size="mini" @click="handleFileDelete(row)">删除</el-button>
+                            </template>
+                        </el-table-column>
+                    </el-table>
                 </el-card>
 
                 <el-card shadow="never" class="panel-card progress-card">
@@ -176,30 +363,52 @@
             </el-col>
         </el-row>
 
-        <el-dialog title="藏品清单及明细" :visible.sync="listDialogVisible" width="1500px" top="4vh"
-            :close-on-click-modal="false" append-to-body class="collection-list-dialog">
+        <el-dialog
+            title="藏品清单及明细"
+            :visible.sync="listDialogVisible"
+            width="1500px"
+            top="4vh"
+            :close-on-click-modal="false"
+            append-to-body
+            class="collection-list-dialog"
+        >
             <div class="dialog-block">
                 <div class="dialog-block__title">藏品清单</div>
-                <el-table ref="listTable" v-loading="listLoading" :data="listPageRows" highlight-current-row
-                    height="235" border row-key="id"
-                    @current-change="handleCurrentListChange" @row-click="handleCurrentListChange">
-                    <el-table-column type="index" label="序" width="60" />
-                    <el-table-column prop="name" label="清单名" min-width="320" />
+                <el-table
+                    ref="listTable"
+                    v-loading="listLoading"
+                    :data="listPageRows"
+                    highlight-current-row
+                    height="235"
+                    border
+                    row-key="id"
+                    @current-change="handleCurrentListChange"
+                    @row-click="handleCurrentListChange"
+                >
+                    <el-table-column type="index" label="序号" width="60" />
+                    <el-table-column prop="name" label="清单名称" min-width="320" />
                     <el-table-column prop="createdAt" label="创建时间" width="180" />
                     <el-table-column prop="count" label="藏品数" width="120" />
                 </el-table>
                 <div class="dialog-pagination">
                     <span class="dialog-pagination__total">共 {{ collectionLists.length }} 条</span>
-                    <el-pagination small layout="prev, pager, next, sizes" :current-page="listPage"
-                        :page-size="listPageSize" :page-sizes="[2, 5, 10, 20, 100]" :total="collectionLists.length"
-                        @current-change="handleListPageChange" @size-change="handleListSizeChange" />
+                    <el-pagination
+                        small
+                        layout="prev, pager, next, sizes"
+                        :current-page="listPage"
+                        :page-size="listPageSize"
+                        :page-sizes="[2, 5, 10, 20, 100]"
+                        :total="collectionLists.length"
+                        @current-change="handleListPageChange"
+                        @size-change="handleListSizeChange"
+                    />
                 </div>
             </div>
 
             <div class="dialog-block dialog-block--detail">
                 <div class="dialog-block__title">清单详情</div>
                 <el-table v-loading="detailLoading" :data="currentListDetails" height="365" border>
-                    <el-table-column type="index" label="序" width="56" />
+                    <el-table-column type="index" label="序号" width="56" />
                     <el-table-column prop="name" label="藏品名称" min-width="220" />
                     <el-table-column prop="categoryLevel1" label="类别一级" width="110" />
                     <el-table-column prop="categoryLevel2" label="类别二级" width="130" />
@@ -222,20 +431,24 @@
 
             <span slot="footer" class="dialog-footer">
                 <el-button @click="listDialogVisible = false">取消</el-button>
-                <el-button type="primary" @click="confirmListSelection">确认</el-button>
+                <el-button type="primary" @click="confirmListSelection">确定</el-button>
             </span>
         </el-dialog>
     </div>
-</template>
-
-<script>
+</template><script>
+import { getToken } from "@/utils/auth";
 import {
     inventoryList,
     inventoryDetail,
     collectionCallSave,
     collectionCallUpdate,
-    collectionCallDetail
+    collectionCallDetail,
+    collectionFileList,
+    collectionFilePreview,
+    collectionFileDelete
 } from "@/api/yewu/sumapi";
+
+const CALL_REQUEST_ATTACHMENT_BIZ_TYPE = "cpdysq";
 
 const INSIDE_ATTACHMENTS = [
     { key: "request", name: "调用申请函", desc: "上传签字或盖章后的馆内调用申请函。", status: "待上传" },
@@ -261,7 +474,7 @@ const OUTSIDE_TIMELINE = [
 ];
 
 const INSIDE_STEPS = ["填写申请", "选择调用清单", "上传附件", "提交审批", "通知库房"];
-const OUTSIDE_STEPS = ["填写申请", "选择调用清单", "上传附件", "提交审批", "上传协议与保单", "通知库房"];
+const OUTSIDE_STEPS = ["填写申请", "选择调用清单", "上传附件", "提交审批", "上传协议与保险", "通知库房"];
 
 function createEmptyForm() {
     return {
@@ -342,6 +555,39 @@ function normalizeDetailRows(source) {
     });
 }
 
+function normalizeAttachmentRows(rows) {
+    return (rows || []).map(function (item) {
+        return {
+            id: item.id || null,
+            mimeType: item.mimeType || "",
+            fileName: item.fileName || "",
+            fileSuffix: item.fileSuffix
+                ? (String(item.fileSuffix).startsWith(".") ? item.fileSuffix : "." + item.fileSuffix)
+                : "",
+            fileSize: formatFileSize(item.fileSize),
+            remark: item.remark || "",
+            fileUrl: item.fileUrl || ""
+        };
+    });
+}
+
+function formatFileSize(size) {
+    var value = Number(size || 0);
+    if (!value) {
+        return "";
+    }
+    if (value < 1024) {
+        return value + "B";
+    }
+    if (value < 1024 * 1024) {
+        return (value / 1024).toFixed(value >= 10 * 1024 ? 0 : 1) + "KB";
+    }
+    if (value < 1024 * 1024 * 1024) {
+        return (value / 1024 / 1024).toFixed(value >= 10 * 1024 * 1024 ? 0 : 1) + "MB";
+    }
+    return (value / 1024 / 1024 / 1024).toFixed(1) + "GB";
+}
+
 export default {
     name: "CollectionCall",
     props: {
@@ -375,6 +621,7 @@ export default {
             isViewMode: false,
             recordNo: "",
             saveLoading: false,
+            attachmentLoading: false,
             listLoading: false,
             detailLoading: false,
             activeStep: 2,
@@ -389,6 +636,11 @@ export default {
             currentListDetails: [],
             collectionLists: [],
             detailCacheMap: {},
+            uploadAction: process.env.VUE_APP_BASE_API + "/collection/file/upload",
+            uploadHeaders: {
+                Authorization: "Bearer " + getToken()
+            },
+            requestFiles: [],
             attachments: buildAttachmentsByRequestType("inside"),
             timeline: buildTimelineByRequestType("inside")
         };
@@ -437,6 +689,7 @@ export default {
             this.isViewMode = false;
             this.recordNo = "";
             this.saveLoading = false;
+            this.attachmentLoading = false;
             this.listLoading = false;
             this.detailLoading = false;
             this.form = createEmptyForm();
@@ -449,6 +702,7 @@ export default {
             this.currentListDetails = [];
             this.collectionLists = [];
             this.detailCacheMap = {};
+            this.requestFiles = [];
             this.steps = buildStepsByRequestType(this.form.requestType);
             this.attachments = buildAttachmentsByRequestType(this.form.requestType);
             this.timeline = buildTimelineByRequestType(this.form.requestType);
@@ -464,6 +718,7 @@ export default {
                 await this.loadDraftDetail({ id: recordId || undefined, recordNo: this.recordNo || undefined });
                 return;
             }
+            await this.loadRequestFiles("");
             if (!this.currentDialogListId && this.collectionLists.length) {
                 this.currentDialogListId = this.collectionLists[0].id;
             }
@@ -499,8 +754,9 @@ export default {
                 } else {
                     this.selectedCollections = [];
                 }
+                await this.loadRequestFiles(this.getAttachmentBizld());
             } catch (error) {
-                this.$message.error("调用申请详情加载失败");
+                this.$message.error("璋冪敤鐢宠璇︽儏鍔犺浇澶辫触");
             }
         },
         async loadInventoryDetailRows(listId) {
@@ -567,9 +823,92 @@ export default {
             this.attachments = buildAttachmentsByRequestType(targetType);
             this.timeline = buildTimelineByRequestType(targetType);
         },
+        getAttachmentBizld() {
+            return String(this.form.recordNo || "").trim();
+        },
+        buildRequestUploadData() {
+            return {
+                bizType: CALL_REQUEST_ATTACHMENT_BIZ_TYPE,
+                bizld: this.getAttachmentBizld()
+            };
+        },
+        beforeRequestUpload() {
+            if (this.isViewMode) {
+                return false;
+            }
+            return true;
+        },
+        async loadRequestFiles(recordNo) {
+            const bizValue = recordNo === undefined || recordNo === null ? "" : String(recordNo).trim();
+            this.attachmentLoading = true;
+            try {
+                const res = await collectionFileList({
+                    bizType: CALL_REQUEST_ATTACHMENT_BIZ_TYPE,
+                    bizld: bizValue
+                });
+                this.requestFiles = normalizeAttachmentRows((res && res.data) || []);
+            } catch (error) {
+                this.requestFiles = [];
+            } finally {
+                this.attachmentLoading = false;
+            }
+        },
+        async handleRequestUploadSuccess(res) {
+            if (!res || res.code !== 200) {
+                this.$message.error((res && res.msg) || "闄勪欢涓婁紶澶辫触");
+                return;
+            }
+            this.$message.success("闄勪欢涓婁紶鎴愬姛");
+            await this.loadRequestFiles(this.getAttachmentBizld());
+        },
+        handleUploadError() {
+            this.$message.error("闄勪欢涓婁紶澶辫触");
+        },
+        handleFilePreview(row) {
+            if (!row || !row.id) {
+                this.$message.warning("附件不存在");
+                return;
+            }
+            const previewWindow = window.open("", "_blank");
+            collectionFilePreview(row.id)
+                .then((blob) => {
+                    const blobUrl = window.URL.createObjectURL(blob);
+                    if (previewWindow) {
+                        previewWindow.location.href = blobUrl;
+                    } else {
+                        window.open(blobUrl, "_blank");
+                    }
+                    setTimeout(() => {
+                        window.URL.revokeObjectURL(blobUrl);
+                    }, 60000);
+                })
+                .catch(() => {
+                    if (previewWindow) {
+                        previewWindow.close();
+                    }
+                    this.$message.error("附件预览失败");
+                });
+        },
+        handleFileDelete(row) {
+            if (!row || !row.id) {
+                this.$message.warning("附件不存在");
+                return;
+            }
+            this.$confirm("是否确认删除当前附件?", "提示", {
+                confirmButtonText: "确认",
+                cancelButtonText: "取消",
+                type: "warning"
+            })
+                .then(() => collectionFileDelete({ fileIds: [row.id] }))
+                .then(() => {
+                    this.$message.success("附件已删除");
+                    return this.loadRequestFiles(this.getAttachmentBizld());
+                })
+                .catch(() => { });
+        },
         async saveDraft() {
             if (!this.selectedListId) {
-                this.$message.warning("请先选择调用清单");
+                this.$message.warning("璇峰厛閫夋嫨璋冪敤娓呭崟");
                 return;
             }
 
@@ -614,6 +953,7 @@ export default {
                         });
                     }
                 }
+                await this.loadRequestFiles(this.getAttachmentBizld());
                 this.$message.success((res && res.msg) || "草稿已保存");
                 this.$emit("saved", {
                     data: { ...this.form },
@@ -629,7 +969,7 @@ export default {
             }
         },
         submitApply() {
-            this.$message.warning("提交功能暂未实现");
+            this.$message.warning("鎻愪氦鍔熻兘鏆傛湭瀹炵幇");
         },
         printRecord() {
             this.$message.success("已发送打印任务");
@@ -690,15 +1030,6 @@ export default {
             await this.applySelectedList(this.selectedListId);
             this.listDialogVisible = false;
             this.$message.success("已添加清单明细");
-        },
-        triggerUpload(key) {
-            this.$message.warning("附件上传暂未实现");
-        },
-        handleAttachmentUpload(event, key) {
-            if (event && event.target) {
-                event.target.value = "";
-            }
-            this.$message.warning("附件上传暂未实现");
         }
     }
 };
@@ -711,7 +1042,7 @@ export default {
 }
 
 .collection-call-page--embedded {
-    padding: 0;
+    padding: 0 2px;
     background: transparent;
 }
 
@@ -754,8 +1085,52 @@ export default {
     margin-bottom: 6px;
 }
 
+.collection-call-page--embedded .content-row {
+    margin-bottom: 0;
+}
+
 .panel-card {
     margin-bottom: 14px;
+}
+
+.collection-call-page--embedded .panel-card {
+    margin-bottom: 16px;
+    border-color: #d6e5f7;
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.collection-call-page--embedded ::v-deep .el-card__header {
+    padding: 0 12px;
+    min-height: 54px;
+    display: flex;
+    align-items: center;
+    background: #f8fbff;
+    border-bottom: 1px solid #d6e5f7;
+}
+
+.collection-call-page--embedded ::v-deep .el-card__body {
+    padding: 14px 16px;
+}
+
+.collection-call-page--embedded .info-card {
+    margin-bottom: 14px;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+}
+
+.collection-call-page--embedded .info-card ::v-deep .el-card__header {
+    display: none;
+}
+
+.collection-call-page--embedded .info-card ::v-deep .el-card__body {
+    padding: 0;
+}
+
+.collection-call-page--embedded .list-card ::v-deep .el-card__body,
+.collection-call-page--embedded .attachment-card--embedded ::v-deep .el-card__body {
+    padding: 0;
 }
 
 .panel-title,
@@ -763,6 +1138,11 @@ export default {
     font-size: 15px;
     font-weight: 700;
     color: #16396a;
+}
+
+.collection-call-page--embedded .panel-title,
+.collection-call-page--embedded .panel-title-wrap {
+    font-size: 15px;
 }
 
 .list-header {
@@ -788,16 +1168,88 @@ export default {
     color: #6e86a6;
 }
 
+.collection-call-page--embedded .list-header {
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    width: 100%;
+}
+
+.collection-call-page--embedded .panel-title-wrap {
+    flex: 1;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+}
+
+.collection-call-page--embedded .list-source {
+    margin-left: auto;
+}
+
+.collection-call-page--embedded .list-header__actions {
+    margin-left: auto;
+}
+
+.collection-call-page--embedded .list-header__actions ::v-deep .el-button,
+.collection-call-page--embedded .attachment-upload-bar ::v-deep .el-button {
+    min-width: 70px;
+    border-radius: 4px;
+    color: #1684ff;
+    border-color: #9dccff;
+    background: #f7fbff;
+}
+
 .call-form ::v-deep .el-form-item {
     margin-bottom: 14px;
 }
 
+.call-form--embedded ::v-deep .el-form-item {
+    margin-bottom: 12px;
+}
+
+.call-form--embedded ::v-deep .el-form-item__label {
+    padding-right: 10px;
+    color: #0d315a;
+    font-weight: 700;
+}
+
+.call-form--embedded ::v-deep .required-label .el-form-item__label::before {
+    content: "*";
+    color: #f56c6c;
+    margin-right: 4px;
+}
+
 .call-form ::v-deep .el-input__inner,
-.call-form ::v-deep .el-textarea__inner {
+.call-form ::v-deep .el-textarea__inner,
+.call-form ::v-deep .el-select .el-input__inner {
     border-radius: 6px;
     border-color: #d7e3f3;
     background: #fbfdff;
     color: #23395d;
+}
+
+.call-form--embedded ::v-deep .el-input__inner,
+.call-form--embedded ::v-deep .el-textarea__inner,
+.call-form--embedded ::v-deep .el-select .el-input__inner {
+    height: 36px;
+    line-height: 36px;
+    background: #f9fcff;
+    border-color: #d3e3f5;
+}
+
+.call-form--embedded ::v-deep .el-textarea__inner {
+    min-height: 72px;
+    line-height: 1.6;
+    padding: 10px 12px;
+    resize: vertical;
+}
+
+.call-form--embedded ::v-deep .el-input.is-disabled .el-input__inner,
+.call-form--embedded ::v-deep .el-textarea.is-disabled .el-textarea__inner {
+    color: #a8b4c5;
+    background: #f4f8fd;
+    border-color: #d9e6f5;
 }
 
 .textarea-item {
@@ -805,19 +1257,25 @@ export default {
 }
 
 .collection-table {
-    border-radius: 6px;
+    border-radius: 0;
     overflow: hidden;
 }
 
 .collection-table ::v-deep .table-header-row th {
-    background: #eef5ff;
-    color: #466488;
-    font-weight: 600;
+    background: #f6faff;
+    color: #173a63;
+    font-weight: 700;
 }
 
 .collection-table ::v-deep td,
 .collection-table ::v-deep th {
     padding: 10px 0;
+}
+
+.collection-table--embedded ::v-deep td,
+.collection-table--embedded ::v-deep th {
+    padding: 12px 0;
+    border-color: #d9e6f5;
 }
 
 .status-pill {
@@ -843,64 +1301,44 @@ export default {
     border: 1px solid #ffd296;
 }
 
-.attachment-row {
+.attachment-card__header {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 12px 0;
-    border-bottom: 1px solid #edf2fa;
 }
 
-.attachment-row:last-child {
-    border-bottom: none;
-    padding-bottom: 0;
+.collection-call-page--embedded .attachment-card__header {
+    width: 100%;
 }
 
-.attachment-row__name {
-    font-size: 15px;
-    font-weight: 600;
-    color: #17345f;
-    margin-bottom: 4px;
-}
-
-.attachment-row__desc {
-    font-size: 13px;
-    color: #7890af;
-    line-height: 1.5;
-}
-
-.attachment-row__action {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex-shrink: 0;
-}
-
-.attachment-status {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 58px;
-    padding: 4px 10px;
-    border-radius: 999px;
+.attachment-card__desc {
     font-size: 12px;
+    font-weight: 400;
+    color: #6e86a6;
+    text-align: right;
 }
 
-.attachment-status--waiting {
-    color: #f1a100;
-    background: #fff7dc;
-    border: 1px solid #ffe39b;
+.attachment-upload-bar {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 0;
 }
 
-.attachment-status--done {
-    color: #2f9f63;
-    background: #eefaf4;
-    border: 1px solid #b6e5c9;
+.attachment-card--embedded .attachment-upload-bar {
+    margin-left: auto;
 }
 
-.hidden-uploader {
-    display: none;
+.attachment-card ::v-deep .el-table th {
+    background: #f6faff;
+    color: #173a63;
+    font-weight: 700;
+}
+
+.attachment-card ::v-deep .el-table td,
+.attachment-card ::v-deep .el-table th {
+    padding: 10px 0;
+    border-color: #d9e6f5;
 }
 
 .progress-list {
@@ -1038,7 +1476,7 @@ export default {
 }
 
 @media (max-width: 1440px) {
-    .call-form ::v-deep .el-col {
+    .call-form:not(.call-form--embedded) ::v-deep .el-col {
         width: 100%;
     }
 }
@@ -1054,11 +1492,31 @@ export default {
         width: 100%;
         justify-content: flex-end;
     }
+
+    .call-form--embedded ::v-deep .el-col {
+        width: 50%;
+    }
 }
 
 @media (max-width: 768px) {
+    .call-form--embedded ::v-deep .el-col {
+        width: 100%;
+    }
+
+    .collection-call-page--embedded .panel-title-wrap {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .collection-call-page--embedded .list-source,
+    .collection-call-page--embedded .list-header__actions {
+        margin-left: 0;
+    }
+
     .collection-call-page--embedded .call-header__actions {
         justify-content: flex-start;
     }
 }
 </style>
+
+

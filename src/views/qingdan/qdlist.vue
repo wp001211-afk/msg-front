@@ -4,7 +4,7 @@
             <div class="collection-list-toolbar">
                 <div class="collection-list-toolbar__actions">
                     <el-button type="primary" size="small" @click="openCreateModal">新增</el-button>
-                    <el-button size="small" @click="copySelectedList(false)">复制</el-button>
+                    <!-- <el-button size="small" @click="copySelectedList(false)">复制</el-button> -->
                     <el-button size="small" plain @click="copySelectedList(true)">复制副本</el-button>
                 </div>
 
@@ -499,7 +499,7 @@ export default {
             }
 
             this.listLoading = true
-            inventoryList(data)
+            return inventoryList(data)
                 .then(function (res) {
                     var rows = normalizeInventoryRows((res && res.rows) || [])
                     self.projects = rows
@@ -550,6 +550,23 @@ export default {
                 .finally(function () {
                     self.pickerLoading = false
                 })
+        },
+        buildInventorySavePayload(name, detailRows) {
+            var rows = cloneRows(detailRows)
+            var itemList = rows.map(
+                function (item) {
+                    return {
+                        collectionDetailId: item.id || item.collectionDetailId || this.getCollectionId(item),
+                        collectionDetail: item
+                    }
+                }.bind(this)
+            )
+
+            return {
+                name: name,
+                itemList: itemList,
+                count: rows.length
+            }
         },
         resolveDetailRows(row, forceRemote) {
             var self = this
@@ -690,31 +707,24 @@ export default {
                 return
             }
 
+            this.listLoading = true
             Promise.all(
                 selected.map(function (item) {
-                    return self.resolveDetailRows(item, false).then(function (detailRows) {
-                        var nextKey = self.createLocalListId()
-                        var duplicated = normalizeInventoryRows([
-                            {
-                                ...item,
-                                id: '',
-                                tempId: nextKey,
-                                name: asDuplicate ? item.name + '副本' : item.name + '-复制',
-                                createdAt: formatDate(new Date()),
-                                collectionCount: detailRows.length || self.getListCount(item)
-                            }
-                        ])[0]
-
-                        self.$set(self.detailRowsMap, nextKey, cloneRows(detailRows))
-                        return duplicated
+                    return self.resolveDetailRows(item, !!item.id).then(function (detailRows) {
+                        var sourceName = item.name || '未命名清单'
+                        var copyName = asDuplicate ? sourceName + '副本' : sourceName + '-复制'
+                        var payload = self.buildInventorySavePayload(copyName, detailRows)
+                        return inventorySave(payload)
                     })
                 })
-            ).then(function (createdRows) {
-                self.projects = createdRows.concat(self.projects)
-                self.pageCount += createdRows.length
-                self.selectedListRows = createdRows
-                self.setSelection('mainTable', createdRows)
+            ).then(function () {
                 self.$message.success(asDuplicate ? '清单副本已创建' : '清单已复制')
+                self.currentPage = 1
+                return self.listQuery()
+            }).catch(function () {
+                self.$message.error(asDuplicate ? '清单副本创建失败' : '清单复制失败')
+            }).finally(function () {
+                self.listLoading = false
             })
         },
         removeLists(targetRows) {
@@ -892,20 +902,7 @@ export default {
 
             var detailRows = cloneRows(this.detailDraftRows)
             var count = detailRows.length
-            var itemList = detailRows.map(
-                function (item) {
-                    return {
-                        collectionDetailId: item.id || item.collectionDetailId || this.getCollectionId(item),
-                        collectionDetail: item
-                    }
-                }.bind(this)
-            )
-
-            var data = {
-                name: name,
-                itemList: itemList,
-                count: count
-            }
+            var data = this.buildInventorySavePayload(name, detailRows)
 
             if (this.detailDraftKey) {
                 this.$set(this.detailRowsMap, this.detailDraftKey, cloneRows(detailRows))

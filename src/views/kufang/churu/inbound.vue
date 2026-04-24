@@ -199,14 +199,15 @@
                 </div>
                 <el-table :data="dialogTransferFiles" size="small" empty-text="暂无数据">
                     <el-table-column type="index" label="序" width="50" align="center" />
-                    <el-table-column prop="type" label="类型说明" width="120" />
-                    <el-table-column prop="name" label="文件名称" min-width="220" />
-                    <el-table-column prop="ext" label="后缀名" width="80" align="center" />
-                    <el-table-column prop="size" label="大小" width="80" align="center" />
-                    <el-table-column prop="note" label="备注" min-width="120" />
-                    <el-table-column label="操作" width="80" align="center">
+                    <el-table-column prop="mimeType" label="类型说明" width="180" show-overflow-tooltip />
+                    <el-table-column prop="fileName" label="文件名称" min-width="220" show-overflow-tooltip />
+                    <el-table-column prop="fileSuffix" label="后缀名" width="100" align="center" />
+                    <el-table-column prop="fileSize" label="大小" width="100" align="center" />
+                    <el-table-column prop="remark" label="备注" min-width="120" show-overflow-tooltip />
+                    <el-table-column label="操作" width="120" align="center">
                         <template slot-scope="{ row }">
                             <el-button type="text" size="mini" @click="handleDialogFileAction(row)">查看</el-button>
+                            <el-button type="text" size="mini" class="danger-action" @click="handleDialogFileDelete(row)">删除</el-button>
                         </template>
                     </el-table-column>
                 </el-table>
@@ -227,14 +228,15 @@
                 </div>
                 <el-table :data="dialogConditionFiles" size="small" empty-text="暂无数据">
                     <el-table-column type="index" label="序" width="50" align="center" />
-                    <el-table-column prop="type" label="类型说明" width="120" />
-                    <el-table-column prop="name" label="文件名称" min-width="220" />
-                    <el-table-column prop="ext" label="后缀名" width="80" align="center" />
-                    <el-table-column prop="size" label="大小" width="80" align="center" />
-                    <el-table-column prop="note" label="备注" min-width="120" />
-                    <el-table-column label="操作" width="80" align="center">
+                    <el-table-column prop="mimeType" label="类型说明" width="180" show-overflow-tooltip />
+                    <el-table-column prop="fileName" label="文件名称" min-width="220" show-overflow-tooltip />
+                    <el-table-column prop="fileSuffix" label="后缀名" width="100" align="center" />
+                    <el-table-column prop="fileSize" label="大小" width="100" align="center" />
+                    <el-table-column prop="remark" label="备注" min-width="120" show-overflow-tooltip />
+                    <el-table-column label="操作" width="120" align="center">
                         <template slot-scope="{ row }">
                             <el-button type="text" size="mini" @click="handleDialogFileAction(row)">查看</el-button>
+                            <el-button type="text" size="mini" class="danger-action" @click="handleDialogFileDelete(row)">删除</el-button>
                         </template>
                     </el-table-column>
                 </el-table>
@@ -328,14 +330,15 @@
                         <el-option label="吴佳宁" value="吴佳宁" />
                     </el-select>
                 </div>
-                <el-button type="primary" size="small" plain>查询</el-button>
+                <el-button type="primary" size="small" plain @click="handleRestorationSearch">查询</el-button>
             </div>
 
-            <el-table :data="filteredRestorationMaster" size="small" highlight-current-row style="margin-bottom: 10px"
-                @current-change="val => (restMasterSelected = val)">
+            <el-table ref="restorationMasterTable" v-loading="restorationListLoading"
+                :data="filteredRestorationMaster" size="small" highlight-current-row style="margin-bottom: 10px"
+                @current-change="handleCurrentRestorationChange">
                 <el-table-column type="index" label="序" width="50" align="center" />
                 <el-table-column prop="projectName" label="项目名称" min-width="140" />
-                <el-table-column prop="projectCode" label="项目编号" width="120" />
+                <el-table-column prop="projectCode" label="单号" width="160" />
                 <el-table-column prop="applicant" label="项目申请人" width="100" />
                 <el-table-column prop="name" label="藏品名称" min-width="120" />
                 <el-table-column prop="code" label="藏品编号" width="100" />
@@ -349,13 +352,15 @@
             </el-table>
 
             <div class="splitter-title"><i class="el-icon-picture-outline"></i> 藏品详情</div>
-            <el-table :data="restorationDetailRows" size="small" empty-text="暂无数据">
+            <el-table v-loading="restorationDetailLoading" :data="restorationDetailRows" size="small"
+                empty-text="请先点击上方修复单行查看图片信息">
                 <el-table-column type="index" label="序" width="50" align="center" />
                 <el-table-column prop="position" label="图片位置" min-width="150" align="center" />
                 <el-table-column prop="code" label="图片编号" min-width="150" align="center" />
                 <el-table-column label="图片" min-width="150" align="center">
-                    <template>
-                        <div class="mock-img-box mock-img-box--blue"></div>
+                    <template slot-scope="{ row }">
+                        <img v-if="row.fileUrl" :src="row.fileUrl" class="restoration-detail-image" />
+                        <div v-else class="mock-img-box mock-img-box--blue"></div>
                     </template>
                 </el-table-column>
             </el-table>
@@ -374,7 +379,11 @@ import {
     collectionCallDetail,
     collectionCallList,
     collectionFileList,
+    collectionFilePreview,
+    collectionFileDelete,
     inventoryDetail,
+    restorationApplyDetail,
+    restorationApplyList,
     storageMovementDelete,
     storageMovementDetail,
     storageMovementList,
@@ -383,7 +392,6 @@ import {
 } from "@/api/yewu/sumapi";
 import {
     buildInboundPayload,
-    CONDITION_BIZ_TYPE_INBOUND,
     createInboundDialogForm,
     formatDialogDate,
     mapCallInventoryToInboundDetail,
@@ -392,9 +400,38 @@ import {
     normalizeFileRows,
     normalizeInventoryDetailRows,
     normalizeMovementDetailRows,
-    normalizeMovementRows,
-    TRANSFER_BIZ_TYPE_INBOUND
+    normalizeMovementRows
 } from "./storageMovement";
+import { normalizeRestorationImageRows, normalizeRestorationRows } from "../xiufu/restorationApply";
+
+const INBOUND_TRANSFER_ATTACHMENT_BIZ_TYPE = "cprkjj";
+const INBOUND_CONDITION_ATTACHMENT_BIZ_TYPE = "cpxzms";
+
+function normalizeRestorationMasterRows(rows) {
+    return normalizeRestorationRows(rows)
+        .filter((item) => item.direction === "出库")
+        .map((item) => ({
+            ...item,
+            projectCode: item.number || item.recordNo || "",
+            quantity: item.quantity || 1
+        }));
+}
+
+function mapRestorationToInboundDetail(row, previewImage) {
+    return {
+        collectionDetailId: row.collectionDetailId || row.id || null,
+        name: row.name || "",
+        year: row.creationYear || row.year || "未知",
+        size: row.size || "",
+        quantity: row.quantity || row.actualCount || 1,
+        code: row.code || "",
+        form: row.form || "",
+        hasImg: Boolean(previewImage || row.previewImage),
+        previewImage: previewImage || row.previewImage || "",
+        statusNote: "修复完成",
+        storageArea: "修复暂存区"
+    };
+}
 
 export default {
     name: "StorageInbound",
@@ -440,28 +477,17 @@ export default {
             callDetailCacheMap: {},
             callInventoryDetailCacheMap: {},
             restorationDialogVisible: false,
+            restorationListLoading: false,
+            restorationDetailLoading: false,
             restMasterSelected: null,
+            restorationSelectedDetailData: null,
             restorationFilters: {
                 number: "",
                 manager: ""
             },
-            mockRestorationMaster: [
-                {
-                    projectName: "纸本文物修复二期",
-                    projectCode: "XF-2026-003",
-                    applicant: "李明",
-                    name: "清代书法卷轴",
-                    code: "S-5510",
-                    category1: "书法",
-                    category2: "明清卷轴",
-                    category3: "",
-                    material: "纸本",
-                    size: "100 x 50",
-                    form: "立轴",
-                    reason: "受潮发霉",
-                    inDate: "2026-03-03"
-                }
-            ]
+            restorationRows: [],
+            restorationDetailRows: [],
+            restorationDetailCacheMap: {}
         };
     },
     created() {
@@ -473,6 +499,13 @@ export default {
                 this.handleCallDialogOpen();
             } else {
                 this.handleCallDialogClosed();
+            }
+        },
+        restorationDialogVisible(val) {
+            if (val) {
+                this.handleRestorationDialogOpen();
+            } else {
+                this.handleRestorationDialogClosed();
             }
         },
         callMasterSelected(row) {
@@ -517,34 +550,20 @@ export default {
             });
         },
         filteredRestorationMaster() {
-            return this.mockRestorationMaster.filter((row) => {
+            return this.restorationRows.filter((row) => {
                 const matchNumber =
                     !this.restorationFilters.number ||
-                    [row.projectCode, row.projectName, row.code].some((item) =>
+                    [row.projectCode, row.projectName, row.code, row.number].some((item) =>
                         String(item || "").includes(this.restorationFilters.number)
                     );
                 const matchManager =
                     !this.restorationFilters.manager ||
                     this.restorationFilters.manager === "本人" ||
-                    ["张黛儿", "吴佳宁"].includes(this.restorationFilters.manager);
+                    [row.applicant, row.manager].some((item) =>
+                        String(item || "").includes(this.restorationFilters.manager)
+                    );
                 return matchNumber && matchManager;
             });
-        },
-        restorationDetailRows() {
-            const source = this.restMasterSelected || this.mockRestorationMaster[0];
-            if (!source) {
-                return [];
-            }
-            return [
-                {
-                    position: "正面",
-                    code: source.code + "-001"
-                },
-                {
-                    position: "局部",
-                    code: source.code + "-002"
-                }
-            ];
         }
     },
     methods: {
@@ -590,20 +609,26 @@ export default {
                 已归档: "success"
             }[status] || "info";
         },
-        getFileBizType(category) {
-            return category === "condition" ? CONDITION_BIZ_TYPE_INBOUND : TRANSFER_BIZ_TYPE_INBOUND;
+        getDialogFileBizld() {
+            return String(this.dialogForm.number || "").trim();
         },
         buildUploadData(category) {
+            if (category === "condition") {
+                return {
+                    bizType: INBOUND_CONDITION_ATTACHMENT_BIZ_TYPE,
+                    bizld: this.getDialogFileBizld()
+                };
+            }
             return {
-                bizType: this.getFileBizType(category),
-                bizId: this.dialogForm.id || ""
+                bizType: INBOUND_TRANSFER_ATTACHMENT_BIZ_TYPE,
+                bizld: this.getDialogFileBizld()
             };
         },
         beforeTransferUpload() {
-            return this.beforeFileUpload("请先保存入库单后再上传交接表");
+            return true;
         },
         beforeConditionUpload() {
-            return this.beforeFileUpload("请先保存入库单后再上传现状描述表");
+            return true;
         },
         beforeFileUpload(message) {
             if (!this.dialogForm.id) {
@@ -612,31 +637,62 @@ export default {
             }
             return true;
         },
-        async handleFileUploadSuccess(res) {
+        async handleFileUploadSuccess(res, category) {
             if (!res || res.code !== 200) {
                 this.$message.error((res && res.msg) || "上传失败");
                 return;
             }
             this.$message.success("上传成功");
-            await this.loadDialogFiles(this.dialogForm.id);
+            if (category === "condition") {
+                await this.loadConditionFiles(this.getDialogFileBizld());
+                return;
+            }
+            await this.loadTransferFiles(this.getDialogFileBizld());
         },
         handleTransferUploadSuccess(res) {
-            this.handleFileUploadSuccess(res);
+            this.handleFileUploadSuccess(res, "transfer");
         },
         handleConditionUploadSuccess(res) {
-            this.handleFileUploadSuccess(res);
+            this.handleFileUploadSuccess(res, "condition");
         },
         handleUploadError() {
             this.$message.error("附件上传失败");
         },
-        handleDialogFileAction(row) {
-            if (!row || !row.fileUrl) {
-                this.$message.warning("文件地址不存在");
+        async handleDialogFileAction(row) {
+            if (!row || !row.id) {
+                this.$message.warning("附件信息不存在");
                 return;
             }
-            window.open(row.fileUrl, "_blank");
+            try {
+                const blob = await collectionFilePreview(row.id);
+                const previewUrl = window.URL.createObjectURL(blob);
+                window.open(previewUrl, "_blank");
+                window.setTimeout(() => window.URL.revokeObjectURL(previewUrl), 1000 * 60);
+            } catch (error) {
+                this.$message.error("附件预览失败");
+            }
         },
-        openCreateDialog() {
+        async handleDialogFileDelete(row) {
+            if (!row || !row.id) {
+                this.$message.warning("附件信息不存在");
+                return;
+            }
+            try {
+                await this.$confirm("确定删除当前附件吗？", "提示", {
+                    confirmButtonText: "确定",
+                    cancelButtonText: "取消",
+                    type: "warning"
+                });
+                await collectionFileDelete({ fileIds: [row.id] });
+                this.$message.success("附件删除成功");
+                await this.loadDialogFiles();
+            } catch (error) {
+                if (error !== "cancel" && error !== "close") {
+                    this.$message.error("附件删除失败");
+                }
+            }
+        },
+        async openCreateDialog() {
             this.dialogTitle = "入库申请";
             this.dialogForm = createInboundDialogForm();
             this.dialogDetails = [];
@@ -647,7 +703,10 @@ export default {
             this.callDetailsSelected = [];
             this.mockCallDetails = [];
             this.restMasterSelected = null;
+            this.restorationSelectedDetailData = null;
+            this.restorationDetailRows = [];
             this.dialogVisible = true;
+            await this.loadDialogFiles("");
         },
         async openViewDialog(record) {
             this.dialogTitle = "查看/修改入库申请";
@@ -660,6 +719,8 @@ export default {
             this.callDetailsSelected = [];
             this.mockCallDetails = [];
             this.restMasterSelected = null;
+            this.restorationSelectedDetailData = null;
+            this.restorationDetailRows = [];
             this.dialogVisible = true;
             if (record && record.id) {
                 await this.loadMovementDetail(record.id);
@@ -676,23 +737,32 @@ export default {
                 this.$message.error("入库详情加载失败");
             }
         },
-        async loadDialogFiles(id) {
-            if (!id) {
-                this.dialogTransferFiles = [];
-                this.dialogConditionFiles = [];
-                return;
-            }
+        async loadTransferFiles(recordNo) {
+            const bizValue = recordNo === undefined || recordNo === null ? "" : String(recordNo).trim();
             try {
-                const [transferRes, conditionRes] = await Promise.all([
-                    collectionFileList({ bizType: TRANSFER_BIZ_TYPE_INBOUND, bizId: id }),
-                    collectionFileList({ bizType: CONDITION_BIZ_TYPE_INBOUND, bizId: id })
-                ]);
-                this.dialogTransferFiles = normalizeFileRows((transferRes && transferRes.data) || [], "藏品入库单-交接表");
-                this.dialogConditionFiles = normalizeFileRows((conditionRes && conditionRes.data) || [], "藏品现状描述表");
+                const res = await collectionFileList({
+                    bizType: INBOUND_TRANSFER_ATTACHMENT_BIZ_TYPE,
+                    bizld: bizValue
+                });
+                this.dialogTransferFiles = normalizeFileRows((res && res.data) || [], "藏品入库单-交接表");
             } catch (error) {
                 this.dialogTransferFiles = [];
+            }
+        },
+        async loadConditionFiles(recordNo) {
+            const bizValue = recordNo === undefined || recordNo === null ? "" : String(recordNo).trim();
+            try {
+                const res = await collectionFileList({
+                    bizType: INBOUND_CONDITION_ATTACHMENT_BIZ_TYPE,
+                    bizld: bizValue
+                });
+                this.dialogConditionFiles = normalizeFileRows((res && res.data) || [], "藏品现状描述表");
+            } catch (error) {
                 this.dialogConditionFiles = [];
             }
+        },
+        async loadDialogFiles(id) {
+            await Promise.all([this.loadTransferFiles(this.getDialogFileBizld()), this.loadConditionFiles(this.getDialogFileBizld())]);
         },
         async handleDelete(record) {
             try {
@@ -862,40 +932,121 @@ export default {
             this.$message.success("调用单内容已关联");
             this.callDialogVisible = false;
         },
-        confirmRestoration() {
+        async fetchRestorationMasterList() {
+            this.restorationListLoading = true;
+            try {
+                const res = await restorationApplyList({
+                    pageNum: 1,
+                    pageSize: 9999,
+                    direction: "出库"
+                });
+                this.restorationRows = normalizeRestorationMasterRows((res && res.rows) || []);
+            } catch (error) {
+                this.restorationRows = [];
+                this.$message.error("修复申请列表加载失败");
+            } finally {
+                this.restorationListLoading = false;
+            }
+        },
+        async handleRestorationDialogOpen() {
+            this.restorationFilters = {
+                number: "",
+                manager: ""
+            };
+            this.restMasterSelected = null;
+            this.restorationSelectedDetailData = null;
+            this.restorationDetailRows = [];
+            this.restorationDetailCacheMap = {};
+            await this.fetchRestorationMasterList();
+        },
+        handleRestorationDialogClosed() {
+            this.restMasterSelected = null;
+            this.restorationSelectedDetailData = null;
+            this.restorationDetailRows = [];
+            this.restorationDetailLoading = false;
+            if (this.$refs.restorationMasterTable) {
+                this.$refs.restorationMasterTable.setCurrentRow();
+            }
+        },
+        handleRestorationSearch() {
+            const selectedKey = this.getCallRecordKey(this.restMasterSelected);
+            const exists = this.filteredRestorationMaster.some((item) => this.getCallRecordKey(item) === selectedKey);
+            if (!exists) {
+                this.restMasterSelected = null;
+                this.restorationSelectedDetailData = null;
+                this.restorationDetailRows = [];
+                if (this.$refs.restorationMasterTable) {
+                    this.$refs.restorationMasterTable.setCurrentRow();
+                }
+            }
+        },
+        async handleCurrentRestorationChange(row) {
+            this.restMasterSelected = row || null;
+            if (!row) {
+                this.restorationSelectedDetailData = null;
+                this.restorationDetailRows = [];
+                return;
+            }
+            const cacheKey = this.getCallRecordKey(row);
+            const cached = this.restorationDetailCacheMap[cacheKey];
+            if (cached) {
+                this.restorationSelectedDetailData = { ...cached.formData };
+                this.restorationDetailRows = cached.detailRows.map((item) => ({ ...item }));
+                return;
+            }
+            this.restorationDetailLoading = true;
+            try {
+                const res = await restorationApplyDetail({ id: row.id });
+                const rawData = (res && res.data) || {};
+                const formData = normalizeRestorationMasterRows([rawData])[0] || {
+                    ...row,
+                    imageList: rawData.imageList || []
+                };
+                const detailRows = normalizeRestorationImageRows(rawData.imageList || []);
+                this.$set(this.restorationDetailCacheMap, cacheKey, {
+                    formData: { ...formData },
+                    detailRows: detailRows.map((item) => ({ ...item }))
+                });
+                this.restorationSelectedDetailData = { ...formData };
+                this.restorationDetailRows = detailRows.map((item) => ({ ...item }));
+            } catch (error) {
+                this.restMasterSelected = null;
+                this.restorationSelectedDetailData = null;
+                this.restorationDetailRows = [];
+                this.$message.error("修复申请详情加载失败");
+            } finally {
+                this.restorationDetailLoading = false;
+            }
+        },
+        async confirmRestoration() {
             const item = this.restMasterSelected || this.filteredRestorationMaster[0];
             if (!item) {
                 this.$message.warning("请选择一条修复单");
                 return;
             }
+
+            if (!this.restorationSelectedDetailData || !this.restorationDetailRows.length) {
+                await this.handleCurrentRestorationChange(item);
+            }
+
+            const detailData = this.restorationSelectedDetailData || item;
+            const previewImage =
+                (this.restorationDetailRows[0] && this.restorationDetailRows[0].fileUrl) || detailData.previewImage || "";
+
             this.dialogForm.type = "修复";
             this.dialogForm.transferOrg = "馆内修复工作室";
-            this.dialogForm.transferPerson = item.applicant;
+            this.dialogForm.transferPerson = detailData.applicant || item.applicant || "";
             this.dialogForm.receiveDept = "典藏部";
             this.dialogForm.receiveOrg = "浙江美术馆";
-            this.dialogForm.receivePerson = "吴佳宁";
-            this.dialogForm.manager = "吴佳宁";
-            this.dialogForm.inDate = item.inDate;
-            this.dialogForm.reason = item.reason;
+            this.dialogForm.receivePerson = detailData.manager || item.manager || this.dialogForm.receivePerson || "吴佳宁";
+            this.dialogForm.manager = detailData.manager || item.manager || this.dialogForm.manager || "吴佳宁";
+            this.dialogForm.inDate = formatDialogDate(detailData.inDate || item.inDate || this.dialogForm.inDate);
+            this.dialogForm.reason = detailData.reason || item.reason || "";
             this.dialogForm.relatedCallId = null;
             this.dialogForm.relatedCallNo = "";
             this.dialogForm.selectedInventoryId = null;
             this.dialogForm.selectedInventoryName = "";
-            this.dialogDetails = [
-                {
-                    collectionDetailId: null,
-                    name: item.name,
-                    year: "未知",
-                    size: item.size,
-                    quantity: 1,
-                    code: item.code,
-                    form: item.form,
-                    hasImg: true,
-                    previewImage: "",
-                    statusNote: "修复完成",
-                    storageArea: "修复暂存区"
-                }
-            ];
+            this.dialogDetails = [mapRestorationToInboundDetail(detailData, previewImage)];
             this.$message.success("修复单内容已关联");
             this.restorationDialogVisible = false;
         }
@@ -1051,8 +1202,23 @@ export default {
     border-color: #91d5ff;
 }
 
+.restoration-detail-image {
+    width: 56px;
+    height: 56px;
+    border-radius: 4px;
+    object-fit: cover;
+    border: 1px solid #d9e1ec;
+    display: block;
+    margin: 0 auto;
+    background: #f8fafc;
+}
+
 .dialog-footer {
     text-align: right;
+}
+
+.danger-action {
+    color: #f56c6c;
 }
 
 .nested-dialog-filters {

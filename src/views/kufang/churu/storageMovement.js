@@ -258,9 +258,22 @@ export function formatFileSize(size) {
 export function normalizeFileRows(rows, typeLabel) {
   return (rows || []).map((item) => ({
     id: item.id,
-    type: typeLabel,
+    mimeType: item.mimeType || typeLabel || "",
+    fileName: item.fileName || "",
+    fileSuffix: item.fileSuffix
+      ? String(item.fileSuffix).startsWith(".")
+        ? item.fileSuffix
+        : "." + item.fileSuffix
+      : "",
+    fileSize: formatFileSize(item.fileSize),
+    remark: item.remark || "",
+    type: item.mimeType || typeLabel || "",
     name: item.fileName || "",
-    ext: item.fileSuffix ? (String(item.fileSuffix).startsWith(".") ? item.fileSuffix : "." + item.fileSuffix) : "",
+    ext: item.fileSuffix
+      ? String(item.fileSuffix).startsWith(".")
+        ? item.fileSuffix
+        : "." + item.fileSuffix
+      : "",
     size: formatFileSize(item.fileSize),
     note: item.remark || "",
     fileUrl: item.fileUrl || ""
