@@ -438,7 +438,7 @@ export default {
             const bizld = this.getPlanAttachmentBizld();
             return {
                 bizType: EXHIBITION_PLAN_BIZ_TYPE,
-                bizld,
+                // bizld,
                 bizId: bizld
             };
         },
@@ -452,7 +452,7 @@ export default {
                 const bizld = recordCode || "";
                 const res = await collectionFileList({
                     bizType: EXHIBITION_PLAN_BIZ_TYPE,
-                    bizld,
+                    // bizld,
                     bizId: bizld
                 });
                 this.planFiles = normalizePlanFileRows((res && res.rows) || (res && res.data) || []);
