@@ -124,6 +124,11 @@ export function collectionCallList(data) {
     return request(buildPagedPostConfig('/collection/call/list', data))
 }
 
+// 当前登录人的调用审批待办列表
+export function collectionCallApprovalList(data) {
+    return request(buildPagedPostConfig('/collection/call/approvalList', data))
+}
+
 // 藏品出入库列表
 export function storageMovementList(data) {
     return request(buildPagedPostConfig('/collection/storageMovement/list', data))
@@ -258,6 +263,42 @@ export function collectionCallSave(data) {
 export function collectionCallUpdate(data) {
     return request({
         url: '/collection/call/update',
+        method: 'post',
+        data: data
+    })
+}
+
+// 提交调用审批
+export function collectionCallSubmit(data) {
+    return request({
+        url: '/collection/call/submit',
+        method: 'post',
+        data: data
+    })
+}
+
+// 查询调用审批流程
+export function collectionCallProcessFlow(data) {
+    return request({
+        url: '/collection/call/processFlow',
+        method: 'post',
+        data: data
+    })
+}
+
+// 调用审批通过
+export function collectionCallApprove(data) {
+    return request({
+        url: '/collection/call/approve',
+        method: 'post',
+        data: data
+    })
+}
+
+// 调用审批退回
+export function collectionCallReject(data) {
+    return request({
+        url: '/collection/call/reject',
         method: 'post',
         data: data
     })

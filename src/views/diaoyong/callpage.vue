@@ -10,7 +10,7 @@
                     </template>
                     <template v-else>
                         <el-button size="small" :loading="saveLoading" @click="saveDraft">保存草稿</el-button>
-                        <el-button size="small" type="primary" disabled @click="submitApply">提交</el-button>
+                        <el-button size="small" type="primary" :loading="submitLoading" @click="submitApply">提交</el-button>
                     </template>
                 </div>
             </div>
@@ -442,6 +442,7 @@ import {
     inventoryDetail,
     collectionCallSave,
     collectionCallUpdate,
+    collectionCallSubmit,
     collectionCallDetail,
     collectionFileList,
     collectionFilePreview,
@@ -621,6 +622,7 @@ export default {
             isViewMode: false,
             recordNo: "",
             saveLoading: false,
+            submitLoading: false,
             attachmentLoading: false,
             listLoading: false,
             detailLoading: false,
@@ -689,6 +691,7 @@ export default {
             this.isViewMode = false;
             this.recordNo = "";
             this.saveLoading = false;
+            this.submitLoading = false;
             this.attachmentLoading = false;
             this.listLoading = false;
             this.detailLoading = false;
@@ -968,8 +971,50 @@ export default {
                 this.$emit("saving-change", false);
             }
         },
-        submitApply() {
-            this.$message.warning("鎻愪氦鍔熻兘鏆傛湭瀹炵幇");
+        async submitApply() {
+            if (!this.selectedListId) {
+                this.$message.warning("请先选择调用清单");
+                return;
+            }
+
+            const targetNo = this.form.recordNo || "当前调用申请";
+            try {
+                await this.$confirm(`确定提交 ${targetNo} 进入审批吗？`, "提示", {
+                    type: "warning"
+                });
+            } catch (error) {
+                return;
+            }
+
+            this.submitLoading = true;
+            try {
+                if (!this.form.id) {
+                    await this.saveDraft();
+                }
+                if (!this.form.id) {
+                    this.$message.warning("调用申请尚未保存，无法提交审批");
+                    return;
+                }
+
+                const res = await collectionCallSubmit({
+                    id: this.form.id,
+                    recordNo: this.form.recordNo
+                });
+                const data = (res && res.data) || {};
+                this.form = {
+                    ...createEmptyForm(),
+                    ...this.form,
+                    ...data
+                };
+                this.recordNo = this.form.recordNo || this.recordNo;
+                this.$message.success((res && res.msg) || "提交成功");
+                this.$emit("saved", {
+                    data: { ...this.form },
+                    response: res
+                });
+            } finally {
+                this.submitLoading = false;
+            }
         },
         printRecord() {
             this.$message.success("已发送打印任务");
@@ -1518,5 +1563,4 @@ export default {
     }
 }
 </style>
-
 

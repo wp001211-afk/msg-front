@@ -76,6 +76,8 @@
               </el-tag>
             </template>
           </el-table-column>
+          <el-table-column prop="currentTaskName" label="当前节点" width="120" align="center" show-overflow-tooltip />
+          <el-table-column prop="currentApprover" label="当前审批人" width="120" align="center" />
 
           <el-table-column prop="updateTime" label="最近更新" width="170" align="center" />
 
@@ -134,7 +136,7 @@
 </template>
 
 <script>
-import { collectionCallList, collectionCallUpdate } from "@/api/yewu/sumapi";
+import { collectionCallApprovalList, collectionCallApprove, collectionCallReject } from "@/api/yewu/sumapi";
 import CallPage from "./callpage.vue";
 
 export default {
@@ -166,9 +168,7 @@ export default {
       approvalForm: {
         approvalRemark: ""
       },
-      approvalRules: {
-        approvalRemark: [{ required: true, message: "请输入审批意见", trigger: "blur" }]
-      }
+      approvalRules: {}
     };
   },
   created() {
@@ -202,7 +202,7 @@ export default {
     async fetchList() {
       this.loading = true;
       try {
-        const res = await collectionCallList({
+        const res = await collectionCallApprovalList({
           pageNum: this.currentPage,
           pageSize: this.pageSize,
           ...this.filters
@@ -248,29 +248,6 @@ export default {
         this.$refs.approvalFormRef.clearValidate();
       }
     },
-    getReviewPayload(nextStatus) {
-      const child = this.$refs.callReview;
-      if (!child || !child.form) {
-        return null;
-      }
-
-      const form = child.form || {};
-      return {
-        id: form.id || this.reviewDialogRecordId,
-        recordNo: form.recordNo || this.reviewDialogRecordNo,
-        unitType: form.unitType,
-        callingUnit: form.callingUnit,
-        caller: form.caller,
-        handler: form.handler,
-        callTime: form.callTime,
-        expectedInTime: form.expectedInTime,
-        reason: form.reason,
-        remarks: form.remarks,
-        selectedInventoryId: child.selectedListId,
-        approvalStatus: nextStatus,
-        approvalRemark: this.approvalForm.approvalRemark
-      };
-    },
     async submitReview(nextStatus) {
       const approvalFormRef = this.$refs.approvalFormRef;
       if (approvalFormRef) {
@@ -281,19 +258,14 @@ export default {
         }
       }
 
-      const payload = this.getReviewPayload(nextStatus);
-      if (!payload || !payload.id) {
+      if (!this.reviewDialogRecordId) {
         this.$message.warning("调用信息尚未加载完成，请稍后再试");
-        return;
-      }
-      if (!payload.selectedInventoryId) {
-        this.$message.warning("当前调用清单信息缺失，暂时无法审核");
         return;
       }
 
       const isApprove = nextStatus === "approved";
       const actionText = isApprove ? "通过" : "退回";
-      const targetNo = payload.recordNo || "当前记录";
+      const targetNo = this.reviewDialogRecordNo || "当前记录";
 
       try {
         await this.$confirm(`确定将 ${targetNo} 审核${actionText}吗？`, "提示", {
@@ -306,7 +278,12 @@ export default {
       this.reviewActionLoading = true;
       this.reviewActionType = isApprove ? "approve" : "reject";
       try {
-        await collectionCallUpdate(payload);
+        const request = isApprove ? collectionCallApprove : collectionCallReject;
+        await request({
+          id: this.reviewDialogRecordId,
+          recordNo: this.reviewDialogRecordNo,
+          approvalRemark: this.approvalForm.approvalRemark
+        });
         this.$message.success(isApprove ? "审核已通过" : "审核已退回");
         this.reviewDialogVisible = false;
         await this.fetchList();
