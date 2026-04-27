@@ -31,8 +31,8 @@
                         </el-form-item>
                     </el-col>
 
-                    <el-col :xl="4" :lg="4" :md="12" :sm="12" :xs="24" class="exhibitions-filter-actions-col">
-                        <div >
+                    <el-col :xl="4" :lg="4" :md="12" :sm="12" :xs="24" class="exhibitions-filter-actions-col" style="margin-right: 10px;">
+                        <div class="exhibition-filter-actions">
                             <el-button type="primary" class="amber-action" @click="handleSearch">查询</el-button>
                             <el-button @click="resetFilters">重置</el-button>
                             <el-button type="primary" class="ocean-action" icon="el-icon-plus"
@@ -547,6 +547,14 @@ export default {
     color: #fff;
 }
 
+.exhibition-filter-actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+}
+
 .amber-action:hover,
 .amber-action:focus {
     background: #da8e1d;
@@ -718,5 +726,4 @@ export default {
 .exhibitions-edit-modal :deep(.el-dialog__body) {
     padding: 18px 20px 20px;
 }
-
 </style>
