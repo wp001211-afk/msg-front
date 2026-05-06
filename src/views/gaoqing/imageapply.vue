@@ -67,10 +67,13 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="150" align="center">
+          <el-table-column label="操作" width="300" align="center">
             <template slot-scope="scope">
               <div class="image-apply-table-actions">
                 <el-button size="mini" type="primary" @click="handleView(scope.row)">查看</el-button>
+                <el-button v-if="scope.row.approvalStatus === '草稿'" size="mini" type="success" plain
+                  @click="handleSubmit(scope.row)">提交</el-button>
+                <el-button size="mini" type="warning" plain @click="openProcessDialog(scope.row)">审核流程</el-button>
                 <el-button size="mini" type="danger" plain @click="removeRow(scope.row)">删除</el-button>
               </div>
             </template>
@@ -210,7 +213,55 @@
 
       <div slot="footer" class="image-apply-dialog__footer">
         <el-button @click="closeMainDialog">取消</el-button>
-        <el-button :loading="dialogSubmitLoading" type="primary" @click="submitRequestForm">保存</el-button>
+        <el-button :loading="dialogSubmitLoading" type="primary" @click="submitRequestForm">保存草稿</el-button>
+      </div>
+    </el-dialog>
+
+    <el-dialog :visible.sync="processDialogVisible" :close-on-click-modal="false" append-to-body
+      custom-class="image-process-dialog" title="审核流程" top="8vh" width="1200px" @closed="handleProcessDialogClosed">
+      <div v-loading="processDialogLoading" class="image-process-wrap">
+        <div class="image-process-summary">
+          <div class="image-process-summary__item">
+            <div class="image-process-summary__label">单号</div>
+            <div class="image-process-summary__value">{{ processFlowData.requestNo || "--" }}</div>
+          </div>
+          <div class="image-process-summary__item">
+            <div class="image-process-summary__label">当前状态</div>
+            <div class="image-process-summary__value">{{ processFlowData.approvalStatus || "--" }}</div>
+          </div>
+          <div class="image-process-summary__item">
+            <div class="image-process-summary__label">当前节点</div>
+            <div class="image-process-summary__value">{{ processFlowData.currentTaskName || "--" }}</div>
+          </div>
+          <div class="image-process-summary__item">
+            <div class="image-process-summary__label">当前审批人</div>
+            <div class="image-process-summary__value">{{ processFlowData.currentApprover || "--" }}</div>
+          </div>
+        </div>
+
+        <el-table :data="processFlowData.logList" border empty-text="当前记录暂无审批日志">
+          <el-table-column label="序号" width="72" align="center">
+            <template slot-scope="scope">
+              {{ scope.$index + 1 }}
+            </template>
+          </el-table-column>
+          <el-table-column prop="nodeName" label="流程节点" min-width="160" show-overflow-tooltip />
+          <el-table-column prop="assignee" label="处理人" width="120" align="center" />
+          <el-table-column label="处理结果" width="120" align="center">
+            <template slot-scope="scope">
+              <el-tag :type="logActionTagType(scope.row.action)" effect="plain">
+                {{ scope.row.actionLabel || "--" }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="remark" label="审批意见" min-width="260" show-overflow-tooltip />
+          <el-table-column prop="startTime" label="开始时间" width="180" align="center" />
+          <el-table-column prop="endTime" label="完成时间" width="180" align="center" />
+        </el-table>
+      </div>
+
+      <div slot="footer" class="image-process-dialog__footer">
+        <el-button @click="processDialogVisible = false">关闭</el-button>
       </div>
     </el-dialog>
 
@@ -274,6 +325,8 @@ import {
   imageCallDetail,
   imageCallSave,
   imageCallUpdate,
+  imageCallSubmit,
+  imageCallProcessFlow,
   imageCallDelete,
   collectionFileList,
   collectionFilePreview,
@@ -282,8 +335,18 @@ import {
   inventoryDetail
 } from "@/api/yewu/sumapi";
 
-const approvalStatusOptions = ["待审核", "审核中", "已通过", "已归档"];
+const approvalStatusOptions = ["草稿", "待审核", "审核中", "已通过", "已归档"];
 const IMAGE_CALL_ATTACHMENT_BIZ_TYPE = "cpdygq";
+
+const createEmptyProcessFlow = () => ({
+  id: "",
+  requestNo: "",
+  approvalStatus: "",
+  currentTaskName: "",
+  currentApprover: "",
+  processFinished: true,
+  logList: []
+});
 
 function createDefaultForm() {
   return {
@@ -297,7 +360,7 @@ function createDefaultForm() {
     manager: "",
     expectedAt: "",
     requestedAt: "",
-    approvalStatus: "待审核",
+    approvalStatus: "草稿",
     archiveStatus: "待归档",
     selectedInventoryId: null,
     selectedInventoryName: ""
@@ -318,12 +381,15 @@ function normalizeRequestRow(row) {
     manager: row.manager || "",
     expectedAt: row.expectedAt || "",
     requestedAt: row.requestedAt || "",
-    approvalStatus: row.approvalStatus || "待审核",
+    approvalStatus: row.approvalStatus || "草稿",
     archiveStatus: row.archiveStatus || "待归档",
     selectedInventoryId: row.selectedInventoryId || null,
     selectedInventoryName: row.selectedInventoryName || "",
     itemCount: row.itemCount === undefined || row.itemCount === null ? 0 : row.itemCount,
-    itemList: Array.isArray(row.itemList) ? row.itemList : []
+    itemList: Array.isArray(row.itemList) ? row.itemList : [],
+    currentTaskName: row.currentTaskName || "",
+    currentApprover: row.currentApprover || "",
+    approvalRemark: row.approvalRemark || ""
   };
 }
 
@@ -451,6 +517,9 @@ export default {
       detailCacheMap: {},
       attachmentLoading: false,
       requestFiles: [],
+      processDialogVisible: false,
+      processDialogLoading: false,
+      processFlowData: createEmptyProcessFlow(),
       uploadAction: process.env.VUE_APP_BASE_API + "/collection/file/upload",
       uploadHeaders: {
         Authorization: "Bearer " + getToken()
@@ -498,6 +567,7 @@ export default {
   methods: {
     approvalTagType(status) {
       return {
+        草稿: "info",
         待审核: "warning",
         审核中: "info",
         已通过: "success",
@@ -509,6 +579,15 @@ export default {
         馆内: "primary",
         馆外: "info"
       }[type] || "info";
+    },
+    logActionTagType(action) {
+      return {
+        submit: "primary",
+        approve: "success",
+        reject: "danger",
+        pending: "warning",
+        completed: "info"
+      }[action] || "info";
     },
     async fetchList() {
       this.loading = true;
@@ -731,6 +810,35 @@ export default {
     handleView(record) {
       this.openEditDialog(record);
     },
+    async openProcessDialog(record) {
+      if (!record || !record.id) {
+        this.$message.warning("申请记录不存在");
+        return;
+      }
+
+      this.processDialogVisible = true;
+      this.processDialogLoading = true;
+      try {
+        const res = await imageCallProcessFlow({
+          id: record.id,
+          requestNo: record.requestNo
+        });
+        const data = (res && res.data) || {};
+        this.processFlowData = {
+          ...createEmptyProcessFlow(),
+          ...data,
+          logList: Array.isArray(data.logList) ? data.logList : []
+        };
+      } catch (error) {
+        this.processFlowData = createEmptyProcessFlow();
+      } finally {
+        this.processDialogLoading = false;
+      }
+    },
+    handleProcessDialogClosed() {
+      this.processDialogLoading = false;
+      this.processFlowData = createEmptyProcessFlow();
+    },
     closeMainDialog() {
       this.dialogVisible = false;
     },
@@ -788,11 +896,30 @@ export default {
           this.currentPage = 1;
           await this.fetchList();
           this.closeMainDialog();
-          this.$message.success((res && res.msg) || "申请表已保存，可继续进入审批流程");
+          this.$message.success((res && res.msg) || "草稿保存成功");
         } finally {
           this.dialogSubmitLoading = false;
         }
       });
+    },
+    async handleSubmit(record) {
+      if (!record || !record.id) {
+        this.$message.warning("申请记录不存在");
+        return;
+      }
+
+      const targetNo = record.requestNo || "当前记录";
+      try {
+        await this.$confirm(`确定提交 ${targetNo} 进入审批吗？`, "提示", {
+          type: "warning"
+        });
+        const res = await imageCallSubmit({
+          id: record.id,
+          requestNo: record.requestNo
+        });
+        this.$message.success((res && res.msg) || "提交成功");
+        await this.fetchList();
+      } catch (error) { }
     },
     async removeRow(record) {
       if (!record || !record.id) {
@@ -1109,6 +1236,47 @@ export default {
   gap: 10px;
 }
 
+.image-apply-page /deep/ .image-process-dialog .el-dialog__body {
+  padding-top: 12px;
+}
+
+.image-process-wrap {
+  min-height: 180px;
+}
+
+.image-process-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.image-process-summary__item {
+  padding: 14px 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fbff;
+}
+
+.image-process-summary__label {
+  color: #6b7280;
+  font-size: 13px;
+}
+
+.image-process-summary__value {
+  margin-top: 10px;
+  color: #17365d;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+  word-break: break-all;
+}
+
+.image-process-dialog__footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .image-apply-page /deep/ .image-list-select-dialog {
   border-radius: 6px;
   overflow: hidden;
@@ -1191,6 +1359,10 @@ export default {
 }
 
 @media (max-width: 1400px) {
+  .image-process-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .image-request-form__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1210,6 +1382,10 @@ export default {
 @media (max-width: 768px) {
   .image-apply-page {
     padding: 12px;
+  }
+
+  .image-process-summary {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .image-apply-filter-card /deep/ .el-card__body,
@@ -1254,7 +1430,6 @@ export default {
   }
 }
 </style>
-
 
 
 

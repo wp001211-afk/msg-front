@@ -3,8 +3,12 @@
         <el-card class="repair-approval-filter-card" shadow="never">
             <el-form :inline="true" :model="filters" class="repair-approval-filter-form" @submit.native.prevent>
                 <el-form-item label="单号">
-                    <el-input v-model.trim="filters.number" clearable placeholder="单号 / 关键字"
-                        @keyup.enter.native="handleSearch" />
+                    <el-input
+                        v-model.trim="filters.number"
+                        clearable
+                        placeholder="单号 / 关键字"
+                        @keyup.enter.native="handleSearch"
+                    />
                 </el-form-item>
 
                 <el-form-item label="出入库">
@@ -20,8 +24,12 @@
                 </el-form-item>
 
                 <el-form-item label="项目申请人">
-                    <el-input v-model.trim="filters.applicant" clearable placeholder="项目申请人"
-                        @keyup.enter.native="handleSearch" />
+                    <el-input
+                        v-model.trim="filters.applicant"
+                        clearable
+                        placeholder="项目申请人"
+                        @keyup.enter.native="handleSearch"
+                    />
                 </el-form-item>
 
                 <el-form-item class="repair-approval-filter-form__submit">
@@ -33,13 +41,18 @@
         <el-card class="repair-approval-table-card" shadow="never">
             <div class="repair-approval-table-card__toolbar">
                 <div class="repair-approval-table-card__summary">
-                    当前总共 {{ filteredRows.length }} 条记录。
+                    当前总共 {{ total }} 条记录。
                 </div>
             </div>
 
             <div class="repair-approval-table-wrap">
-                <el-table :data="pagedRows" class="repair-approval-table" style="height: calc(100vh - 336px)"
-                    empty-text="暂无藏品修复审批记录">
+                <el-table
+                    v-loading="loading"
+                    :data="rows"
+                    class="repair-approval-table"
+                    style="height: calc(100vh - 336px)"
+                    empty-text="暂无藏品修复审批记录"
+                >
                     <el-table-column label="序号" width="72" align="center" fixed="left">
                         <template slot-scope="scope">
                             {{ (pagination.page - 1) * pagination.pageSize + scope.$index + 1 }}
@@ -59,8 +72,8 @@
 
                     <el-table-column prop="applicant" label="项目申请人" width="120" show-overflow-tooltip />
                     <el-table-column prop="name" label="藏品名称" min-width="220" show-overflow-tooltip />
-                    <el-table-column prop="currentNode" label="当前节点" min-width="230" show-overflow-tooltip />
-                    <el-table-column prop="manager" label="库房管理员" width="120" show-overflow-tooltip />
+                    <el-table-column prop="currentNode" label="当前节点" min-width="180" show-overflow-tooltip />
+                    <el-table-column prop="currentApprover" label="当前审批人" width="120" align="center" />
 
                     <el-table-column label="状态" width="110" align="center">
                         <template slot-scope="scope">
@@ -70,321 +83,293 @@
                         </template>
                     </el-table-column>
 
-                    <el-table-column label="操作" width="120" align="center" fixed="right">
+                    <el-table-column label="操作" width="200" align="center" fixed="right">
                         <template slot-scope="scope">
-                            <el-button size="mini" type="primary" @click="openApprovalDialog(scope.row)">审批</el-button>
+                            <div class="repair-approval-table-actions">
+                                <el-button size="mini" type="primary" @click="openApprovalDialog(scope.row)">审批</el-button>
+                                <el-button size="mini" type="warning" plain @click="openProcessDialog(scope.row)">
+                                    审核流程
+                                </el-button>
+                            </div>
                         </template>
                     </el-table-column>
                 </el-table>
             </div>
 
             <div class="repair-approval-pagination">
-                <el-pagination :current-page="pagination.page" :page-size="pagination.pageSize" :page-sizes="pageSizes"
-                    :total="filteredRows.length" background layout="total, sizes, prev, pager, next, jumper"
-                    @current-change="handlePageChange" @size-change="handleSizeChange" />
+                <el-pagination
+                    :current-page="pagination.page"
+                    :page-size="pagination.pageSize"
+                    :page-sizes="pageSizes"
+                    :total="total"
+                    background
+                    layout="total, sizes, prev, pager, next, jumper"
+                    @current-change="handlePageChange"
+                    @size-change="handleSizeChange"
+                />
             </div>
         </el-card>
 
-        <el-dialog :title="dialogTitle" :visible.sync="dialogVisible" width="1420px" top="3vh"
-            :close-on-click-modal="false" class="repair-approval-dialog" @closed="resetDialog">
-            <div v-if="dialogRecord" class="repair-approval-dialog__body">
-                <el-form label-width="88px" class="repair-approval-form">
-                    <div class="repair-approval-grid repair-approval-grid--triple">
-                        <el-form-item label="项目名称">
-                            <el-input :value="dialogRecord.projectName" disabled />
-                        </el-form-item>
+        <el-dialog
+            :title="dialogTitle"
+            :visible.sync="dialogVisible"
+            width="1180px"
+            top="4vh"
+            :close-on-click-modal="false"
+            class="repair-approval-dialog"
+            @closed="resetDialog"
+        >
+            <div v-loading="dialogLoading" class="repair-approval-dialog__body">
+                <el-form v-if="dialogRecord" label-width="96px" class="repair-approval-form">
+                    <el-row :gutter="20">
+                        <el-col :span="6">
+                            <el-form-item label="项目名称">
+                                <el-input :value="dialogRecord.projectName" disabled />
+                            </el-form-item>
+                        </el-col>
+                        <el-col :span="6">
+                            <el-form-item label="单号">
+                                <el-input :value="dialogRecord.recordNo || dialogRecord.number" disabled />
+                            </el-form-item>
+                        </el-col>
+                        <el-col :span="6">
+                            <el-form-item label="项目申请人">
+                                <el-input :value="dialogRecord.applicant" disabled />
+                            </el-form-item>
+                        </el-col>
+                        <el-col :span="6">
+                            <el-form-item label="出入库">
+                                <el-input :value="dialogRecord.direction" disabled />
+                            </el-form-item>
+                        </el-col>
+                    </el-row>
 
-                        <el-form-item label="项目编号">
-                            <el-input :value="dialogRecord.projectCode" disabled />
-                        </el-form-item>
+                    <el-row :gutter="20">
+                        <el-col :span="6">
+                            <el-form-item label="藏品名称">
+                                <el-input :value="dialogRecord.collectionName || dialogRecord.name" disabled />
+                            </el-form-item>
+                        </el-col>
+                        <el-col :span="6">
+                            <el-form-item label="藏品编号">
+                                <el-input :value="dialogRecord.collectionCode || dialogRecord.code" disabled />
+                            </el-form-item>
+                        </el-col>
+                        <el-col :span="6">
+                            <el-form-item label="类别一级">
+                                <el-input :value="dialogRecord.category1" disabled />
+                            </el-form-item>
+                        </el-col>
+                        <el-col :span="6">
+                            <el-form-item label="类别二级">
+                                <el-input :value="dialogRecord.category2" disabled />
+                            </el-form-item>
+                        </el-col>
+                    </el-row>
 
-                        <el-form-item label="项目申请人">
-                            <el-input :value="dialogRecord.applicant" disabled />
-                        </el-form-item>
+                    <el-row :gutter="20">
+                        <el-col :span="6">
+                            <el-form-item label="类别三级">
+                                <el-input :value="dialogRecord.category3" disabled />
+                            </el-form-item>
+                        </el-col>
+                        <el-col :span="6">
+                            <el-form-item label="质地">
+                                <el-input :value="dialogRecord.material" disabled />
+                            </el-form-item>
+                        </el-col>
+                        <el-col :span="6">
+                            <el-form-item label="尺寸">
+                                <el-input :value="dialogRecord.size" disabled />
+                            </el-form-item>
+                        </el-col>
+                        <el-col :span="6">
+                            <el-form-item label="形态形制">
+                                <el-input :value="dialogRecord.form" disabled />
+                            </el-form-item>
+                        </el-col>
+                    </el-row>
 
-                        <el-form-item label="出入库">
-                            <el-select :value="dialogRecord.direction" disabled style="width: 100%">
-                                <el-option v-for="item in directionOptions" :key="item" :label="item" :value="item" />
-                            </el-select>
-                        </el-form-item>
+                    <el-row :gutter="20">
+                        <el-col :span="8">
+                            <el-form-item label="审批状态">
+                                <el-input :value="dialogRecord.approvalStatus || dialogRecord.status" disabled />
+                            </el-form-item>
+                        </el-col>
+                        <el-col :span="8">
+                            <el-form-item label="当前节点">
+                                <el-input :value="dialogRecord.currentNode || '--'" disabled />
+                            </el-form-item>
+                        </el-col>
+                        <el-col :span="8">
+                            <el-form-item label="当前审批人">
+                                <el-input :value="dialogRecord.currentApprover || '--'" disabled />
+                            </el-form-item>
+                        </el-col>
+                    </el-row>
 
-                        <el-form-item label="藏品名称">
-                            <el-input :value="dialogRecord.name" disabled />
-                        </el-form-item>
-
-                        <el-form-item label="藏品编号">
-                            <el-input :value="dialogRecord.code" disabled />
-                        </el-form-item>
-
-                        <el-form-item label="类别一级">
-                            <el-input :value="dialogRecord.category1" disabled />
-                        </el-form-item>
-
-                        <el-form-item label="类别二级">
-                            <el-input :value="dialogRecord.category2" disabled />
-                        </el-form-item>
-
-                        <el-form-item label="类别三级">
-                            <el-input :value="dialogRecord.category3" disabled />
-                        </el-form-item>
-
-                        <el-form-item label="尺寸">
-                            <el-input :value="dialogRecord.size" disabled />
-                        </el-form-item>
-
-                        <el-form-item label="形态形制">
-                            <el-input :value="dialogRecord.form" disabled />
-                        </el-form-item>
-
-                        <el-form-item label="质地">
-                            <el-input :value="dialogRecord.material" disabled />
-                        </el-form-item>
-                    </div>
-
-                    <el-form-item label="修复后描述" class="repair-approval-form__desc">
-                        <el-input :value="dialogRecord.repairDesc" type="textarea" :rows="2" disabled />
+                    <el-form-item label="修复原因">
+                        <el-input :value="dialogRecord.reason" type="textarea" :rows="2" disabled />
                     </el-form-item>
 
-                    <div class="repair-approval-grid repair-approval-grid--review">
-                        <el-form-item label="典藏部意见人">
-                            <el-input :value="dialogRecord.collectionReviewer" disabled />
-                        </el-form-item>
+                    <el-form-item label="修复方案">
+                        <el-input :value="dialogRecord.plan" type="textarea" :rows="2" disabled />
+                    </el-form-item>
 
-                        <el-form-item label="典藏部意见时间">
-                            <el-date-picker :value="dialogRecord.collectionReviewTime" type="date"
-                                value-format="yyyy-MM-dd" format="yyyy-MM-dd" disabled style="width: 100%" />
-                        </el-form-item>
-
-                        <el-form-item label="典藏部意见">
-                            <el-input :value="dialogRecord.collectionOpinion" disabled />
-                        </el-form-item>
-
-                        <el-form-item label="分管领导审批人">
-                            <el-input :value="dialogRecord.leaderReviewer" disabled />
-                        </el-form-item>
-
-                        <el-form-item label="分管领导审批时间">
-                            <el-date-picker :value="dialogRecord.leaderReviewTime" type="date" value-format="yyyy-MM-dd"
-                                format="yyyy-MM-dd" disabled style="width: 100%" />
-                        </el-form-item>
-
-                        <el-form-item label="分管领导审批">
-                            <el-input :value="dialogRecord.leaderOpinion" disabled />
-                        </el-form-item>
-
-                        <el-form-item label="馆长审批人">
-                            <el-input :value="dialogRecord.directorReviewer" disabled />
-                        </el-form-item>
-
-                        <el-form-item label="馆长审批时间">
-                            <el-date-picker :value="dialogRecord.directorReviewTime" type="date"
-                                value-format="yyyy-MM-dd" format="yyyy-MM-dd" disabled style="width: 100%" />
-                        </el-form-item>
-
-                        <el-form-item label="馆长审批">
-                            <el-input :value="dialogRecord.directorOpinion" disabled />
-                        </el-form-item>
-
-                        <el-form-item label="库房管理员">
-                            <el-input :value="dialogRecord.manager" disabled />
-                        </el-form-item>
-
-                        <div class="repair-approval-grid__spacer"></div>
-
-                        <el-form-item label="修复时间">
-                            <el-date-picker :value="dialogRecord.repairTime" type="date" value-format="yyyy-MM-dd"
-                                format="yyyy-MM-dd" disabled style="width: 100%" />
-                        </el-form-item>
-                    </div>
+                    <el-form-item label="备注">
+                        <el-input :value="dialogRecord.remarks || dialogRecord.remark" type="textarea" :rows="2" disabled />
+                    </el-form-item>
 
                     <div class="repair-approval-section">
-                        <el-table :data="dialogRecord.imagesData || []" border size="small" empty-text="暂无数据"
-                            class="repair-approval-section__table">
+                        <div class="repair-approval-section__title">修复图片</div>
+                        <el-table :data="imageFiles" border size="small" empty-text="暂无数据">
                             <el-table-column type="index" label="序" width="50" align="center" />
-                            <el-table-column prop="position" label="图片位置" min-width="180" align="center" />
-                            <el-table-column prop="code" label="图片编号" min-width="180" align="center" />
-                            <el-table-column label="图片" min-width="240" align="center">
-                                <template slot-scope="scope">
-                                    <div class="approval-thumb-group">
-                                        <div v-for="(thumb, index) in scope.row.thumbs"
-                                            :key="scope.row.code + '-' + index"
-                                            :class="['approval-thumb', 'approval-thumb--' + thumb]">
-                                            <div class="approval-thumb__head"></div>
-                                            <div class="approval-thumb__frame">
-                                                <div class="approval-thumb__art"></div>
-                                            </div>
-                                        </div>
-                                    </div>
+                            <el-table-column prop="mimeType" label="类型说明" min-width="160" show-overflow-tooltip />
+                            <el-table-column prop="fileName" label="文件名称" min-width="240" show-overflow-tooltip />
+                            <el-table-column prop="fileSuffix" label="后缀名" width="100" align="center" />
+                            <el-table-column prop="fileSize" label="大小" width="100" align="center" />
+                            <el-table-column prop="remark" label="备注" min-width="120" show-overflow-tooltip />
+                            <el-table-column label="操作" width="100" align="center">
+                                <template slot-scope="{ row }">
+                                    <el-button type="text" size="mini" @click="handleFilePreview(row)">查看</el-button>
                                 </template>
                             </el-table-column>
                         </el-table>
                     </div>
 
                     <div class="repair-approval-section">
-                        <el-table :data="dialogRecord.attachmentsData || []" border size="small" empty-text="暂无数据"
-                            class="repair-approval-section__table">
+                        <div class="repair-approval-section__title">附件材料</div>
+                        <el-table :data="attachmentFiles" border size="small" empty-text="暂无数据">
                             <el-table-column type="index" label="序" width="50" align="center" />
-                            <el-table-column prop="name" label="文件名称" min-width="300" />
-                            <el-table-column prop="ext" label="后缀名" width="90" align="center" />
-                            <el-table-column prop="size" label="大小" width="100" align="center" />
-                            <el-table-column label="操作" width="100" align="center" />
+                            <el-table-column prop="mimeType" label="类型说明" min-width="160" show-overflow-tooltip />
+                            <el-table-column prop="fileName" label="文件名称" min-width="240" show-overflow-tooltip />
+                            <el-table-column prop="fileSuffix" label="后缀名" width="100" align="center" />
+                            <el-table-column prop="fileSize" label="大小" width="100" align="center" />
+                            <el-table-column prop="remark" label="备注" min-width="120" show-overflow-tooltip />
+                            <el-table-column label="操作" width="100" align="center">
+                                <template slot-scope="{ row }">
+                                    <el-button type="text" size="mini" @click="handleFilePreview(row)">查看</el-button>
+                                </template>
+                            </el-table-column>
                         </el-table>
                     </div>
 
-                    <el-form-item label="审批意见" class="repair-approval-form__opinion">
-                        <el-input v-model.trim="dialogRemark" type="textarea" :rows="4" maxlength="300" show-word-limit
-                            placeholder="填写审批意见、修复要求或补充说明" />
-                    </el-form-item>
+                    <el-form ref="approvalFormRef" :model="approvalForm" :rules="approvalRules" label-width="96px">
+                        <el-form-item label="审批意见" prop="approvalRemark">
+                            <el-input
+                                v-model.trim="approvalForm.approvalRemark"
+                                type="textarea"
+                                :rows="4"
+                                maxlength="300"
+                                show-word-limit
+                                placeholder="填写审批意见、修复要求或补充说明"
+                            />
+                        </el-form-item>
+                    </el-form>
                 </el-form>
             </div>
 
             <div slot="footer" class="repair-approval-dialog__footer">
                 <el-button @click="dialogVisible = false">取消</el-button>
-                <el-button plain @click="handleReject">退回</el-button>
-                <el-button type="primary" @click="handleApprove">通过</el-button>
+                <el-button plain :loading="reviewActionLoading && reviewActionType === 'reject'" @click="submitApproval('reject')">
+                    退回
+                </el-button>
+                <el-button
+                    type="primary"
+                    :loading="reviewActionLoading && reviewActionType === 'approve'"
+                    @click="submitApproval('approve')"
+                >
+                    通过
+                </el-button>
+            </div>
+        </el-dialog>
+
+        <el-dialog
+            title="审核流程"
+            :visible.sync="processDialogVisible"
+            width="1200px"
+            top="8vh"
+            :close-on-click-modal="false"
+            append-to-body
+            class="repair-process-dialog"
+            @closed="handleProcessDialogClosed"
+        >
+            <div v-loading="processDialogLoading" class="repair-process-wrap">
+                <div class="repair-process-summary">
+                    <div class="repair-process-summary__item">
+                        <div class="repair-process-summary__label">单号</div>
+                        <div class="repair-process-summary__value">{{ processFlowData.recordNo || "--" }}</div>
+                    </div>
+                    <div class="repair-process-summary__item">
+                        <div class="repair-process-summary__label">审批状态</div>
+                        <div class="repair-process-summary__value">{{ processFlowData.approvalStatus || "--" }}</div>
+                    </div>
+                    <div class="repair-process-summary__item">
+                        <div class="repair-process-summary__label">当前节点</div>
+                        <div class="repair-process-summary__value">{{ processFlowData.currentTaskName || "--" }}</div>
+                    </div>
+                    <div class="repair-process-summary__item">
+                        <div class="repair-process-summary__label">当前审批人</div>
+                        <div class="repair-process-summary__value">{{ processFlowData.currentApprover || "--" }}</div>
+                    </div>
+                </div>
+
+                <el-table :data="processFlowData.logList" border empty-text="当前记录暂无审批日志">
+                    <el-table-column label="序号" width="72" align="center">
+                        <template slot-scope="scope">
+                            {{ scope.$index + 1 }}
+                        </template>
+                    </el-table-column>
+                    <el-table-column prop="nodeName" label="流程节点" min-width="160" show-overflow-tooltip />
+                    <el-table-column prop="assignee" label="处理人" width="120" align="center" />
+                    <el-table-column label="处理结果" width="120" align="center">
+                        <template slot-scope="scope">
+                            <el-tag :type="logActionTagType(scope.row.action)" effect="plain">
+                                {{ scope.row.actionLabel || "--" }}
+                            </el-tag>
+                        </template>
+                    </el-table-column>
+                    <el-table-column prop="remark" label="审批意见" min-width="260" show-overflow-tooltip />
+                    <el-table-column prop="startTime" label="开始时间" width="180" align="center" />
+                    <el-table-column prop="endTime" label="完成时间" width="180" align="center" />
+                </el-table>
+            </div>
+
+            <div slot="footer" class="repair-process-dialog__footer">
+                <el-button @click="processDialogVisible = false">关闭</el-button>
             </div>
         </el-dialog>
     </div>
 </template>
 
 <script>
+import {
+    collectionFileList,
+    collectionFilePreview,
+    restorationApplyApprovalList,
+    restorationApplyApprove,
+    restorationApplyDetail,
+    restorationApplyProcessFlow,
+    restorationApplyReject
+} from "@/api/yewu/sumapi";
+import { normalizeFileRows, normalizeRestorationRows } from "./restorationApply";
+
 const directionOptions = ["出库", "入库"];
-const statusOptions = ["待审批", "审批中", "已完成", "已归档"];
+const statusOptions = ["待审批", "审批中"];
 const pageSizes = [8, 16, 24];
+const RESTORATION_ATTACHMENT_UPLOAD_BIZ_TYPE = "cpxffj";
+const RESTORATION_IMAGE_ATTACHMENT_BIZ_TYPE = "cpxfjb";
 
-function buildCurrentNode(status, direction) {
-    if (status === "待审批") {
-        return "等待修复审批意见确认";
-    }
-    if (status === "审批中") {
-        return "等待馆领导审核修复方案";
-    }
-    if (status === "已完成") {
-        return direction === "出库" ? "等待后续入库流转" : "等待通知库房完成回库";
-    }
-    if (status === "已归档") {
-        return "已完成归档";
-    }
-    return "待处理";
-}
-
-function createImageRows(prefix) {
-    return [
-        {
-            position: "正面",
-            code: prefix + "-001",
-            thumbs: ["gold", "forest"]
-        },
-        {
-            position: "正面",
-            code: prefix + "-002",
-            thumbs: ["ink", "stone"]
-        }
-    ];
-}
-
-function createApprovalRows() {
-    return [
-        {
-            key: "xfa-1",
-            number: "ZJMSGXF20260412001",
-            projectCode: "XM-2026-001",
-            projectName: "纸本人物修复项目",
-            applicant: "测试人员1",
-            direction: "出库",
-            name: "池沙鸿中国画《浙南古山道》",
-            code: "2301",
-            category1: "绘画",
-            category2: "中国画含水墨画",
-            category3: "人物",
-            material: "纸本",
-            size: "画心：长 191 厘米；宽 180 厘米",
-            form: "镜框",
-            repairDesc: "已恢复画布结构连续性和完整性，增强画布支撑，统一光泽并完成边缘保护处理。",
-            collectionReviewer: "典藏部",
-            collectionReviewTime: "2026-04-12",
-            collectionOpinion: "同意提交审批",
-            leaderReviewer: "分管领导",
-            leaderReviewTime: "2026-04-13",
-            leaderOpinion: "原则同意",
-            directorReviewer: "馆长",
-            directorReviewTime: "2026-04-14",
-            directorOpinion: "同意修复",
-            manager: "张颖儿",
-            repairTime: "2026-04-15",
-            status: "待审批",
-            remark: "",
-            attachmentsData: [],
-            imagesData: createImageRows("2301-a-杨鉴")
-        },
-        {
-            key: "xfa-2",
-            number: "ZJMSGXF20260410002",
-            projectCode: "XM-2026-002",
-            projectName: "卷轴稳定性修复",
-            applicant: "王家",
-            direction: "入库",
-            name: "秦兰德油画《风景》",
-            code: "2302",
-            category1: "绘画",
-            category2: "油画含丙烯画",
-            category3: "风景",
-            material: "布面",
-            size: "画心：长 65 厘米；宽 81 厘米；外框：长 93 厘米；宽 109 厘米",
-            form: "带框",
-            repairDesc: "已恢复画布结构连续性和完整性，统一画面色层并安装保护背板，防止意外挂击。",
-            collectionReviewer: "典藏部",
-            collectionReviewTime: "2026-04-10",
-            collectionOpinion: "建议尽快安排回库",
-            leaderReviewer: "分管领导",
-            leaderReviewTime: "2026-04-11",
-            leaderOpinion: "同意办理",
-            directorReviewer: "馆长",
-            directorReviewTime: "2026-04-12",
-            directorOpinion: "待最终确认",
-            manager: "张颖儿",
-            repairTime: "2026-04-13",
-            status: "审批中",
-            remark: "",
-            attachmentsData: [],
-            imagesData: createImageRows("2302-a-秦兰德")
-        },
-        {
-            key: "xfa-3",
-            number: "ZJMSGXF20260408003",
-            projectCode: "XM-2026-003",
-            projectName: "绢本设色加固修复",
-            applicant: "陈峰",
-            direction: "出库",
-            name: "人物图册页",
-            code: "2303",
-            category1: "绘画",
-            category2: "中国画含水墨画",
-            category3: "人物",
-            material: "绢本",
-            size: "画心：长 88 厘米；宽 42 厘米",
-            form: "册页",
-            repairDesc: "完成病害分析后对开裂区域进行了边缘加固、色层稳定与装裱整理。",
-            collectionReviewer: "典藏部",
-            collectionReviewTime: "2026-04-08",
-            collectionOpinion: "已审核",
-            leaderReviewer: "分管领导",
-            leaderReviewTime: "2026-04-09",
-            leaderOpinion: "同意",
-            directorReviewer: "馆长",
-            directorReviewTime: "2026-04-10",
-            directorOpinion: "已通过",
-            manager: "姚可人",
-            repairTime: "2026-04-11",
-            status: "已完成",
-            remark: "已完成第一轮审批，可继续查看审批意见。",
-            attachmentsData: [],
-            imagesData: createImageRows("2303-a-人物图")
-        }
-    ].map((item) => ({
-        ...item,
-        currentNode: buildCurrentNode(item.status, item.direction)
-    }));
+function createEmptyProcessFlow() {
+    return {
+        id: null,
+        recordNo: "",
+        approvalStatus: "",
+        currentTaskName: "",
+        currentApprover: "",
+        processFinished: false,
+        logList: []
+    };
 }
 
 export default {
@@ -404,94 +389,223 @@ export default {
                 page: 1,
                 pageSize: 8
             },
-            rows: createApprovalRows(),
+            loading: false,
+            total: 0,
+            rows: [],
             dialogVisible: false,
+            dialogLoading: false,
             dialogRecord: null,
-            dialogRemark: ""
+            imageFiles: [],
+            attachmentFiles: [],
+            reviewActionLoading: false,
+            reviewActionType: "",
+            approvalForm: {
+                approvalRemark: ""
+            },
+            approvalRules: {},
+            processDialogVisible: false,
+            processDialogLoading: false,
+            processFlowData: createEmptyProcessFlow()
         };
     },
     computed: {
-        filteredRows() {
-            return this.rows.filter((row) => {
-                const keyword = this.filters.number;
-                const matchDirection = !this.filters.direction || row.direction === this.filters.direction;
-                const matchStatus = !this.filters.status || row.status === this.filters.status;
-                const matchApplicant = !this.filters.applicant || String(row.applicant || "").includes(this.filters.applicant);
-                const matchKeyword =
-                    !keyword ||
-                    [row.number, row.projectName, row.name, row.code].some((item) => String(item || "").includes(keyword));
-                return matchDirection && matchStatus && matchApplicant && matchKeyword;
-            });
-        },
-        pagedRows() {
-            const start = (this.pagination.page - 1) * this.pagination.pageSize;
-            return this.filteredRows.slice(start, start + this.pagination.pageSize);
-        },
         dialogTitle() {
             return "审批修复申请";
         }
     },
+    created() {
+        this.fetchList();
+    },
     methods: {
-        handleSearch() {
-            this.pagination.page = 1;
-        },
-        handlePageChange(page) {
-            this.pagination.page = page;
-        },
-        handleSizeChange(size) {
-            this.pagination.pageSize = size;
-            this.pagination.page = 1;
-        },
         directionTagType(direction) {
             return direction === "入库" ? "success" : "primary";
         },
         statusTagType(status) {
             return {
                 待审批: "warning",
-                审批中: "",
-                已完成: "success",
-                已归档: "success"
+                审批中: "info",
+                已完成: "success"
             }[status] || "info";
         },
-        openApprovalDialog(row) {
-            this.dialogRecord = {
-                ...row,
-                imagesData: (row.imagesData || []).map((item) => ({
-                    ...item,
-                    thumbs: (item.thumbs || []).slice()
-                })),
-                attachmentsData: (row.attachmentsData || []).map((item) => ({ ...item }))
-            };
-            this.dialogRemark = row.remark || "";
-            this.dialogVisible = true;
+        logActionTagType(action) {
+            return {
+                submit: "warning",
+                approve: "success",
+                reject: "danger",
+                pending: "info",
+                completed: ""
+            }[action] || "info";
         },
-        updateDialogRecord(nextStatus, message) {
-            if (!this.dialogRecord) {
+        async fetchList() {
+            this.loading = true;
+            try {
+                const res = await restorationApplyApprovalList({
+                    pageNum: this.pagination.page,
+                    pageSize: this.pagination.pageSize,
+                    recordNo: this.filters.number || undefined,
+                    direction: this.filters.direction || undefined,
+                    approvalStatus: this.filters.status || undefined,
+                    applicant: this.filters.applicant || undefined
+                });
+                this.rows = normalizeRestorationRows((res && res.rows) || []);
+                this.total = res && res.total !== undefined ? res.total : this.rows.length;
+            } catch (error) {
+                this.rows = [];
+                this.total = 0;
+                this.$message.error("修复审批列表加载失败");
+            } finally {
+                this.loading = false;
+            }
+        },
+        handleSearch() {
+            this.pagination.page = 1;
+            this.fetchList();
+        },
+        handlePageChange(page) {
+            this.pagination.page = page;
+            this.fetchList();
+        },
+        handleSizeChange(size) {
+            this.pagination.pageSize = size;
+            this.pagination.page = 1;
+            this.fetchList();
+        },
+        async openApprovalDialog(row) {
+            if (!row || !row.id) {
+                this.$message.warning("审批记录不存在");
                 return;
             }
-            const targetKey = this.dialogRecord.key;
-            this.rows = this.rows.map((item) =>
-                item.key === targetKey
-                    ? {
-                        ...item,
-                        status: nextStatus,
-                        currentNode: buildCurrentNode(nextStatus, item.direction),
-                        remark: this.dialogRemark
-                    }
-                    : item
-            );
-            this.$message.success(message);
-            this.dialogVisible = false;
-        },
-        handleReject() {
-            this.updateDialogRecord("待审批", "已退回修复申请");
-        },
-        handleApprove() {
-            this.updateDialogRecord("已完成", "修复申请已审批通过");
+
+            this.dialogVisible = true;
+            this.dialogLoading = true;
+            this.dialogRecord = { ...row };
+            this.imageFiles = [];
+            this.attachmentFiles = [];
+            this.approvalForm = {
+                approvalRemark: ""
+            };
+
+            try {
+                const [detailRes, imageRes, attachmentRes] = await Promise.all([
+                    restorationApplyDetail({ id: row.id }),
+                    collectionFileList({
+                        bizType: RESTORATION_IMAGE_ATTACHMENT_BIZ_TYPE,
+                        bizId: String(row.id)
+                    }),
+                    collectionFileList({
+                        bizType: RESTORATION_ATTACHMENT_UPLOAD_BIZ_TYPE,
+                        bizId: String(row.id)
+                    })
+                ]);
+                const detailData = normalizeRestorationRows([(detailRes && detailRes.data) || {}])[0] || row;
+                this.dialogRecord = detailData;
+                this.imageFiles = normalizeFileRows((imageRes && imageRes.data) || []);
+                this.attachmentFiles = normalizeFileRows((attachmentRes && attachmentRes.data) || []);
+            } catch (error) {
+                this.$message.error("审批详情加载失败");
+            } finally {
+                this.dialogLoading = false;
+            }
+
+            this.$nextTick(() => {
+                if (this.$refs.approvalFormRef) {
+                    this.$refs.approvalFormRef.clearValidate();
+                }
+            });
         },
         resetDialog() {
+            this.dialogVisible = false;
+            this.dialogLoading = false;
             this.dialogRecord = null;
-            this.dialogRemark = "";
+            this.imageFiles = [];
+            this.attachmentFiles = [];
+            this.reviewActionLoading = false;
+            this.reviewActionType = "";
+            this.approvalForm = {
+                approvalRemark: ""
+            };
+            if (this.$refs.approvalFormRef) {
+                this.$refs.approvalFormRef.clearValidate();
+            }
+        },
+        async submitApproval(action) {
+            if (!this.dialogRecord || !this.dialogRecord.id) {
+                this.$message.warning("审批记录不存在");
+                return;
+            }
+
+            const isApprove = action === "approve";
+            const request = isApprove ? restorationApplyApprove : restorationApplyReject;
+            const actionText = isApprove ? "通过" : "退回";
+
+            try {
+                await this.$confirm(`确定将 ${this.dialogRecord.number || this.dialogRecord.recordNo} 审批${actionText}吗？`, "提示", {
+                    type: isApprove ? "success" : "warning"
+                });
+            } catch (error) {
+                return;
+            }
+
+            this.reviewActionLoading = true;
+            this.reviewActionType = action;
+            try {
+                await request({
+                    id: this.dialogRecord.id,
+                    recordNo: this.dialogRecord.number || this.dialogRecord.recordNo,
+                    approvalRemark: this.approvalForm.approvalRemark
+                });
+                this.$message.success(isApprove ? "审批已通过" : "审批已退回");
+                this.dialogVisible = false;
+                await this.fetchList();
+            } catch (error) {
+                this.$message.error("审批失败");
+            } finally {
+                this.reviewActionLoading = false;
+                this.reviewActionType = "";
+            }
+        },
+        async openProcessDialog(row) {
+            if (!row || !row.id) {
+                this.$message.warning("审批记录不存在");
+                return;
+            }
+
+            this.processDialogVisible = true;
+            this.processDialogLoading = true;
+            try {
+                const response = await restorationApplyProcessFlow({
+                    id: row.id,
+                    recordNo: row.number
+                });
+                this.processFlowData = {
+                    ...createEmptyProcessFlow(),
+                    ...((response && response.data) || {}),
+                    logList: (((response && response.data) || {}).logList || []).map((item) => ({ ...item }))
+                };
+            } catch (error) {
+                this.$message.error("审核流程加载失败");
+            } finally {
+                this.processDialogLoading = false;
+            }
+        },
+        handleProcessDialogClosed() {
+            this.processDialogVisible = false;
+            this.processDialogLoading = false;
+            this.processFlowData = createEmptyProcessFlow();
+        },
+        async handleFilePreview(row) {
+            if (!row || !row.id) {
+                this.$message.warning("附件信息不存在");
+                return;
+            }
+            try {
+                const blob = await collectionFilePreview(row.id);
+                const previewUrl = window.URL.createObjectURL(blob);
+                window.open(previewUrl, "_blank");
+                window.setTimeout(() => window.URL.revokeObjectURL(previewUrl), 1000 * 60);
+            } catch (error) {
+                this.$message.error("附件预览失败");
+            }
         }
     }
 };
@@ -513,10 +627,6 @@ export default {
 
 .repair-approval-filter-card {
     margin-bottom: 16px;
-}
-
-.repair-approval-table-card {
-    min-height: calc(100vh - 208px);
 }
 
 .repair-approval-filter-form {
@@ -581,19 +691,32 @@ export default {
     padding: 10px 0;
 }
 
+.repair-approval-table-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
 .repair-approval-pagination {
     display: flex;
     justify-content: flex-end;
     padding-top: 16px;
 }
 
-.repair-approval-dialog ::v-deep .el-dialog {
+.repair-approval-dialog ::v-deep .el-dialog,
+.repair-process-dialog ::v-deep .el-dialog {
     border-radius: 12px;
 }
 
-.repair-approval-dialog ::v-deep .el-dialog__body {
+.repair-approval-dialog ::v-deep .el-dialog__body,
+.repair-process-dialog ::v-deep .el-dialog__body {
     padding: 16px 20px 12px;
-    max-height: calc(100vh - 170px);
+}
+
+.repair-approval-dialog__body {
+    max-height: calc(100vh - 180px);
     overflow-y: auto;
 }
 
@@ -614,119 +737,54 @@ export default {
     color: #97a7bc;
 }
 
-.repair-approval-grid {
-    display: grid;
-    gap: 0 18px;
-}
-
-.repair-approval-grid--triple,
-.repair-approval-grid--review {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.repair-approval-grid__spacer {
-    min-height: 1px;
-}
-
-.repair-approval-form__desc {
-    margin-top: 4px;
-}
-
-.repair-approval-form__desc ::v-deep .el-textarea__inner {
-    min-height: 64px;
-}
-
 .repair-approval-section {
-    margin-top: 10px;
+    margin-bottom: 16px;
 }
 
-.repair-approval-section__table ::v-deep th {
-    background: #fdfdfe;
-    color: #466488;
+.repair-approval-section__title {
+    margin-bottom: 10px;
+    color: #17365d;
     font-weight: 600;
 }
 
-.approval-thumb-group {
-    display: flex;
-    justify-content: center;
-    gap: 14px;
-    padding: 8px 0;
+.repair-approval-dialog__footer,
+.repair-process-dialog__footer {
+    text-align: right;
 }
 
-.approval-thumb {
-    width: 116px;
-    height: 74px;
-    border-radius: 4px;
-    border: 1px solid #d8e1ec;
-    background: #eef3f9;
-    overflow: hidden;
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+.repair-process-wrap {
+    background: #ffffff;
 }
 
-.approval-thumb__head {
-    height: 10px;
-    background: rgba(36, 56, 84, 0.12);
+.repair-process-summary {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
 }
 
-.approval-thumb__frame {
-    height: calc(100% - 10px);
-    padding: 10px 12px;
+.repair-process-summary__item {
+    border: 1px solid #d9e1ec;
+    border-radius: 8px;
+    padding: 12px 14px;
+    background: #f8fbff;
 }
 
-.approval-thumb__art {
-    height: 100%;
-    border: 6px solid #9e7c47;
-    border-radius: 2px;
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0.08));
+.repair-process-summary__label {
+    font-size: 12px;
+    color: #6b7c93;
+    margin-bottom: 6px;
 }
 
-.approval-thumb--gold .approval-thumb__art {
-    background-color: #d9c693;
+.repair-process-summary__value {
+    color: #17365d;
+    line-height: 1.5;
+    word-break: break-all;
 }
 
-.approval-thumb--forest .approval-thumb__art {
-    background-color: #95b18d;
-}
-
-.approval-thumb--ink .approval-thumb__art {
-    background-color: #a8aaa5;
-}
-
-.approval-thumb--stone .approval-thumb__art {
-    background-color: #b7ac9a;
-}
-
-.repair-approval-form__opinion {
-    margin-top: 12px;
-}
-
-.repair-approval-dialog__footer {
-    display: flex;
-    justify-content: flex-end;
-    gap: 10px;
-}
-
-@media (max-width: 1280px) {
-    .repair-approval-filter-form__submit {
-        margin-left: 0;
-    }
-
-    .repair-approval-grid--triple,
-    .repair-approval-grid--review {
+@media (max-width: 1200px) {
+    .repair-process-summary {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
-@media (max-width: 900px) {
-
-    .repair-approval-grid--triple,
-    .repair-approval-grid--review {
-        grid-template-columns: 1fr;
-    }
-
-    .approval-thumb-group {
-        flex-direction: column;
-        align-items: center;
     }
 }
 </style>

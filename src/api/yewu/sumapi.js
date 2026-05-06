@@ -175,6 +175,11 @@ export function restorationApplyList(data) {
     return request(buildPagedPostConfig('/collection/restorationApply/list', data))
 }
 
+// 当前登录人的藏品修复审批待办列表
+export function restorationApplyApprovalList(data) {
+    return request(buildPagedPostConfig('/collection/restorationApply/approvalList', data))
+}
+
 // 藏品修复申请详情
 export function restorationApplyDetail(data) {
     return request({
@@ -197,6 +202,42 @@ export function restorationApplySave(data) {
 export function restorationApplyUpdate(data) {
     return request({
         url: '/collection/restorationApply/update',
+        method: 'post',
+        data: data
+    })
+}
+
+// 提交藏品修复审批
+export function restorationApplySubmit(data) {
+    return request({
+        url: '/collection/restorationApply/submit',
+        method: 'post',
+        data: data
+    })
+}
+
+// 查询藏品修复审批流程
+export function restorationApplyProcessFlow(data) {
+    return request({
+        url: '/collection/restorationApply/processFlow',
+        method: 'post',
+        data: data
+    })
+}
+
+// 藏品修复审批通过
+export function restorationApplyApprove(data) {
+    return request({
+        url: '/collection/restorationApply/approve',
+        method: 'post',
+        data: data
+    })
+}
+
+// 藏品修复审批退回
+export function restorationApplyReject(data) {
+    return request({
+        url: '/collection/restorationApply/reject',
         method: 'post',
         data: data
     })
@@ -315,11 +356,12 @@ export function collectionCallDelete(data) {
 
 // 高清图像调用申请列表
 export function imageCallList(data) {
-    return request({
-        url: '/collection/imageCall/list',
-        method: 'post',
-        data: data
-    })
+    return request(buildPagedPostConfig('/collection/imageCall/list', data))
+}
+
+// 当前登录人的高清图像调用审批待办列表
+export function imageCallApprovalList(data) {
+    return request(buildPagedPostConfig('/collection/imageCall/approvalList', data))
 }
 
 // 高清图像调用申请详情
@@ -349,10 +391,128 @@ export function imageCallUpdate(data) {
     })
 }
 
+// 提交高清图像调用审批
+export function imageCallSubmit(data) {
+    return request({
+        url: '/collection/imageCall/submit',
+        method: 'post',
+        data: data
+    })
+}
+
+// 查询高清图像调用审批流程
+export function imageCallProcessFlow(data) {
+    return request({
+        url: '/collection/imageCall/processFlow',
+        method: 'post',
+        data: data
+    })
+}
+
+// 高清图像调用审批通过
+export function imageCallApprove(data) {
+    return request({
+        url: '/collection/imageCall/approve',
+        method: 'post',
+        data: data
+    })
+}
+
+// 高清图像调用审批退回
+export function imageCallReject(data) {
+    return request({
+        url: '/collection/imageCall/reject',
+        method: 'post',
+        data: data
+    })
+}
+
 // 删除高清图像调用申请
 export function imageCallDelete(data) {
     return request({
         url: '/collection/imageCall/delete',
+        method: 'post',
+        data: data
+    })
+}
+
+// 征集项目申请列表
+export function acquisitionProjectList(data) {
+    return request(buildPagedPostConfig('/collection/acquisitionProject/list', data))
+}
+
+// 当前登录人的征集项目审批待办列表
+export function acquisitionProjectApprovalList(data) {
+    return request(buildPagedPostConfig('/collection/acquisitionProject/approvalList', data))
+}
+
+// 征集项目申请详情
+export function acquisitionProjectDetail(data) {
+    return request({
+        url: '/collection/acquisitionProject/queryDetail',
+        method: 'post',
+        data: data
+    })
+}
+
+// 保存征集项目申请
+export function acquisitionProjectSave(data) {
+    return request({
+        url: '/collection/acquisitionProject/save',
+        method: 'post',
+        data: data
+    })
+}
+
+// 更新征集项目申请
+export function acquisitionProjectUpdate(data) {
+    return request({
+        url: '/collection/acquisitionProject/update',
+        method: 'post',
+        data: data
+    })
+}
+
+// 提交征集项目审批
+export function acquisitionProjectSubmit(data) {
+    return request({
+        url: '/collection/acquisitionProject/submit',
+        method: 'post',
+        data: data
+    })
+}
+
+// 查询征集项目审批流程
+export function acquisitionProjectProcessFlow(data) {
+    return request({
+        url: '/collection/acquisitionProject/processFlow',
+        method: 'post',
+        data: data
+    })
+}
+
+// 征集项目审批通过
+export function acquisitionProjectApprove(data) {
+    return request({
+        url: '/collection/acquisitionProject/approve',
+        method: 'post',
+        data: data
+    })
+}
+
+// 征集项目审批退回
+export function acquisitionProjectReject(data) {
+    return request({
+        url: '/collection/acquisitionProject/reject',
+        method: 'post',
+        data: data
+    })
+}
+
+// 删除征集项目申请
+export function acquisitionProjectDelete(data) {
+    return request({
+        url: '/collection/acquisitionProject/delete',
         method: 'post',
         data: data
     })
@@ -592,6 +752,11 @@ export function personAccessList(data) {
     })
 }
 
+// 当前登录人的人员出入库审批待办列表
+export function personAccessApprovalList(data) {
+    return request(buildPagedPostConfig('/collection/personAccess/approvalList', data))
+}
+
 // 人员出入库申请详情
 export function personAccessDetail(data) {
     return request({
@@ -623,6 +788,33 @@ export function personAccessUpdate(data) {
 export function personAccessApprove(data) {
     return request({
         url: '/collection/personAccess/approve',
+        method: 'post',
+        data: data
+    })
+}
+
+// 提交人员出入库审批
+export function personAccessSubmit(data) {
+    return request({
+        url: '/collection/personAccess/submit',
+        method: 'post',
+        data: data
+    })
+}
+
+// 查询人员出入库审批流程
+export function personAccessProcessFlow(data) {
+    return request({
+        url: '/collection/personAccess/processFlow',
+        method: 'post',
+        data: data
+    })
+}
+
+// 人员出入库申请退回
+export function personAccessReject(data) {
+    return request({
+        url: '/collection/personAccess/reject',
         method: 'post',
         data: data
     })

@@ -76,10 +76,22 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="操作" width="150" align="center">
+          <el-table-column label="操作" width="320" align="center">
             <template slot-scope="scope">
               <div class="person-access-table-actions">
                 <el-button size="mini" type="primary" @click="handleView(scope.row)">查看</el-button>
+                <el-button
+                  v-if="canSubmitRecord(scope.row)"
+                  size="mini"
+                  type="success"
+                  plain
+                  @click="handleSubmit(scope.row)"
+                >
+                  提交
+                </el-button>
+                <el-button size="mini" type="warning" plain @click="openProcessDialog(scope.row)">
+                  审核流程
+                </el-button>
                 <el-button size="mini" type="danger" plain @click="removeRow(scope.row)">删除</el-button>
               </div>
             </template>
@@ -111,7 +123,7 @@
       width="96%"
       @closed="resetDialog"
     >
-      <div class="person-access-dialog__content">
+      <div v-loading="dialogLoading" class="person-access-dialog__content">
         <el-steps :active="dialogStep" align-center class="person-access-dialog__steps">
           <el-step v-for="item in steps" :key="item" :title="item" />
         </el-steps>
@@ -130,12 +142,13 @@
               </el-form-item>
 
               <el-form-item label="入库人员" prop="personName">
-                <el-input v-model.trim="createForm.personName" placeholder="入库人员" />
+                <el-input v-model.trim="createForm.personName" :disabled="dialogReadonly" placeholder="入库人员" />
               </el-form-item>
 
               <el-form-item label="进库时间" prop="entryTime">
                 <el-date-picker
                   v-model="createForm.entryTime"
+                  :disabled="dialogReadonly"
                   class="person-access-date-picker"
                   placeholder="进库时间"
                   type="date"
@@ -146,17 +159,35 @@
               <el-form-item label="离库时间" prop="leaveTime">
                 <el-date-picker
                   v-model="createForm.leaveTime"
+                  :disabled="dialogReadonly"
                   class="person-access-date-picker"
                   placeholder="离库时间"
                   type="date"
                   value-format="yyyy-MM-dd"
                 />
               </el-form-item>
+
+              <el-form-item label="状态">
+                <el-input :value="createForm.status || '--'" disabled />
+              </el-form-item>
+
+              <el-form-item label="审批状态">
+                <el-input :value="createForm.approvalStatus || '--'" disabled />
+              </el-form-item>
+
+              <el-form-item label="当前节点">
+                <el-input :value="createForm.currentTaskName || '--'" disabled />
+              </el-form-item>
+
+              <el-form-item label="当前审批人">
+                <el-input :value="createForm.currentApprover || '--'" disabled />
+              </el-form-item>
             </div>
 
             <el-form-item class="person-access-form__reason" label="事由" prop="reason">
               <el-input
                 v-model.trim="createForm.reason"
+                :disabled="dialogReadonly"
                 :rows="8"
                 maxlength="500"
                 placeholder="事由"
@@ -170,7 +201,65 @@
 
       <div slot="footer" class="person-access-dialog__footer">
         <el-button @click="closeDialog">取消</el-button>
-        <el-button type="primary" @click="submitCreateForm">保存</el-button>
+        <el-button v-if="!dialogReadonly" :loading="dialogSubmitLoading" type="primary" @click="submitCreateForm">
+          保存
+        </el-button>
+      </div>
+    </el-dialog>
+
+    <el-dialog
+      :visible.sync="processDialogVisible"
+      :close-on-click-modal="false"
+      append-to-body
+      custom-class="person-access-process-dialog"
+      title="审核流程"
+      top="8vh"
+      width="1200px"
+      @closed="handleProcessDialogClosed"
+    >
+      <div v-loading="processDialogLoading" class="person-access-process-wrap">
+        <div class="person-access-process-summary">
+          <div class="person-access-process-summary__item">
+            <div class="person-access-process-summary__label">单号</div>
+            <div class="person-access-process-summary__value">{{ processFlowData.recordNo || "--" }}</div>
+          </div>
+          <div class="person-access-process-summary__item">
+            <div class="person-access-process-summary__label">审批状态</div>
+            <div class="person-access-process-summary__value">{{ processFlowData.approvalStatus || "--" }}</div>
+          </div>
+          <div class="person-access-process-summary__item">
+            <div class="person-access-process-summary__label">当前节点</div>
+            <div class="person-access-process-summary__value">{{ processFlowData.currentTaskName || "--" }}</div>
+          </div>
+          <div class="person-access-process-summary__item">
+            <div class="person-access-process-summary__label">当前审批人</div>
+            <div class="person-access-process-summary__value">{{ processFlowData.currentApprover || "--" }}</div>
+          </div>
+        </div>
+
+        <el-table :data="processFlowData.logList" border empty-text="当前记录暂无审批日志">
+          <el-table-column label="序号" width="72" align="center">
+            <template slot-scope="scope">
+              {{ scope.$index + 1 }}
+            </template>
+          </el-table-column>
+          <el-table-column prop="nodeName" label="流程节点" min-width="160" show-overflow-tooltip />
+          <el-table-column prop="assignee" label="处理人" width="120" align="center" />
+          <el-table-column label="处理结果" width="120" align="center">
+            <template slot-scope="scope">
+              <el-tag :type="logActionTagType(scope.row.action)" effect="plain">
+                {{ scope.row.actionLabel || "--" }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="remark" label="审批意见" min-width="260" show-overflow-tooltip />
+          <el-table-column prop="startTime" label="开始时间" width="180" align="center" />
+          <el-table-column prop="endTime" label="完成时间" width="180" align="center" />
+        </el-table>
+      </div>
+
+      <div slot="footer" class="person-access-process-dialog__footer">
+        <el-button @click="processDialogVisible = false">关闭</el-button>
       </div>
     </el-dialog>
   </div>
@@ -178,11 +267,25 @@
 
 <script>
 import {
+  personAccessDelete,
+  personAccessDetail,
   personAccessList,
+  personAccessProcessFlow,
   personAccessSave,
-  personAccessUpdate,
-  personAccessDelete
+  personAccessSubmit,
+  personAccessUpdate
 } from "@/api/yewu/sumapi";
+
+function createEmptyProcessFlow() {
+  return {
+    id: null,
+    recordNo: "",
+    approvalStatus: "",
+    currentTaskName: "",
+    currentApprover: "",
+    logList: []
+  };
+}
 
 export default {
   name: "PersonAccessApplyList",
@@ -200,7 +303,10 @@ export default {
       pageSizes: [20, 50, 100],
       statusOptions: ["新增", "审批中", "已完成", "已退回"],
       dialogVisible: false,
+      dialogLoading: false,
+      dialogSubmitLoading: false,
       dialogMode: "create",
+      dialogReadonly: false,
       dialogStep: 0,
       steps: ["填写申请表", "审批流程", "打印并上传审批表"],
       createForm: this.createEmptyForm(),
@@ -209,7 +315,10 @@ export default {
         entryTime: [{ required: true, message: "请选择进库时间", trigger: "change" }],
         leaveTime: [{ required: true, message: "请选择离库时间", trigger: "change" }],
         reason: [{ required: true, message: "请输入事由", trigger: "blur" }]
-      }
+      },
+      processDialogVisible: false,
+      processDialogLoading: false,
+      processFlowData: createEmptyProcessFlow()
     };
   },
   computed: {
@@ -228,7 +337,10 @@ export default {
       return this.filteredRows.slice(start, start + this.pageSize);
     },
     dialogTitle() {
-      return this.dialogMode === "edit" ? "查看申请" : "新增申请";
+      if (this.dialogMode === "create") {
+        return "新增申请";
+      }
+      return this.dialogReadonly ? "查看申请" : "编辑申请";
     }
   },
   created() {
@@ -237,12 +349,12 @@ export default {
   methods: {
     async loadRows() {
       try {
-        const response = await personAccessList(this.filters);
-        if (response && response.rows) {
-          this.rows = response.rows;
-        } else {
-          this.rows = [];
-        }
+        const response = await personAccessList({
+          pageNum: 1,
+          pageSize: 9999,
+          ...this.filters
+        });
+        this.rows = (response && response.rows) || [];
         this.syncCurrentPage();
       } catch (error) {
         console.error("加载数据失败:", error);
@@ -252,6 +364,7 @@ export default {
     },
     createEmptyForm() {
       return {
+        id: null,
         recordNo: "",
         personName: "",
         entryTime: "",
@@ -260,6 +373,8 @@ export default {
         status: "新增",
         approvalStatus: "未审核",
         approvalRemark: "",
+        currentApprover: "",
+        currentTaskName: "",
         departmentOpinion: "",
         leaderApproval: "",
         directorApproval: "",
@@ -277,7 +392,6 @@ export default {
       if (!status) {
         return "info";
       }
-
       const [draftStatus, reviewingStatus, completedStatus, returnedStatus] = this.statusOptions;
       if (status === draftStatus) {
         return "warning";
@@ -293,6 +407,30 @@ export default {
       }
       return "info";
     },
+    logActionTagType(action) {
+      return {
+        submit: "warning",
+        approve: "success",
+        reject: "danger",
+        pending: "info",
+        completed: ""
+      }[action] || "info";
+    },
+    canEditRecord(record) {
+      return Boolean(record) && (record.status === "新增" || record.status === "已退回");
+    },
+    canSubmitRecord(record) {
+      return this.canEditRecord(record) && !!record.id;
+    },
+    resolveDialogStep(status) {
+      if (status === "审批中" || status === "已退回") {
+        return 1;
+      }
+      if (status === "已完成") {
+        return 2;
+      }
+      return 0;
+    },
     syncCurrentPage() {
       const total = this.filteredRows.length;
       const maxPage = Math.max(1, Math.ceil(total / this.pageSize));
@@ -300,9 +438,9 @@ export default {
         this.currentPage = maxPage;
       }
     },
-    handleSearch() {
+    async handleSearch() {
       this.currentPage = 1;
-      this.syncCurrentPage();
+      await this.loadRows();
     },
     handleCurrentChange(page) {
       this.currentPage = page;
@@ -314,6 +452,8 @@ export default {
     },
     openCreateDialog() {
       this.dialogMode = "create";
+      this.dialogReadonly = false;
+      this.dialogLoading = false;
       this.dialogStep = 0;
       this.createForm = this.createEmptyForm();
       this.dialogVisible = true;
@@ -323,15 +463,31 @@ export default {
         }
       });
     },
-    handleView(record) {
+    async handleView(record) {
+      if (!record || !record.id) {
+        return;
+      }
+
       this.dialogMode = "edit";
-      this.dialogStep = 0;
-      this.createForm = {
-        ...this.createEmptyForm(),
-        ...record,
-        attachments: (record.attachments || []).map((item) => ({ ...item }))
-      };
+      this.dialogReadonly = !this.canEditRecord(record);
+      this.dialogStep = this.resolveDialogStep(record.status);
       this.dialogVisible = true;
+      this.dialogLoading = true;
+      try {
+        const response = await personAccessDetail({ id: record.id });
+        const data = (response && response.data) || {};
+        this.createForm = {
+          ...this.createEmptyForm(),
+          ...data,
+          attachments: (data.attachments || []).map((item) => ({ ...item }))
+        };
+        this.dialogStep = this.resolveDialogStep(this.createForm.status);
+      } catch (error) {
+        this.$message.error("申请详情加载失败");
+      } finally {
+        this.dialogLoading = false;
+      }
+
       this.$nextTick(() => {
         if (this.$refs.createFormRef) {
           this.$refs.createFormRef.clearValidate();
@@ -342,7 +498,11 @@ export default {
       this.dialogVisible = false;
     },
     resetDialog() {
+      this.dialogVisible = false;
       this.dialogMode = "create";
+      this.dialogReadonly = false;
+      this.dialogLoading = false;
+      this.dialogSubmitLoading = false;
       this.dialogStep = 0;
       this.createForm = this.createEmptyForm();
     },
@@ -361,9 +521,9 @@ export default {
           return;
         }
 
+        this.dialogSubmitLoading = true;
         try {
-          const mode = this.dialogMode;
-          if (mode === "edit" && this.createForm.id) {
+          if (this.dialogMode === "edit" && this.createForm.id) {
             await personAccessUpdate(this.createForm);
             this.$message.success("申请信息已更新");
           } else {
@@ -377,8 +537,64 @@ export default {
         } catch (error) {
           console.error("保存失败:", error);
           this.$message.error("保存失败");
+        } finally {
+          this.dialogSubmitLoading = false;
         }
       });
+    },
+    async handleSubmit(record) {
+      if (!record || !record.id) {
+        this.$message.warning("申请记录不存在");
+        return;
+      }
+
+      try {
+        await this.$confirm(`确定提交 ${record.recordNo || "当前申请"} 进入审批吗？`, "提示", {
+          confirmButtonText: "确定",
+          cancelButtonText: "取消",
+          type: "warning"
+        });
+        await personAccessSubmit({
+          id: record.id,
+          recordNo: record.recordNo
+        });
+        this.$message.success("提交成功");
+        await this.loadRows();
+      } catch (error) {
+        if (error !== "cancel" && error !== "close") {
+          console.error("提交失败:", error);
+          this.$message.error("提交失败");
+        }
+      }
+    },
+    async openProcessDialog(record) {
+      if (!record || !record.id) {
+        this.$message.warning("申请记录不存在");
+        return;
+      }
+
+      this.processDialogVisible = true;
+      this.processDialogLoading = true;
+      try {
+        const response = await personAccessProcessFlow({
+          id: record.id,
+          recordNo: record.recordNo
+        });
+        this.processFlowData = {
+          ...createEmptyProcessFlow(),
+          ...((response && response.data) || {}),
+          logList: (((response && response.data) || {}).logList || []).map((item) => ({ ...item }))
+        };
+      } catch (error) {
+        this.$message.error("审核流程加载失败");
+      } finally {
+        this.processDialogLoading = false;
+      }
+    },
+    handleProcessDialogClosed() {
+      this.processDialogVisible = false;
+      this.processDialogLoading = false;
+      this.processFlowData = createEmptyProcessFlow();
     },
     async removeRow(record) {
       if (!record || !record.id) {
@@ -391,13 +607,12 @@ export default {
           cancelButtonText: "取消",
           type: "warning"
         });
-
         await personAccessDelete([record.id]);
         this.$message.success("删除成功");
         this.currentPage = 1;
         await this.loadRows();
       } catch (error) {
-        if (error !== "cancel") {
+        if (error !== "cancel" && error !== "close") {
           console.error("删除失败:", error);
           this.$message.error("删除失败");
         }
@@ -506,17 +721,20 @@ export default {
   padding: 0;
 }
 
-.person-access-page /deep/ .person-access-dialog {
+.person-access-page /deep/ .person-access-dialog,
+.person-access-page /deep/ .person-access-process-dialog {
   border-radius: 8px;
   overflow: hidden;
 }
 
-.person-access-page /deep/ .person-access-dialog .el-dialog__header {
+.person-access-page /deep/ .person-access-dialog .el-dialog__header,
+.person-access-page /deep/ .person-access-process-dialog .el-dialog__header {
   padding: 14px 18px;
   border-bottom: 1px solid #d9e1ec;
 }
 
-.person-access-page /deep/ .person-access-dialog .el-dialog__title {
+.person-access-page /deep/ .person-access-dialog .el-dialog__title,
+.person-access-page /deep/ .person-access-process-dialog .el-dialog__title {
   color: #17365d;
   font-size: 18px;
   font-weight: 600;
@@ -526,7 +744,12 @@ export default {
   padding: 0 10px 0;
 }
 
-.person-access-page /deep/ .person-access-dialog .el-dialog__footer {
+.person-access-page /deep/ .person-access-process-dialog .el-dialog__body {
+  padding: 18px 20px 12px;
+}
+
+.person-access-page /deep/ .person-access-dialog .el-dialog__footer,
+.person-access-page /deep/ .person-access-process-dialog .el-dialog__footer {
   padding: 10px 18px 16px;
   border-top: 1px solid #d9e1ec;
   background: #ffffff;
@@ -568,14 +791,43 @@ export default {
   line-height: 1.5;
 }
 
-.person-access-dialog__footer {
+.person-access-dialog__footer,
+.person-access-process-dialog__footer {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
 }
 
+.person-access-process-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.person-access-process-summary__item {
+  padding: 14px 16px;
+  border: 1px solid #d9e1ec;
+  border-radius: 8px;
+  background: #f8fbff;
+}
+
+.person-access-process-summary__label {
+  margin-bottom: 8px;
+  color: #667085;
+  font-size: 13px;
+}
+
+.person-access-process-summary__value {
+  color: #17365d;
+  font-size: 15px;
+  font-weight: 600;
+  word-break: break-all;
+}
+
 @media (max-width: 1400px) {
-  .person-access-form__grid {
+  .person-access-form__grid,
+  .person-access-process-summary {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -626,20 +878,16 @@ export default {
     min-width: 100%;
   }
 
-  .person-access-dialog__steps {
-    padding-left: 12px;
-    padding-right: 12px;
-  }
-
-  .person-access-dialog__panel {
-    min-height: 480px;
-    padding-left: 8px;
-    padding-right: 8px;
-  }
-
-  .person-access-form__grid {
+  .person-access-form__grid,
+  .person-access-process-summary {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
+  }
+
+  .person-access-page /deep/ .person-access-dialog,
+  .person-access-page /deep/ .person-access-process-dialog {
+    width: calc(100vw - 24px) !important;
+    margin-top: 12vh !important;
   }
 }
 </style>

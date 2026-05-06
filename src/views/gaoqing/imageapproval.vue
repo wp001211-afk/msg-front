@@ -41,19 +41,18 @@
 
     <el-card class="image-approval-table-card" shadow="never">
       <div class="image-approval-table-card__toolbar">
-        <div class="image-approval-table-card__summary">当前总共 {{ filteredRows.length }} 条记录。</div>
+        <div class="image-approval-table-card__summary">当前总共 {{ total }} 条记录。</div>
       </div>
 
       <div class="image-approval-table-wrap">
         <el-table
-          :data="pagedRows"
+          v-loading="loading"
+          :data="rows"
           class="image-approval-table"
           empty-text="暂无高清图像审批记录"
           style="height: calc(100vh - 352px)"
         >
-          <el-table-column label="序号" align="center" type="index">
-          </el-table-column>
-
+          <el-table-column label="序号" align="center" type="index" />
           <el-table-column prop="requestNo" label="单号" min-width="150" show-overflow-tooltip />
 
           <el-table-column label="馆内/外" width="110" align="center">
@@ -70,15 +69,17 @@
           <el-table-column prop="reason" label="调用原因" min-width="160" show-overflow-tooltip />
           <el-table-column prop="requestedAt" label="调用时间" width="140" align="center" />
           <el-table-column prop="expectedAt" label="预计入库" width="140" align="center" />
-          <el-table-column prop="sourceListName" label="来源清单" min-width="130" show-overflow-tooltip />
+          <el-table-column prop="selectedInventoryName" label="来源清单" min-width="160" show-overflow-tooltip />
 
-          <el-table-column label="状态" width="80" align="center">
+          <el-table-column label="状态" width="100" align="center">
             <template slot-scope="scope">
               <el-tag :type="approvalTagType(scope.row.approvalStatus)" effect="plain">
                 {{ scope.row.approvalStatus || "--" }}
               </el-tag>
             </template>
           </el-table-column>
+          <el-table-column prop="currentTaskName" label="当前节点" width="120" align="center" show-overflow-tooltip />
+          <el-table-column prop="currentApprover" label="当前审批人" width="120" align="center" />
 
           <el-table-column label="操作" width="120" align="center" fixed="right">
             <template slot-scope="scope">
@@ -95,7 +96,7 @@
           :current-page="currentPage"
           :page-size="pageSize"
           :page-sizes="pageSizes"
-          :total="filteredRows.length"
+          :total="total"
           background
           layout="total, sizes, prev, pager, next, jumper"
           @current-change="handleCurrentChange"
@@ -113,168 +114,172 @@
       width="1480px"
       @closed="resetDialog"
     >
-      <div v-if="currentRecord" class="image-approval-dialog__content">
-        <el-form :model="currentRecord" class="image-approval-detail-form" label-width="96px">
-          <div class="image-approval-detail-form__grid">
-            <el-form-item label="单号">
-              <el-input :value="currentRecord.requestNo" disabled />
-            </el-form-item>
+      <div v-loading="dialogLoading" class="image-approval-dialog__content">
+        <div v-if="currentRecord">
+          <el-form :model="currentRecord" class="image-approval-detail-form" label-width="96px">
+            <div class="image-approval-detail-form__grid">
+              <el-form-item label="单号">
+                <el-input :value="currentRecord.requestNo" disabled />
+              </el-form-item>
 
-            <el-form-item label="馆内/外">
-              <el-input :value="currentRecord.requestType" disabled />
-            </el-form-item>
+              <el-form-item label="馆内/外">
+                <el-input :value="currentRecord.requestType" disabled />
+              </el-form-item>
 
-            <el-form-item label="调用单位">
-              <el-input :value="currentRecord.unitName" disabled />
-            </el-form-item>
+              <el-form-item label="调用单位">
+                <el-input :value="currentRecord.unitName" disabled />
+              </el-form-item>
 
-            <el-form-item label="调用部门">
-              <el-input :value="currentRecord.department" disabled />
-            </el-form-item>
+              <el-form-item label="调用部门">
+                <el-input :value="currentRecord.department" disabled />
+              </el-form-item>
 
-            <el-form-item label="调用人">
-              <el-input :value="currentRecord.applicant" disabled />
-            </el-form-item>
+              <el-form-item label="调用人">
+                <el-input :value="currentRecord.applicant" disabled />
+              </el-form-item>
 
-            <el-form-item label="经办人">
-              <el-input :value="currentRecord.manager" disabled />
-            </el-form-item>
+              <el-form-item label="经办人">
+                <el-input :value="currentRecord.manager" disabled />
+              </el-form-item>
 
-            <el-form-item label="调用时间">
-              <el-input :value="currentRecord.requestedAt" disabled />
-            </el-form-item>
+              <el-form-item label="调用时间">
+                <el-input :value="currentRecord.requestedAt" disabled />
+              </el-form-item>
 
-            <el-form-item label="预计入库">
-              <el-input :value="currentRecord.expectedAt" disabled />
-            </el-form-item>
-          </div>
+              <el-form-item label="预计入库">
+                <el-input :value="currentRecord.expectedAt" disabled />
+              </el-form-item>
+            </div>
 
-          <el-form-item label="调用原因">
-            <el-input :value="currentRecord.reason" :rows="3" disabled type="textarea" />
-          </el-form-item>
-        </el-form>
-
-        <div class="image-approval-block">
-          <div class="image-approval-block__header">
-            <div class="image-approval-block__title">藏品明细</div>
-            <div class="image-approval-block__meta">来源清单：{{ currentRecord.sourceListName || "--" }}</div>
-          </div>
-
-          <el-table :data="currentRecord.items || []" border class="image-approval-detail-table" empty-text="暂无藏品数据">
-            <el-table-column type="index" label="序号" width="60" align="center" />
-            <el-table-column prop="name" label="藏品名称" min-width="220" show-overflow-tooltip />
-            <el-table-column prop="creationYear" label="创作年代" width="110" align="center" />
-            <el-table-column prop="size" label="尺寸" min-width="260" show-overflow-tooltip />
-            <el-table-column prop="actualCount" label="数量" width="80" align="center" />
-            <el-table-column prop="registerNo" label="藏品登记号" width="130" align="center" />
-            <el-table-column prop="form" label="形制" width="100" align="center" />
-            <el-table-column prop="storageStatus" label="库存状态" width="110" align="center" />
-          </el-table>
-        </div>
-
-        <div class="image-approval-block">
-          <div class="image-approval-block__header">
-            <div class="image-approval-block__title">附件材料</div>
-          </div>
-
-          <el-table
-            :data="currentRecord.attachments || []"
-            border
-            class="image-approval-detail-table"
-            empty-text="暂无附件"
-          >
-            <el-table-column type="index" label="序号" width="60" align="center" />
-            <el-table-column prop="typeName" label="类型说明" min-width="180" show-overflow-tooltip />
-            <el-table-column prop="fileName" label="文件名称" min-width="260" show-overflow-tooltip />
-            <el-table-column prop="ext" label="后缀名" width="100" align="center" />
-            <el-table-column prop="size" label="大小" width="100" align="center" />
-          </el-table>
-        </div>
-
-        <div class="image-approval-block">
-          <div class="image-approval-block__header">
-            <div class="image-approval-block__title">审批意见</div>
-            <div class="image-approval-block__meta">当前状态：{{ currentRecord.approvalStatus || "--" }}</div>
-          </div>
-
-          <el-form
-            ref="approvalFormRef"
-            :model="approvalForm"
-            :rules="approvalFormRules"
-            class="image-approval-opinion-form"
-            label-width="96px"
-          >
-            <el-form-item label="审批意见" prop="approvalRemark">
-              <el-input
-                v-model.trim="approvalForm.approvalRemark"
-                :rows="4"
-                maxlength="300"
-                placeholder="请输入审批意见"
-                show-word-limit
-                type="textarea"
-              />
+            <el-form-item label="调用原因">
+              <el-input :value="currentRecord.reason" :rows="3" disabled type="textarea" />
             </el-form-item>
           </el-form>
+
+          <div class="image-approval-block">
+            <div class="image-approval-block__header">
+              <div class="image-approval-block__title">藏品明细</div>
+              <div class="image-approval-block__meta">来源清单：{{ currentRecord.selectedInventoryName || "--" }}</div>
+            </div>
+
+            <el-table :data="currentRecord.items || []" border class="image-approval-detail-table" empty-text="暂无藏品数据">
+              <el-table-column type="index" label="序号" width="60" align="center" />
+              <el-table-column prop="name" label="藏品名称" min-width="220" show-overflow-tooltip />
+              <el-table-column prop="creationYear" label="创作年代" width="110" align="center" />
+              <el-table-column prop="size" label="尺寸" min-width="260" show-overflow-tooltip />
+              <el-table-column prop="actualCount" label="数量" width="80" align="center" />
+              <el-table-column prop="registerNo" label="藏品登记号" width="130" align="center" />
+              <el-table-column prop="form" label="形制" width="100" align="center" />
+              <el-table-column prop="storageStatus" label="库存状态" width="110" align="center" />
+            </el-table>
+          </div>
+
+          <div class="image-approval-block">
+            <div class="image-approval-block__header">
+              <div class="image-approval-block__title">附件材料</div>
+            </div>
+
+            <el-table
+              :data="currentRecord.attachments || []"
+              border
+              class="image-approval-detail-table"
+              empty-text="暂无附件"
+            >
+              <el-table-column type="index" label="序号" width="60" align="center" />
+              <el-table-column prop="mimeType" label="类型说明" min-width="180" show-overflow-tooltip />
+              <el-table-column prop="fileName" label="文件名称" min-width="260" show-overflow-tooltip />
+              <el-table-column prop="fileSuffix" label="后缀名" width="100" align="center" />
+              <el-table-column prop="fileSize" label="大小" width="100" align="center" />
+            </el-table>
+          </div>
+
+          <div class="image-approval-block">
+            <div class="image-approval-block__header">
+              <div class="image-approval-block__title">审批意见</div>
+              <div class="image-approval-block__meta">
+                当前状态：{{ currentRecord.approvalStatus || "--" }}，当前节点：{{ currentRecord.currentTaskName || "--" }}
+              </div>
+            </div>
+
+            <el-form
+              ref="approvalFormRef"
+              :model="approvalForm"
+              :rules="approvalFormRules"
+              class="image-approval-opinion-form"
+              label-width="96px"
+            >
+              <el-form-item label="审批意见" prop="approvalRemark">
+                <el-input
+                  v-model.trim="approvalForm.approvalRemark"
+                  :rows="4"
+                  maxlength="300"
+                  placeholder="请输入审批意见"
+                  show-word-limit
+                  type="textarea"
+                />
+              </el-form-item>
+            </el-form>
+          </div>
         </div>
       </div>
 
       <div slot="footer" class="image-approval-dialog__footer">
         <el-button @click="closeDialog">取消</el-button>
-        <el-button type="danger" plain @click="submitApproval('待审核')">退回</el-button>
-        <el-button type="primary" @click="submitApproval('已通过')">通过</el-button>
+        <el-button type="danger" plain :loading="reviewActionLoading && reviewActionType === 'reject'"
+          @click="submitApproval('reject')">
+          退回
+        </el-button>
+        <el-button type="primary" :loading="reviewActionLoading && reviewActionType === 'approve'"
+          @click="submitApproval('approve')">
+          通过
+        </el-button>
       </div>
     </el-dialog>
   </div>
 </template>
 
 <script>
-import { imageCallRequests } from "@/mock/imageCallData";
+import {
+  imageCallApprovalList,
+  imageCallDetail,
+  imageCallApprove,
+  imageCallReject,
+  collectionFileList
+} from "@/api/yewu/sumapi";
 
-const approvalStatusOptions = ["待审核", "审核中", "已通过"];
+const approvalStatusOptions = ["待审核", "审核中"];
+const IMAGE_CALL_ATTACHMENT_BIZ_TYPE = "cpdygq";
 
-const sourceListNameMap = {
-  "GQTXXDY-2026-001": "馆藏精品数字图录编研清单",
-  "GQTXXDY-2026-002": "专题展览图录出版清单",
-  "GQTXXDY-2026-003": "公共传播推送图文清单",
-  "GQTXXDY-2026-004": "学术讲座图像展示清单"
-};
+function formatFileSize(size) {
+  if (size === undefined || size === null || size === "") {
+    return "";
+  }
+  if (typeof size === "string" && /[a-zA-Z]/.test(size)) {
+    return size;
+  }
+  const value = Number(size);
+  if (Number.isNaN(value)) {
+    return size;
+  }
+  if (value >= 1024 * 1024) {
+    return `${(value / 1024 / 1024).toFixed(2)} MB`;
+  }
+  if (value >= 1024) {
+    return `${Math.round(value / 1024)} KB`;
+  }
+  return `${value} B`;
+}
 
-const attachmentMap = {
-  "GQTXXDY-2026-001": [
-    {
-      uid: "attach-1-1",
-      typeName: "高清图像调用申请表",
-      fileName: "高清图像调用申请表-001.pdf",
-      ext: "pdf",
-      size: "428 KB"
-    },
-    {
-      uid: "attach-1-2",
-      typeName: "部门审批意见表",
-      fileName: "部门审批意见表-001.pdf",
-      ext: "pdf",
-      size: "216 KB"
-    }
-  ],
-  "GQTXXDY-2026-002": [
-    {
-      uid: "attach-2-1",
-      typeName: "调用协议",
-      fileName: "高清图像调用协议-002.pdf",
-      ext: "pdf",
-      size: "512 KB"
-    }
-  ],
-  "GQTXXDY-2026-003": [
-    {
-      uid: "attach-3-1",
-      typeName: "传播用途说明",
-      fileName: "传播用途说明-003.docx",
-      ext: "docx",
-      size: "84 KB"
-    }
-  ]
-};
+function normalizeAttachmentRows(rows) {
+  return (rows || []).map((item) => ({
+    ...item,
+    mimeType: item.mimeType || item.typeName || item.type || "",
+    fileName: item.fileName || item.name || "",
+    fileSuffix: item.fileSuffix || item.ext || "",
+    fileSize: formatFileSize(item.fileSize || item.size || ""),
+    remark: item.remark || item.description || ""
+  }));
+}
 
 function mapItemRow(item) {
   return {
@@ -284,22 +289,29 @@ function mapItemRow(item) {
   };
 }
 
-function cloneRequest(record) {
+function normalizeRequestRow(row) {
   return {
-    ...record,
-    sourceListName: sourceListNameMap[record.requestNo] || "高清图像调用清单",
-    attachments: (attachmentMap[record.requestNo] || []).map((item) => ({ ...item })),
-    items: (record.items || []).map((item) => mapItemRow(item))
+    ...row,
+    requestNo: row.requestNo || "",
+    requestType: row.requestType || "馆内",
+    unitName: row.unitName || "",
+    department: row.department || "",
+    applicant: row.applicant || "",
+    reason: row.reason || "",
+    manager: row.manager || "",
+    requestedAt: row.requestedAt || "",
+    expectedAt: row.expectedAt || "",
+    approvalStatus: row.approvalStatus || "待审核",
+    selectedInventoryName: row.selectedInventoryName || "",
+    currentTaskName: row.currentTaskName || "",
+    currentApprover: row.currentApprover || "",
+    approvalRemark: row.approvalRemark || ""
   };
 }
 
 export default {
   name: "ImageCallApproval",
   data() {
-    const rows = imageCallRequests
-      .filter((item) => item.approvalStatus !== "已归档")
-      .map((item) => cloneRequest(item));
-
     return {
       filters: {
         requestNo: "",
@@ -307,46 +319,31 @@ export default {
         approvalStatus: "",
         unitName: ""
       },
-      rows,
+      loading: false,
+      rows: [],
+      total: 0,
       currentPage: 1,
       pageSize: 8,
       pageSizes: [8, 16, 24],
       approvalStatusOptions,
       dialogVisible: false,
+      dialogLoading: false,
       currentRecord: null,
+      reviewActionLoading: false,
+      reviewActionType: "",
       approvalForm: {
         approvalRemark: ""
       },
-      approvalFormRules: {
-        approvalRemark: [{ required: true, message: "请输入审批意见", trigger: "blur" }]
-      }
+      approvalFormRules: {}
     };
   },
-  computed: {
-    filteredRows() {
-      return this.rows.filter((item) => {
-        return (
-          this.includes(item.requestNo, this.filters.requestNo) &&
-          this.includes(item.unitName, this.filters.unitName) &&
-          this.equals(item.requestType, this.filters.requestType) &&
-          this.equals(item.approvalStatus, this.filters.approvalStatus)
-        );
-      });
-    },
-    pagedRows() {
-      const start = (this.currentPage - 1) * this.pageSize;
-      return this.filteredRows.slice(start, start + this.pageSize);
-    }
+  created() {
+    this.fetchList();
   },
   methods: {
-    includes(source, keyword) {
-      return !keyword || String(source || "").toLowerCase().includes(String(keyword).toLowerCase());
-    },
-    equals(source, target) {
-      return !target || source === target;
-    },
     approvalTagType(status) {
       return {
+        草稿: "info",
         待审核: "warning",
         审核中: "info",
         已通过: "success",
@@ -359,31 +356,75 @@ export default {
         馆外: "info"
       }[type] || "info";
     },
-    syncCurrentPage() {
-      const total = this.filteredRows.length;
-      const maxPage = Math.max(1, Math.ceil(total / this.pageSize));
-      if (this.currentPage > maxPage) {
-        this.currentPage = maxPage;
+    async fetchList() {
+      this.loading = true;
+      try {
+        const res = await imageCallApprovalList({
+          pageNum: this.currentPage,
+          pageSize: this.pageSize,
+          ...this.filters
+        });
+        this.rows = ((res && res.rows) || []).map((item) => normalizeRequestRow(item));
+        this.total = res && res.total !== undefined ? res.total : this.rows.length;
+      } catch (error) {
+        this.rows = [];
+        this.total = 0;
+      } finally {
+        this.loading = false;
       }
     },
     handleSearch() {
       this.currentPage = 1;
-      this.syncCurrentPage();
+      this.fetchList();
     },
     handleCurrentChange(page) {
       this.currentPage = page;
+      this.fetchList();
     },
     handleSizeChange(size) {
       this.pageSize = size;
       this.currentPage = 1;
-      this.syncCurrentPage();
+      this.fetchList();
     },
-    openApprovalDialog(record) {
-      this.currentRecord = cloneRequest(record);
+    async openApprovalDialog(record) {
+      if (!record || !record.id) {
+        this.$message.warning("审批记录不存在");
+        return;
+      }
+
+      this.dialogVisible = true;
+      this.dialogLoading = true;
+      this.currentRecord = {
+        ...normalizeRequestRow(record),
+        items: [],
+        attachments: []
+      };
       this.approvalForm = {
         approvalRemark: record.approvalRemark || ""
       };
-      this.dialogVisible = true;
+
+      try {
+        const [detailRes, fileRes] = await Promise.all([
+          imageCallDetail({ id: record.id }),
+          collectionFileList({
+            bizType: IMAGE_CALL_ATTACHMENT_BIZ_TYPE,
+            bizld: record.requestNo,
+            bizId: record.requestNo
+          })
+        ]);
+        const detailData = normalizeRequestRow((detailRes && detailRes.data) || {});
+        this.currentRecord = {
+          ...this.currentRecord,
+          ...detailData,
+          items: ((detailData.itemList) || []).map((item) => mapItemRow(item)),
+          attachments: normalizeAttachmentRows((fileRes && fileRes.rows) || (fileRes && fileRes.data) || [])
+        };
+      } catch (error) {
+        this.$message.error("审批详情加载失败");
+      } finally {
+        this.dialogLoading = false;
+      }
+
       this.$nextTick(() => {
         if (this.$refs.approvalFormRef) {
           this.$refs.approvalFormRef.clearValidate();
@@ -395,46 +436,56 @@ export default {
     },
     resetDialog() {
       this.currentRecord = null;
+      this.dialogLoading = false;
+      this.reviewActionLoading = false;
+      this.reviewActionType = "";
       this.approvalForm = {
         approvalRemark: ""
       };
+      if (this.$refs.approvalFormRef) {
+        this.$refs.approvalFormRef.clearValidate();
+      }
     },
-    submitApproval(nextStatus) {
-      if (!this.currentRecord || !this.$refs.approvalFormRef) {
+    async submitApproval(actionType) {
+      if (!this.currentRecord) {
         return;
       }
 
-      this.$refs.approvalFormRef.validate(async (valid) => {
-        if (!valid) {
-          return;
-        }
-
-        const isApprove = nextStatus === "已通过";
-        const actionText = isApprove ? "通过" : "退回";
-
+      const approvalFormRef = this.$refs.approvalFormRef;
+      if (approvalFormRef) {
         try {
-          await this.$confirm(`确定将 ${this.currentRecord.requestNo} 审批${actionText}吗？`, "提示", {
-            type: isApprove ? "success" : "warning"
-          });
+          await approvalFormRef.validate();
         } catch (error) {
           return;
         }
+      }
 
-        const rowIndex = this.rows.findIndex((item) => item.requestNo === this.currentRecord.requestNo);
-        if (rowIndex === -1) {
-          return;
-        }
+      const isApprove = actionType === "approve";
+      const actionText = isApprove ? "通过" : "退回";
+      try {
+        await this.$confirm(`确定将 ${this.currentRecord.requestNo} 审批${actionText}吗？`, "提示", {
+          type: isApprove ? "success" : "warning"
+        });
+      } catch (error) {
+        return;
+      }
 
-        this.rows.splice(rowIndex, 1, {
-          ...this.rows[rowIndex],
-          approvalStatus: nextStatus,
+      this.reviewActionLoading = true;
+      this.reviewActionType = actionType;
+      try {
+        const request = isApprove ? imageCallApprove : imageCallReject;
+        await request({
+          id: this.currentRecord.id,
+          requestNo: this.currentRecord.requestNo,
           approvalRemark: this.approvalForm.approvalRemark
         });
-
-        this.closeDialog();
-        this.syncCurrentPage();
-        this.$message.success(isApprove ? "审批已通过" : "审批已退回至待审核");
-      });
+        this.$message.success(isApprove ? "审批已通过" : "审批已退回");
+        this.dialogVisible = false;
+        await this.fetchList();
+      } finally {
+        this.reviewActionLoading = false;
+        this.reviewActionType = "";
+      }
     }
   }
 };
@@ -508,10 +559,6 @@ export default {
 
 .image-approval-table-wrap {
   overflow-x: auto;
-}
-
-.image-approval-table {
-  /* min-width: 1660px; */
 }
 
 .image-approval-table /deep/ th {
