@@ -1,278 +1,689 @@
 <template>
-    <div class="storage-page compact-list-page"  style="padding: 20px;">
-        <a-card :bordered="false" class="page-card storage-panel">
-            <div class="storage-filter-bar">
-                <div class="storage-filter-grid">
-                    <div v-for="field in filterFields" :key="field.key" class="storage-filter-item">
-                        <div class="storage-filter-item__label">{{ field.label }}</div>
-                        <div class="storage-filter-item__control">
-                            <a-input v-if="field.type === 'input'" v-model="filters[field.key]"
-                                :placeholder="field.placeholder" />
-                            <a-select v-else v-model="filters[field.key]" allow-clear :placeholder="field.placeholder"
-                                style="width: 100%">
-                                <a-select-option v-for="option in field.options" :key="option" :value="option">{{ option
-                                    }}</a-select-option>
-                            </a-select>
-                        </div>
-                    </div>
-                </div>
-                <div class="storage-filter-actions">
-                    <a-button class="soft-action" @click="resetFilters">重置</a-button>
-                    <a-button class="ocean-action" icon="search" @click="notifySearch">查询</a-button>
-                </div>
-            </div>
-        </a-card>
+  <div class="restoration-attachment-page">
+    <el-card class="restoration-attachment-filter-card" shadow="never">
+      <el-form :inline="true" :model="filters" class="restoration-attachment-filter-form" @submit.native.prevent>
+        <el-form-item label="单号">
+          <el-input
+            v-model.trim="filters.number"
+            clearable
+            placeholder="单号 / 关键字"
+            @keyup.enter.native="handleSearch"
+          />
+        </el-form-item>
+        <el-form-item label="出/入库">
+          <el-select v-model="filters.direction" clearable placeholder="出/入库">
+            <el-option label="出库" value="出库" />
+            <el-option label="入库" value="入库" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="申请人">
+          <el-input
+            v-model.trim="filters.applicant"
+            clearable
+            placeholder="申请人"
+            @keyup.enter.native="handleSearch"
+          />
+        </el-form-item>
+        <el-form-item class="restoration-attachment-filter-form__submit">
+          <el-button type="primary" icon="el-icon-search" @click="handleSearch">查询</el-button>
+        </el-form-item>
+      </el-form>
+    </el-card>
 
-        <a-card :bordered="false" class="page-card storage-panel storage-panel--table">
-            <div class="storage-toolbar">
-                <div>
-                    <div class="storage-toolbar__title">藏品修复申请补附件</div>
-                    <div class="storage-toolbar__desc">集中补录藏品修复申请图片和说明材料，当前共 {{ filteredRows.length }} 条记录。</div>
-                </div>
-                <div class="storage-filter-actions">
-                    <a-button class="ocean-action" icon="upload" @click="openDialog('upload')">上传附件</a-button>
-                    <a-button class="soft-action" icon="eye" @click="openDialog('view')">查看</a-button>
-                </div>
-            </div>
+    <el-card class="restoration-attachment-table-card" shadow="never">
+      <div class="restoration-attachment-table-card__toolbar">
+        <div class="restoration-attachment-table-card__summary">
+          当前共 {{ filteredRows.length }} 条已审核修复申请，可补录修复图片和说明附件。
+        </div>
+      </div>
 
-            <a-table :data-source="filteredRows" :columns="columns" :pagination="pagination"
-                :row-selection="rowSelection" :row-key="recordKey">
-                <template slot="indexCell" slot-scope="text, record, index">{{ index + 1 }}</template>
-                <template slot="statusCell" slot-scope="text"><span class="status-pill"
-                        :class="statusClassName(text)">{{ text || "待处理" }}</span></template>
-            </a-table>
-        </a-card>
+      <div class="restoration-attachment-table-wrap">
+        <el-table
+          v-loading="loading"
+          :data="pagedRows"
+          class="restoration-attachment-table"
+          empty-text="暂无数据"
+          style="height: calc(100vh - 352px)"
+        >
+          <el-table-column label="序号" width="72" align="center">
+            <template slot-scope="scope">
+              {{ (currentPage - 1) * pageSize + scope.$index + 1 }}
+            </template>
+          </el-table-column>
+          <el-table-column label="出/入库" width="90" align="center">
+            <template slot-scope="scope">
+              <el-tag :type="directionTagType(scope.row.direction)" effect="plain">
+                {{ scope.row.direction || "--" }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="number" label="单号" min-width="170" show-overflow-tooltip />
+          <el-table-column prop="projectName" label="项目名称" min-width="180" show-overflow-tooltip />
+          <el-table-column prop="applicant" label="申请人" width="120" show-overflow-tooltip />
+          <el-table-column prop="name" label="藏品名称" min-width="160" show-overflow-tooltip />
+          <el-table-column prop="code" label="藏品编号" width="130" show-overflow-tooltip />
+          <el-table-column prop="reason" label="修复原因" min-width="180" show-overflow-tooltip />
+          <el-table-column label="状态" width="110" align="center">
+            <template slot-scope="scope">
+              <el-tag :type="statusTagType(scope.row.status)" effect="plain">{{ scope.row.status || "--" }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="120" align="center" fixed="right">
+            <template slot-scope="scope">
+              <el-button size="mini" type="primary" @click="openDialog(scope.row)">补附件</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
 
-        <a-modal :visible="dialogVisible" :title="dialogTitle" :width="900" ok-text="保存" cancel-text="取消"
-            @ok="confirmDialog" @cancel="closeDialog">
-            <div class="storage-summary">
-                <div v-for="item in summaryItems" :key="item.label" class="storage-summary__item">
-                    <div class="storage-summary__label">{{ item.label }}</div>
-                    <div class="storage-summary__value">{{ item.value }}</div>
-                </div>
+      <div class="restoration-attachment-pagination">
+        <el-pagination
+          :current-page="currentPage"
+          :page-size="pageSize"
+          :page-sizes="pageSizes"
+          :total="filteredRows.length"
+          background
+          layout="total, sizes, prev, pager, next, jumper"
+          @current-change="handleCurrentChange"
+          @size-change="handleSizeChange"
+        />
+      </div>
+    </el-card>
+
+    <el-dialog
+      :visible.sync="dialogVisible"
+      :close-on-click-modal="false"
+      custom-class="restoration-attachment-dialog"
+      title="藏品修复补附件"
+      top="4vh"
+      width="1380px"
+      @closed="resetDialog"
+    >
+      <div v-loading="dialogLoading" class="restoration-attachment-dialog__content">
+        <div v-if="dialogForm.id">
+          <el-form class="restoration-attachment-detail-form" label-width="96px">
+            <div class="restoration-attachment-detail-form__grid">
+              <el-form-item label="单号">
+                <el-input :value="dialogForm.recordNo" disabled />
+              </el-form-item>
+              <el-form-item label="项目名称">
+                <el-input :value="dialogForm.projectName" disabled />
+              </el-form-item>
+              <el-form-item label="申请人">
+                <el-input :value="dialogForm.applicant" disabled />
+              </el-form-item>
+              <el-form-item label="出/入库">
+                <el-input :value="dialogForm.direction" disabled />
+              </el-form-item>
+              <el-form-item label="藏品名称">
+                <el-input :value="dialogForm.collectionName" disabled />
+              </el-form-item>
+              <el-form-item label="藏品编号">
+                <el-input :value="dialogForm.collectionCode" disabled />
+              </el-form-item>
+              <el-form-item label="作者">
+                <el-input :value="dialogForm.author" disabled />
+              </el-form-item>
+              <el-form-item label="形态形制">
+                <el-input :value="dialogForm.form" disabled />
+              </el-form-item>
             </div>
-            <a-textarea v-model="dialogRemark" :rows="4" placeholder="填写附件补录说明" />
-        </a-modal>
-    </div>
+            <el-form-item label="修复原因">
+              <el-input :value="dialogForm.reason" :rows="3" disabled type="textarea" />
+            </el-form-item>
+            <el-form-item label="修复方案">
+              <el-input :value="dialogForm.plan" :rows="3" disabled type="textarea" />
+            </el-form-item>
+            <el-form-item label="备注">
+              <el-input :value="dialogForm.remarks" :rows="2" disabled type="textarea" />
+            </el-form-item>
+          </el-form>
+
+          <div class="restoration-attachment-block">
+            <div class="restoration-attachment-block__header">
+              <div class="restoration-attachment-block__title">修复图片</div>
+              <el-upload :http-request="uploadImageFile" :show-file-list="false">
+                <el-button type="primary" plain icon="el-icon-upload2">上传图片</el-button>
+              </el-upload>
+            </div>
+            <div class="restoration-attachment-block__tip">上传后点击保存，图片才会正式绑定到当前修复申请。</div>
+            <el-table :data="imageAttachmentRows" border class="restoration-attachment-detail-table" empty-text="暂无图片">
+              <el-table-column type="index" label="序号" width="60" align="center" />
+              <el-table-column label="状态" width="100" align="center">
+                <template slot-scope="scope">
+                  <el-tag :type="scope.row.pending ? 'warning' : 'success'" effect="plain">
+                    {{ scope.row.statusLabel }}
+                  </el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column prop="mimeType" label="类型说明" min-width="160" show-overflow-tooltip />
+              <el-table-column prop="fileName" label="文件名称" min-width="260" show-overflow-tooltip />
+              <el-table-column prop="fileSuffix" label="后缀名" width="100" align="center" />
+              <el-table-column prop="fileSize" label="大小" width="100" align="center" />
+              <el-table-column prop="uploadedAt" label="上传时间" width="180" align="center" />
+              <el-table-column label="操作" width="120" align="center">
+                <template slot-scope="scope">
+                  <el-button type="text" size="mini" @click="handleFilePreview(scope.row)">查看</el-button>
+                  <el-button type="text" size="mini" class="danger-action" @click="handleImageDelete(scope.row)">
+                    删除
+                  </el-button>
+                </template>
+              </el-table-column>
+            </el-table>
+          </div>
+
+          <div class="restoration-attachment-block">
+            <div class="restoration-attachment-block__header">
+              <div class="restoration-attachment-block__title">修复附件</div>
+              <el-upload :http-request="uploadAttachmentFile" :show-file-list="false">
+                <el-button type="primary" plain icon="el-icon-upload2">上传附件</el-button>
+              </el-upload>
+            </div>
+            <div class="restoration-attachment-block__tip">支持先上传图片/附件，再统一点击保存绑定。</div>
+            <el-table :data="fileAttachmentRows" border class="restoration-attachment-detail-table" empty-text="暂无附件">
+              <el-table-column type="index" label="序号" width="60" align="center" />
+              <el-table-column label="状态" width="100" align="center">
+                <template slot-scope="scope">
+                  <el-tag :type="scope.row.pending ? 'warning' : 'success'" effect="plain">
+                    {{ scope.row.statusLabel }}
+                  </el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column prop="mimeType" label="类型说明" min-width="160" show-overflow-tooltip />
+              <el-table-column prop="fileName" label="文件名称" min-width="260" show-overflow-tooltip />
+              <el-table-column prop="fileSuffix" label="后缀名" width="100" align="center" />
+              <el-table-column prop="fileSize" label="大小" width="100" align="center" />
+              <el-table-column prop="uploadedAt" label="上传时间" width="180" align="center" />
+              <el-table-column label="操作" width="120" align="center">
+                <template slot-scope="scope">
+                  <el-button type="text" size="mini" @click="handleFilePreview(scope.row)">查看</el-button>
+                  <el-button type="text" size="mini" class="danger-action" @click="handleAttachmentDelete(scope.row)">
+                    删除
+                  </el-button>
+                </template>
+              </el-table-column>
+            </el-table>
+          </div>
+        </div>
+      </div>
+
+      <div slot="footer" class="restoration-attachment-dialog__footer">
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button :loading="saveLoading" type="primary" @click="saveAttachments">保存</el-button>
+      </div>
+    </el-dialog>
+  </div>
 </template>
 
 <script>
-import { attachmentRows } from "@/mock/storageModuleData";
+import {
+  collectionFileBind,
+  collectionFileDelete,
+  collectionFileList,
+  collectionFileListUnbound,
+  collectionFileUpload,
+  restorationApplyDetail,
+  restorationApplyList
+} from "@/api/yewu/sumapi";
+import { createDialogForm, mapRestorationToDialogForm, normalizeRestorationRows } from "./restorationApply";
+import {
+  getCurrentUserFileQuery,
+  includesText,
+  mergeAttachmentRows,
+  normalizeCollectionFileRows,
+  previewCollectionFile
+} from "../../common/attachmentSupplement";
 
-const STATUS_OPTIONS = ["新增", "待审批", "审批中", "已完成", "已归档"];
+const RESTORATION_IMAGE_ATTACHMENT_BIZ_TYPE = "cpxfjb";
+const RESTORATION_ATTACHMENT_BIZ_TYPE = "cpxffj";
+const APPROVED_STATUS_LIST = ["已完成", "已归档"];
 
 export default {
-    name: "StorageRestorationAttachments",
-    data() {
-        return {
-            rows: attachmentRows.map((item) => ({ ...item })),
-            filters: { status: undefined, number: "", direction: undefined },
-            selectedRowKeys: [],
-            dialogVisible: false,
-            dialogMode: "view",
-            dialogRecord: null,
-            dialogRemark: "",
-            filterFields: [
-                { key: "direction", label: "出/入库", type: "select", placeholder: "请选择出/入库", options: ["出库", "入库"] },
-                { key: "status", label: "审批状态", type: "select", placeholder: "请选择审批状态", options: STATUS_OPTIONS },
-                { key: "number", label: "单号", type: "input", placeholder: "输入关键字" }
-            ],
-            columns: [
-                { title: "序", key: "index", width: 60, scopedSlots: { customRender: "indexCell" } },
-                { title: "单号", dataIndex: "number", width: 180 },
-                { title: "申请人", dataIndex: "applicant", width: 120 },
-                { title: "状态", dataIndex: "status", width: 110, scopedSlots: { customRender: "statusCell" } },
-                { title: "已补附件数", dataIndex: "files", width: 120 },
-                { title: "最近更新", dataIndex: "updatedAt", width: 140 }
-            ]
-        };
+  name: "StorageRestorationAttachments",
+  data() {
+    return {
+      loading: false,
+      dialogLoading: false,
+      saveLoading: false,
+      filters: {
+        number: "",
+        direction: "",
+        applicant: ""
+      },
+      rows: [],
+      currentPage: 1,
+      pageSize: 20,
+      pageSizes: [20, 50, 100],
+      dialogVisible: false,
+      dialogForm: createDialogForm("出库"),
+      savedImageFiles: [],
+      pendingImageFiles: [],
+      savedAttachmentFiles: [],
+      pendingAttachmentFiles: []
+    };
+  },
+  computed: {
+    filteredRows() {
+      return this.rows.filter((row) => {
+        return (
+          APPROVED_STATUS_LIST.includes(row.status) &&
+          includesText(row.number, this.filters.number) &&
+          includesText(row.applicant, this.filters.applicant) &&
+          (!this.filters.direction || row.direction === this.filters.direction)
+        );
+      });
     },
-    computed: {
-        filteredRows() {
-            return this.rows.filter((row) => (!this.filters.status || row.status === this.filters.status) && (!this.filters.number || String(row.number || "").includes(this.filters.number)));
-        },
-        rowSelection() {
-            return { selectedRowKeys: this.selectedRowKeys, onChange: (keys) => { this.selectedRowKeys = keys; } };
-        },
-        pagination() {
-            return { pageSize: 10, showSizeChanger: true, showQuickJumper: true, showTotal: (total) => `共${total}条`, pageSizeOptions: ["10", "20", "30", "50"] };
-        },
-        dialogTitle() {
-            return this.dialogMode === "upload" ? "上传附件 - 藏品修复申请补附件" : "查看 - 藏品修复申请补附件";
-        },
-        summaryItems() {
-            const record = this.dialogRecord || {};
-            return [
-                { label: "页面名称", value: "藏品修复申请补附件" },
-                { label: "单号", value: record.number || "-" },
-                { label: "申请人", value: record.applicant || "-" },
-                { label: "状态", value: record.status || "-" },
-                { label: "已补附件数", value: record.files || 0 },
-                { label: "最近更新", value: record.updatedAt || "-" }
-            ];
-        }
+    pagedRows() {
+      const start = (this.currentPage - 1) * this.pageSize;
+      return this.filteredRows.slice(start, start + this.pageSize);
     },
-    methods: {
-        recordKey(record) { return record.key || record.number; },
-        resetFilters() { this.filters = { status: undefined, number: "", direction: undefined }; },
-        notifySearch() { this.$message.success("已按当前条件检索藏品修复附件"); },
-        statusClassName(text) {
-            if ((text || "").includes("完成") || (text || "").includes("归档") || (text || "").includes("已补")) return "status-pill--success";
-            if ((text || "").includes("审批") || (text || "").includes("新增") || (text || "").includes("待补")) return "status-pill--processing";
-            return "status-pill--default";
-        },
-        openDialog(mode) {
-            const record = this.rows.find((row) => this.selectedRowKeys.includes(this.recordKey(row))) || this.filteredRows[0] || null;
-            if (!record) return this.$message.warning("请先勾选一条记录");
-            this.dialogMode = mode;
-            this.dialogRecord = record;
-            this.dialogRemark = "";
-            this.dialogVisible = true;
-        },
-        closeDialog() { this.dialogVisible = false; },
-        confirmDialog() {
-            if (this.dialogMode === "upload" && this.dialogRecord) {
-                this.rows = this.rows.map((item) => this.recordKey(item) === this.recordKey(this.dialogRecord) ? { ...item, files: Number(item.files || 0) + 1, updatedAt: new Date().toISOString().slice(0, 10) } : item);
-            }
-            this.$message.success(`${this.dialogTitle}已处理`);
-            this.dialogVisible = false;
-        }
+    imageAttachmentRows() {
+      return mergeAttachmentRows(this.savedImageFiles, this.pendingImageFiles);
+    },
+    fileAttachmentRows() {
+      return mergeAttachmentRows(this.savedAttachmentFiles, this.pendingAttachmentFiles);
     }
+  },
+  created() {
+    this.loadRows();
+  },
+  methods: {
+    directionTagType(direction) {
+      return direction === "入库" ? "success" : "primary";
+    },
+    statusTagType(status) {
+      return {
+        已完成: "success",
+        已归档: "success"
+      }[status] || "info";
+    },
+    syncCurrentPage() {
+      const total = this.filteredRows.length;
+      const maxPage = Math.max(1, Math.ceil(total / this.pageSize));
+      if (this.currentPage > maxPage) {
+        this.currentPage = maxPage;
+      }
+    },
+    async loadRows() {
+      this.loading = true;
+      try {
+        const response = await restorationApplyList({
+          pageNum: 1,
+          pageSize: 9999
+        });
+        this.rows = normalizeRestorationRows((response && response.rows) || []);
+        this.syncCurrentPage();
+      } catch (error) {
+        this.rows = [];
+        this.$message.error("修复申请列表加载失败");
+      } finally {
+        this.loading = false;
+      }
+    },
+    handleSearch() {
+      this.currentPage = 1;
+      this.syncCurrentPage();
+    },
+    handleCurrentChange(page) {
+      this.currentPage = page;
+    },
+    handleSizeChange(size) {
+      this.pageSize = size;
+      this.currentPage = 1;
+      this.syncCurrentPage();
+    },
+    async openDialog(row) {
+      if (!row || !row.id) {
+        this.$message.warning("修复申请不存在");
+        return;
+      }
+      this.dialogVisible = true;
+      this.dialogLoading = true;
+      try {
+        const response = await restorationApplyDetail({ id: row.id });
+        const data = normalizeRestorationRows([(response && response.data) || {}])[0] || {};
+        this.dialogForm = mapRestorationToDialogForm(data);
+        await Promise.all([
+          this.loadSavedImageFiles(),
+          this.loadPendingImageFiles(),
+          this.loadSavedAttachmentFiles(),
+          this.loadPendingAttachmentFiles()
+        ]);
+      } catch (error) {
+        this.$message.error("修复申请详情加载失败");
+        this.dialogVisible = false;
+      } finally {
+        this.dialogLoading = false;
+      }
+    },
+    resetDialog() {
+      this.dialogForm = createDialogForm("出库");
+      this.savedImageFiles = [];
+      this.pendingImageFiles = [];
+      this.savedAttachmentFiles = [];
+      this.pendingAttachmentFiles = [];
+      this.saveLoading = false;
+      this.dialogLoading = false;
+    },
+    async loadSavedImageFiles() {
+      if (!this.dialogForm.id) {
+        this.savedImageFiles = [];
+        return;
+      }
+      const response = await collectionFileList({
+        bizType: RESTORATION_IMAGE_ATTACHMENT_BIZ_TYPE,
+        bizId: String(this.dialogForm.id)
+      });
+      this.savedImageFiles = normalizeCollectionFileRows((response && response.data) || [], {
+        pending: false,
+        statusLabel: "已保存"
+      });
+    },
+    async loadPendingImageFiles() {
+      const query = getCurrentUserFileQuery();
+      if (!query.createPeopleId && !query.createPeopleName) {
+        this.pendingImageFiles = [];
+        return;
+      }
+      const response = await collectionFileListUnbound({
+        bizType: RESTORATION_IMAGE_ATTACHMENT_BIZ_TYPE,
+        ...query
+      });
+      this.pendingImageFiles = normalizeCollectionFileRows((response && response.data) || [], {
+        pending: true,
+        statusLabel: "待保存"
+      });
+    },
+    async loadSavedAttachmentFiles() {
+      if (!this.dialogForm.id) {
+        this.savedAttachmentFiles = [];
+        return;
+      }
+      const response = await collectionFileList({
+        bizType: RESTORATION_ATTACHMENT_BIZ_TYPE,
+        bizId: String(this.dialogForm.id)
+      });
+      this.savedAttachmentFiles = normalizeCollectionFileRows((response && response.data) || [], {
+        pending: false,
+        statusLabel: "已保存"
+      });
+    },
+    async loadPendingAttachmentFiles() {
+      const query = getCurrentUserFileQuery();
+      if (!query.createPeopleId && !query.createPeopleName) {
+        this.pendingAttachmentFiles = [];
+        return;
+      }
+      const response = await collectionFileListUnbound({
+        bizType: RESTORATION_ATTACHMENT_BIZ_TYPE,
+        ...query
+      });
+      this.pendingAttachmentFiles = normalizeCollectionFileRows((response && response.data) || [], {
+        pending: true,
+        statusLabel: "待保存"
+      });
+    },
+    async uploadImageFile(option) {
+      await this.uploadByBizType(option, RESTORATION_IMAGE_ATTACHMENT_BIZ_TYPE, this.loadPendingImageFiles);
+    },
+    async uploadAttachmentFile(option) {
+      await this.uploadByBizType(option, RESTORATION_ATTACHMENT_BIZ_TYPE, this.loadPendingAttachmentFiles);
+    },
+    async uploadByBizType(option, bizType, reloadMethod) {
+      const formData = new FormData();
+      formData.append("file", option.file);
+      formData.append("bizType", bizType);
+      try {
+        const response = await collectionFileUpload(formData);
+        if (!response || response.code !== 200) {
+          throw new Error((response && response.msg) || "附件上传失败");
+        }
+        this.$message.success(response.msg || "附件上传成功");
+        await reloadMethod.call(this);
+        option.onSuccess(response);
+      } catch (error) {
+        this.$message.error(error.message || "附件上传失败");
+        option.onError(error);
+      }
+    },
+    async handleFilePreview(row) {
+      await previewCollectionFile(this, row);
+    },
+    async handleImageDelete(row) {
+      await this.deleteAttachmentRow(row, row.pending ? this.loadPendingImageFiles : this.loadSavedImageFiles);
+    },
+    async handleAttachmentDelete(row) {
+      await this.deleteAttachmentRow(row, row.pending ? this.loadPendingAttachmentFiles : this.loadSavedAttachmentFiles);
+    },
+    async deleteAttachmentRow(row, reloadMethod) {
+      if (!row || !row.id) {
+        this.$message.warning("附件不存在");
+        return;
+      }
+      try {
+        await this.$confirm("确定删除当前附件吗？", "提示", {
+          confirmButtonText: "确定",
+          cancelButtonText: "取消",
+          type: "warning"
+        });
+        await collectionFileDelete({ fileIds: [row.id] });
+        this.$message.success("附件删除成功");
+        await reloadMethod.call(this);
+      } catch (error) {
+        if (error !== "cancel" && error !== "close") {
+          this.$message.error("附件删除失败");
+        }
+      }
+    },
+    async saveAttachments() {
+      if (!this.dialogForm.id) {
+        return;
+      }
+      const imageFileIds = this.pendingImageFiles.map((item) => item.id).filter(Boolean);
+      const attachmentFileIds = this.pendingAttachmentFiles.map((item) => item.id).filter(Boolean);
+      if (!imageFileIds.length && !attachmentFileIds.length) {
+        this.$message.info("当前没有待保存的附件");
+        return;
+      }
+
+      this.saveLoading = true;
+      try {
+        const requests = [];
+        if (imageFileIds.length) {
+          requests.push(
+            collectionFileBind({
+              bizType: RESTORATION_IMAGE_ATTACHMENT_BIZ_TYPE,
+              bizId: String(this.dialogForm.id),
+              fileIds: imageFileIds
+            })
+          );
+        }
+        if (attachmentFileIds.length) {
+          requests.push(
+            collectionFileBind({
+              bizType: RESTORATION_ATTACHMENT_BIZ_TYPE,
+              bizId: String(this.dialogForm.id),
+              fileIds: attachmentFileIds
+            })
+          );
+        }
+        await Promise.all(requests);
+        await Promise.all([
+          this.loadSavedImageFiles(),
+          this.loadPendingImageFiles(),
+          this.loadSavedAttachmentFiles(),
+          this.loadPendingAttachmentFiles(),
+          this.loadRows()
+        ]);
+        this.$message.success("附件保存成功");
+      } catch (error) {
+        this.$message.error("附件保存失败");
+      } finally {
+        this.saveLoading = false;
+      }
+    }
+  }
 };
 </script>
 
 <style scoped>
-.storage-panel {
-    border-radius: 11px;
-    box-shadow: 0 18px 45px rgba(31, 58, 104, 0.08);
+.restoration-attachment-page {
+  min-height: calc(100vh - 84px);
+  padding: 15px;
+  background: #eef4fb;
+  box-sizing: border-box;
 }
 
-.storage-panel--table {
-    min-height: calc(100vh - 320px);
+.restoration-attachment-filter-card,
+.restoration-attachment-table-card {
+  border: 1px solid #d9e1ec;
+  border-radius: 10px;
+  background: #ffffff;
 }
 
-.storage-filter-bar,
-.storage-toolbar {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 18px;
+.restoration-attachment-filter-card {
+  margin-bottom: 16px;
 }
 
-.storage-filter-grid {
-    flex: 1;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 16px 22px;
+.restoration-attachment-filter-card /deep/ .el-card__body,
+.restoration-attachment-table-card /deep/ .el-card__body {
+  padding: 18px 20px;
 }
 
-.storage-filter-item {
-    display: grid;
-    grid-template-columns: 86px minmax(0, 1fr);
-    align-items: center;
-    gap: 10px;
+.restoration-attachment-filter-form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 0;
 }
 
-.storage-filter-item__label {
-    color: #15365d;
-    font-size: 14px;
-    font-weight: 700;
-    text-align: right;
+.restoration-attachment-filter-form /deep/ .el-form-item {
+  margin-bottom: 0;
+  margin-right: 14px;
 }
 
-.storage-toolbar {
-    margin-bottom: 14px;
-    align-items: center;
+.restoration-attachment-filter-form /deep/ .el-form-item__label {
+  padding-right: 10px;
+  color: #17365d;
+  font-weight: 600;
 }
 
-.storage-toolbar__title {
-    color: #17365d;
-    font-size: 18px;
-    font-weight: 700;
+.restoration-attachment-filter-form /deep/ .el-input,
+.restoration-attachment-filter-form /deep/ .el-select {
+  width: 210px;
 }
 
-.storage-toolbar__desc {
-    margin-top: 4px;
-    color: var(--text-secondary);
-    font-size: 13px;
-    line-height: 1.7;
+.restoration-attachment-table-card__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
 }
 
-.storage-filter-actions {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    white-space: nowrap;
+.restoration-attachment-table-card__summary {
+  flex: 1;
+  min-width: 260px;
+  color: #667085;
+  line-height: 1.6;
 }
 
-.status-pill {
-    display: inline-flex;
-    align-items: center;
-    padding: 3px 10px;
-    border-radius: 999px;
-    font-size: 12px;
-    font-weight: 700;
+.restoration-attachment-table-wrap {
+  overflow-x: auto;
 }
 
-.status-pill--success {
-    color: #237804;
-    background: #f6ffed;
+.restoration-attachment-table /deep/ th,
+.restoration-attachment-detail-table /deep/ th {
+  background: #f7faff;
+  color: #17365d;
 }
 
-.status-pill--processing {
-    color: #0958d9;
-    background: #e6f4ff;
+.restoration-attachment-table /deep/ td,
+.restoration-attachment-table /deep/ th,
+.restoration-attachment-detail-table /deep/ td,
+.restoration-attachment-detail-table /deep/ th {
+  padding: 10px 0;
 }
 
-.status-pill--default {
-    color: #5c6b7a;
-    background: #f2f4f8;
+.restoration-attachment-pagination {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
 }
 
-.storage-summary {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px;
+.restoration-attachment-pagination /deep/ .el-pagination {
+  padding: 0;
 }
 
-.storage-summary__item {
-    border: 1px solid rgba(226, 234, 244, 0.9);
-    border-radius: 10px;
-    padding: 12px;
-    background: #f9fbff;
+.restoration-attachment-page /deep/ .restoration-attachment-dialog {
+  border-radius: 8px;
+  overflow: hidden;
 }
 
-.storage-summary__label {
-    color: var(--text-secondary);
-    font-size: 12px;
+.restoration-attachment-page /deep/ .restoration-attachment-dialog .el-dialog__header {
+  padding: 16px 20px;
+  border-bottom: 1px solid #d9e1ec;
 }
 
-.storage-summary__value {
-    margin-top: 6px;
-    color: #17365d;
-    font-size: 14px;
-    font-weight: 700;
+.restoration-attachment-page /deep/ .restoration-attachment-dialog .el-dialog__title {
+  color: #17365d;
+  font-size: 18px;
+  font-weight: 600;
 }
 
-@media (max-width: 1500px) {
-
-    .storage-filter-grid,
-    .storage-summary {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
+.restoration-attachment-page /deep/ .restoration-attachment-dialog .el-dialog__body {
+  padding: 20px 20px 12px;
 }
 
-@media (max-width: 1200px) {
+.restoration-attachment-page /deep/ .restoration-attachment-dialog .el-dialog__footer {
+  padding: 12px 20px 18px;
+  border-top: 1px solid #d9e1ec;
+  background: #ffffff;
+}
 
-    .storage-filter-bar,
-    .storage-toolbar {
-        flex-direction: column;
-        align-items: stretch;
-    }
+.restoration-attachment-detail-form /deep/ .el-form-item__label {
+  color: #17365d;
+  font-weight: 600;
+}
 
-    .storage-filter-grid,
-    .storage-summary {
-        grid-template-columns: 1fr;
-    }
+.restoration-attachment-detail-form__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0 18px;
+}
+
+.restoration-attachment-block {
+  margin-top: 18px;
+}
+
+.restoration-attachment-block__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.restoration-attachment-block__title {
+  color: #17365d;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.restoration-attachment-block__tip {
+  margin-bottom: 10px;
+  color: #8a94a6;
+  font-size: 13px;
+}
+
+.danger-action {
+  color: #f56c6c;
+}
+
+@media (max-width: 1440px) {
+  .restoration-attachment-detail-form__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 </style>

@@ -92,8 +92,7 @@
           <el-table-column label="操作" width="180" align="center">
             <template slot-scope="scope">
               <div class="person-access-attachment-table-actions">
-                <el-button size="mini" type="primary" @click="handleView(scope.row)">查看</el-button>
-                <el-button size="mini" plain type="primary" @click="openDialog(scope.row)">补附件</el-button>
+                <el-button size="mini" type="primary" @click="openDialog(scope.row)">补附件</el-button>
               </div>
             </template>
           </el-table-column>
@@ -166,14 +165,14 @@
           <div class="person-access-attachment-panel__header">
             <div class="person-access-attachment-panel__title">附件材料</div>
             <el-upload
-              action="#"
-              :before-upload="handleBeforeUpload"
+              :http-request="uploadAttachmentFile"
               :show-file-list="false"
               class="person-access-attachment-upload"
             >
               <el-button type="primary" plain icon="el-icon-upload2">上传附件</el-button>
             </el-upload>
           </div>
+          <div class="person-access-attachment-panel__tip">上传后点击保存，附件才会正式写入当前单据。</div>
 
           <el-table
             :data="modalAttachments"
@@ -181,13 +180,21 @@
             class="person-access-attachment-file-table"
             empty-text="暂无附件"
           >
-            <el-table-column prop="name" label="文件名称" min-width="260" show-overflow-tooltip />
-            <el-table-column prop="type" label="附件类型" width="140" align="center" />
+            <el-table-column label="状态" width="100" align="center">
+              <template slot-scope="scope">
+                <el-tag :type="scope.row.pending ? 'warning' : 'success'" effect="plain">
+                  {{ scope.row.statusLabel }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column prop="name" label="文件名称" min-width="240" show-overflow-tooltip />
+            <el-table-column prop="type" label="附件类型" width="160" align="center" show-overflow-tooltip />
             <el-table-column prop="size" label="大小" width="120" align="center" />
             <el-table-column prop="uploadedAt" label="上传时间" width="180" align="center" />
-            <el-table-column label="操作" width="90" align="center">
+            <el-table-column label="操作" width="120" align="center">
               <template slot-scope="scope">
-                <el-button type="text" class="attachment-delete-button" @click="removeAttachment(scope.row.uid)">
+                <el-button type="text" size="mini" @click="handleAttachmentPreview(scope.row)">查看</el-button>
+                <el-button type="text" size="mini" class="attachment-delete-button" @click="removeAttachment(scope.row)">
                   删除
                 </el-button>
               </template>
@@ -198,7 +205,7 @@
 
       <div slot="footer" class="person-access-attachment-dialog__footer">
         <el-button @click="closeDialog">取消</el-button>
-        <el-button type="primary" @click="saveAttachments">保存</el-button>
+        <el-button :loading="saveLoading" type="primary" @click="saveAttachments">保存</el-button>
       </div>
     </el-dialog>
   </div>
@@ -206,9 +213,35 @@
 
 <script>
 import {
+  collectionFileDelete,
+  collectionFileListUnbound,
+  collectionFileUpload,
   personAccessList,
   personAccessSaveAttachments
 } from "@/api/yewu/sumapi";
+import {
+  getCurrentUserFileQuery,
+  includesText,
+  normalizeCollectionFileRows,
+  previewCollectionFile
+} from "../common/attachmentSupplement";
+
+const PERSON_ACCESS_ATTACHMENT_BIZ_TYPE = "rycrkfj";
+
+function normalizeSavedAttachmentRows(rows) {
+  return (rows || []).map((item) => ({
+    id: item.id || null,
+    uid: item.uid || "",
+    sourceFileId: null,
+    name: item.name || "",
+    type: item.type || "",
+    size: item.size || "",
+    url: item.url || "",
+    uploadedAt: item.uploadedAt || "",
+    pending: false,
+    statusLabel: "已保存"
+  }));
+}
 
 export default {
   name: "PersonAccessAttachments",
@@ -226,7 +259,9 @@ export default {
       pageSizes: [20, 50, 100],
       dialogVisible: false,
       activeRecord: null,
-      modalAttachments: []
+      savedAttachments: [],
+      pendingAttachments: [],
+      saveLoading: false
     };
   },
   computed: {
@@ -236,16 +271,19 @@ export default {
     filteredRows() {
       return this.rows.filter((item) => {
         return (
-          this.includes(item.recordNo, this.filters.recordNo) &&
-          this.includes(item.personName, this.filters.personName) &&
-          this.includes(item.reason, this.filters.reason) &&
-          this.equals(item.attachmentStatus, this.filters.attachmentStatus)
+          includesText(item.recordNo, this.filters.recordNo) &&
+          includesText(item.personName, this.filters.personName) &&
+          includesText(item.reason, this.filters.reason) &&
+          (!this.filters.attachmentStatus || item.attachmentStatus === this.filters.attachmentStatus)
         );
       });
     },
     pagedRows() {
       const start = (this.currentPage - 1) * this.pageSize;
       return this.filteredRows.slice(start, start + this.pageSize);
+    },
+    modalAttachments() {
+      return [...this.pendingAttachments, ...this.savedAttachments];
     }
   },
   created() {
@@ -257,23 +295,12 @@ export default {
         const response = await personAccessList({
           approvalStatus: "已通过"
         });
-        if (response && response.rows) {
-          this.rows = response.rows;
-        } else {
-          this.rows = [];
-        }
+        this.rows = (response && response.rows) || [];
         this.syncCurrentPage();
       } catch (error) {
-        console.error("加载数据失败:", error);
         this.$message.error("加载数据失败");
         this.rows = [];
       }
-    },
-    includes(source, keyword) {
-      return !keyword || String(source || "").toLowerCase().includes(String(keyword).toLowerCase());
-    },
-    equals(source, target) {
-      return !target || source === target;
     },
     attachmentTagType(record) {
       return record && record.attachments && record.attachments.length ? "success" : "warning";
@@ -304,56 +331,145 @@ export default {
       }
 
       if (this.filteredRows.length > 1) {
-        this.$message.info("请直接点击表格中的“查看”或“补附件”进行操作");
+        this.$message.info("请直接点击表格中的“补附件”进行操作");
         return;
       }
 
       this.openDialog(this.filteredRows[0]);
     },
-    handleView(record) {
-      this.openDialog(record);
-    },
-    openDialog(record) {
+    async openDialog(record) {
       if (!record) {
         return;
       }
 
       this.activeRecord = { ...record };
-      this.modalAttachments = (record.attachments || []).map((item) => ({ ...item }));
+      this.savedAttachments = normalizeSavedAttachmentRows(record.attachments || []);
       this.dialogVisible = true;
+      await this.loadPendingAttachments();
     },
     closeDialog() {
       this.dialogVisible = false;
     },
     resetDialog() {
       this.activeRecord = null;
-      this.modalAttachments = [];
+      this.savedAttachments = [];
+      this.pendingAttachments = [];
+      this.saveLoading = false;
     },
-    handleBeforeUpload(file) {
-      this.modalAttachments = [
-        ...this.modalAttachments,
-        {
-          uid: `${Date.now()}-${file.name}`,
-          name: file.name,
-          type: "补充附件",
-          size: `${Math.max(1, Math.round(file.size / 1024))} KB`,
-          uploadedAt: new Date().toLocaleString("zh-CN", { hour12: false })
+    async loadPendingAttachments() {
+      const query = getCurrentUserFileQuery();
+      if (!query.createPeopleId && !query.createPeopleName) {
+        this.pendingAttachments = [];
+        return;
+      }
+      try {
+        const response = await collectionFileListUnbound({
+          bizType: PERSON_ACCESS_ATTACHMENT_BIZ_TYPE,
+          ...query
+        });
+        this.pendingAttachments = normalizeCollectionFileRows((response && response.data) || [], {
+          pending: true,
+          statusLabel: "待保存"
+        }).map((item) => ({
+          ...item,
+          name: item.fileName,
+          type: item.mimeType,
+          size: item.fileSize,
+          url: item.fileUrl
+        }));
+      } catch (error) {
+        this.pendingAttachments = [];
+      }
+    },
+    async uploadAttachmentFile(option) {
+      const formData = new FormData();
+      formData.append("file", option.file);
+      formData.append("bizType", PERSON_ACCESS_ATTACHMENT_BIZ_TYPE);
+      try {
+        const response = await collectionFileUpload(formData);
+        if (!response || response.code !== 200) {
+          throw new Error((response && response.msg) || "附件上传失败");
         }
-      ];
-      return false;
+        this.$message.success(response.msg || "附件上传成功");
+        await this.loadPendingAttachments();
+        option.onSuccess(response);
+      } catch (error) {
+        this.$message.error(error.message || "附件上传失败");
+        option.onError(error);
+      }
     },
-    removeAttachment(uid) {
-      this.modalAttachments = this.modalAttachments.filter((item) => item.uid !== uid);
+    async handleAttachmentPreview(row) {
+      if (!row) {
+        return;
+      }
+      if (!row.pending && row.url) {
+        window.open(row.url, "_blank");
+        return;
+      }
+      await previewCollectionFile(this, {
+        id: row.sourceFileId || row.id,
+        fileUrl: row.url,
+        fileSuffix: row.fileSuffix
+      });
+    },
+    async removeAttachment(row) {
+      if (!row) {
+        return;
+      }
+
+      if (!row.pending) {
+        this.savedAttachments = this.savedAttachments.filter((item) => item.id !== row.id);
+        return;
+      }
+
+      try {
+        await this.$confirm("确定删除当前待保存附件吗？", "提示", {
+          confirmButtonText: "确定",
+          cancelButtonText: "取消",
+          type: "warning"
+        });
+        await collectionFileDelete({ fileIds: [row.sourceFileId || row.id] });
+        this.$message.success("附件删除成功");
+        await this.loadPendingAttachments();
+      } catch (error) {
+        if (error !== "cancel" && error !== "close") {
+          this.$message.error("附件删除失败");
+        }
+      }
     },
     async saveAttachments() {
       if (!this.activeRecord) {
         return;
       }
 
+      const attachments = [
+        ...this.savedAttachments.map((item) => ({
+          id: item.id,
+          recordNo: this.activeRecord.recordNo,
+          uid: item.uid || (item.id ? String(item.id) : ""),
+          name: item.name,
+          type: item.type,
+          size: item.size,
+          url: item.url,
+          uploadedAt: item.uploadedAt
+        })),
+        ...this.pendingAttachments.map((item) => ({
+          sourceFileId: item.sourceFileId || item.id,
+          recordNo: this.activeRecord.recordNo,
+          uid: item.sourceFileId || item.id ? String(item.sourceFileId || item.id) : "",
+          name: item.name,
+          type: item.type,
+          size: item.size,
+          url: item.url,
+          uploadedAt: item.uploadedAt
+        }))
+      ];
+
+      this.saveLoading = true;
       try {
         await personAccessSaveAttachments({
           recordNo: this.activeRecord.recordNo,
-          attachments: this.modalAttachments
+          attachments
         });
 
         this.currentPage = 1;
@@ -361,8 +477,9 @@ export default {
         this.closeDialog();
         this.$message.success("附件信息已更新");
       } catch (error) {
-        console.error("保存附件失败:", error);
         this.$message.error("保存附件失败");
+      } finally {
+        this.saveLoading = false;
       }
     }
   }
@@ -519,11 +636,7 @@ export default {
 }
 
 .person-access-attachment-panel {
-  margin-top: 12px;
-  border: 1px solid #d9e1ec;
-  border-radius: 8px;
-  padding: 16px;
-  background: #fbfdff;
+  margin-top: 4px;
 }
 
 .person-access-attachment-panel__header {
@@ -531,94 +644,22 @@ export default {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
 .person-access-attachment-panel__title {
   color: #17365d;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
+}
+
+.person-access-attachment-panel__tip {
+  margin-bottom: 10px;
+  color: #8a94a6;
+  font-size: 13px;
 }
 
 .attachment-delete-button {
   color: #f56c6c;
-}
-
-.person-access-attachment-dialog__footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-}
-
-@media (max-width: 1200px) {
-  .person-access-attachment-table-card__toolbar {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .person-access-attachment-filter-form {
-    display: block;
-  }
-
-  .person-access-attachment-form__opinions {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 768px) {
-  .person-access-attachment-page {
-    padding: 12px;
-  }
-
-  .person-access-attachment-filter-card /deep/ .el-card__body,
-  .person-access-attachment-table-card /deep/ .el-card__body {
-    padding: 14px;
-  }
-
-  .person-access-attachment-filter-form {
-    display: block;
-    width: 100%;
-  }
-
-  .person-access-attachment-filter-form /deep/ .el-form-item {
-    display: block;
-    width: 100%;
-    margin: 0 0 12px;
-  }
-
-  .person-access-attachment-filter-form /deep/ .el-form-item__content,
-  .person-access-attachment-filter-form /deep/ .el-input,
-  .person-access-attachment-filter-form /deep/ .el-select {
-    width: 100%;
-  }
-
-  .person-access-attachment-table-actions {
-    flex-direction: column;
-  }
-
-  .person-access-attachment-table-card__summary {
-    min-width: 100%;
-  }
-
-  .person-access-attachment-form__grid,
-  .person-access-attachment-form__opinions {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-  }
-
-  .person-access-attachment-panel__header {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .person-access-attachment-upload /deep/ .el-upload,
-  .person-access-attachment-upload .el-button {
-    width: 100%;
-  }
-
-  .person-access-attachment-page /deep/ .person-access-attachment-dialog {
-    width: calc(100vw - 24px) !important;
-    margin-top: 8vh !important;
-  }
 }
 </style>

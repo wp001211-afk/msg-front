@@ -270,6 +270,15 @@ export function collectionFileList(data) {
     })
 }
 
+// 未绑定附件列表
+export function collectionFileListUnbound(data) {
+    return request({
+        url: '/collection/file/listUnbound',
+        method: 'post',
+        data: data
+    })
+}
+
 // 上传附件
 export function collectionFileUpload(data) {
     return request({
@@ -278,6 +287,15 @@ export function collectionFileUpload(data) {
         headers: {
             'Content-Type': 'multipart/form-data'
         },
+        data: data
+    })
+}
+
+// 绑定附件
+export function collectionFileBind(data) {
+    return request({
+        url: '/collection/file/bind',
+        method: 'post',
         data: data
     })
 }
