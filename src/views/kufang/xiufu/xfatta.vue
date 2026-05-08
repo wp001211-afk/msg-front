@@ -146,16 +146,9 @@
                 <el-button type="primary" plain icon="el-icon-upload2">上传图片</el-button>
               </el-upload>
             </div>
-            <div class="restoration-attachment-block__tip">上传后点击保存，图片才会正式绑定到当前修复申请。</div>
+            <div class="restoration-attachment-block__tip">上传后点击保存，图片会绑定到当前修复申请。</div>
             <el-table :data="imageAttachmentRows" border class="restoration-attachment-detail-table" empty-text="暂无图片">
               <el-table-column type="index" label="序号" width="60" align="center" />
-              <el-table-column label="状态" width="100" align="center">
-                <template slot-scope="scope">
-                  <el-tag :type="scope.row.pending ? 'warning' : 'success'" effect="plain">
-                    {{ scope.row.statusLabel }}
-                  </el-tag>
-                </template>
-              </el-table-column>
               <el-table-column prop="mimeType" label="类型说明" min-width="160" show-overflow-tooltip />
               <el-table-column prop="fileName" label="文件名称" min-width="260" show-overflow-tooltip />
               <el-table-column prop="fileSuffix" label="后缀名" width="100" align="center" />
@@ -179,16 +172,9 @@
                 <el-button type="primary" plain icon="el-icon-upload2">上传附件</el-button>
               </el-upload>
             </div>
-            <div class="restoration-attachment-block__tip">支持先上传图片/附件，再统一点击保存绑定。</div>
+            <div class="restoration-attachment-block__tip">支持先上传图片/附件，再点击保存绑定。</div>
             <el-table :data="fileAttachmentRows" border class="restoration-attachment-detail-table" empty-text="暂无附件">
               <el-table-column type="index" label="序号" width="60" align="center" />
-              <el-table-column label="状态" width="100" align="center">
-                <template slot-scope="scope">
-                  <el-tag :type="scope.row.pending ? 'warning' : 'success'" effect="plain">
-                    {{ scope.row.statusLabel }}
-                  </el-tag>
-                </template>
-              </el-table-column>
               <el-table-column prop="mimeType" label="类型说明" min-width="160" show-overflow-tooltip />
               <el-table-column prop="fileName" label="文件名称" min-width="260" show-overflow-tooltip />
               <el-table-column prop="fileSuffix" label="后缀名" width="100" align="center" />

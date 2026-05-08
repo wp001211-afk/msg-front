@@ -172,7 +172,7 @@
               <el-button type="primary" plain icon="el-icon-upload2">上传附件</el-button>
             </el-upload>
           </div>
-          <div class="person-access-attachment-panel__tip">上传后点击保存，附件才会正式写入当前单据。</div>
+          <div class="person-access-attachment-panel__tip">上传后点击保存，附件会写入当前单据。</div>
 
           <el-table
             :data="modalAttachments"
@@ -180,13 +180,6 @@
             class="person-access-attachment-file-table"
             empty-text="暂无附件"
           >
-            <el-table-column label="状态" width="100" align="center">
-              <template slot-scope="scope">
-                <el-tag :type="scope.row.pending ? 'warning' : 'success'" effect="plain">
-                  {{ scope.row.statusLabel }}
-                </el-tag>
-              </template>
-            </el-table-column>
             <el-table-column prop="name" label="文件名称" min-width="240" show-overflow-tooltip />
             <el-table-column prop="type" label="附件类型" width="160" align="center" show-overflow-tooltip />
             <el-table-column prop="size" label="大小" width="120" align="center" />
