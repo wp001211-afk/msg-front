@@ -325,7 +325,7 @@ export default {
     filteredRows() {
       return this.rows.filter((item) => {
         return (
-          this.includes(item.recordNo, this.filters.recordNo) &&
+          this.includesAny([item.recordNo, item.personName, item.reason], this.filters.recordNo) &&
           this.includes(item.personName, this.filters.personName) &&
           this.includes(item.reason, this.filters.reason) &&
           this.equals(item.status, this.filters.status)
@@ -384,6 +384,9 @@ export default {
     },
     includes(source, keyword) {
       return !keyword || String(source || "").toLowerCase().includes(String(keyword).toLowerCase());
+    },
+    includesAny(sources, keyword) {
+      return !keyword || (sources || []).some((item) => this.includes(item, keyword));
     },
     equals(source, target) {
       return !target || source === target;

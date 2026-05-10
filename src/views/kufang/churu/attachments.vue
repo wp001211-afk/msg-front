@@ -232,6 +232,7 @@ import {
 } from "./storageMovement";
 import {
   getCurrentUserFileQuery,
+  includesAnyText,
   includesText,
   mergeAttachmentRows,
   normalizeCollectionFileRows,
@@ -273,7 +274,7 @@ export default {
       return this.rows.filter((row) => {
         return (
           APPROVED_STATUS_LIST.includes(row.status) &&
-          includesText(row.number, this.filters.number) &&
+          includesAnyText([row.number, row.transferOrg, row.receiveOrg, row.reason], this.filters.number) &&
           includesText(row.receiveOrg, this.filters.receiveOrg) &&
           (!this.filters.type || row.type === this.filters.type)
         );

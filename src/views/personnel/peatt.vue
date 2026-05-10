@@ -214,6 +214,7 @@ import {
 } from "@/api/yewu/sumapi";
 import {
   getCurrentUserFileQuery,
+  includesAnyText,
   includesText,
   normalizeCollectionFileRows,
   previewCollectionFile
@@ -264,7 +265,7 @@ export default {
     filteredRows() {
       return this.rows.filter((item) => {
         return (
-          includesText(item.recordNo, this.filters.recordNo) &&
+          includesAnyText([item.recordNo, item.personName, item.reason], this.filters.recordNo) &&
           includesText(item.personName, this.filters.personName) &&
           includesText(item.reason, this.filters.reason) &&
           (!this.filters.attachmentStatus || item.attachmentStatus === this.filters.attachmentStatus)

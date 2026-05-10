@@ -223,6 +223,7 @@ import {
 } from "@/api/yewu/sumapi";
 import {
   getCurrentUserFileQuery,
+  includesAnyText,
   includesText,
   mergeAttachmentRows,
   normalizeCollectionFileRows,
@@ -310,7 +311,10 @@ export default {
       return this.rows.filter((item) => {
         return (
           APPROVED_STATUS_LIST.includes(item.approvalStatus) &&
-          includesText(item.recordNo, this.filters.recordNo) &&
+          includesAnyText(
+            [item.recordNo, item.callingUnit, item.caller, item.handler, item.reason],
+            this.filters.recordNo
+          ) &&
           includesText(item.callingUnit, this.filters.callingUnit) &&
           includesText(item.caller, this.filters.caller) &&
           (!this.filters.requestType || item.requestType === this.filters.requestType)

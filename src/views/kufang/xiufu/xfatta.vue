@@ -214,6 +214,7 @@ import {
 import { createDialogForm, mapRestorationToDialogForm, normalizeRestorationRows } from "./restorationApply";
 import {
   getCurrentUserFileQuery,
+  includesAnyText,
   includesText,
   mergeAttachmentRows,
   normalizeCollectionFileRows,
@@ -253,7 +254,7 @@ export default {
       return this.rows.filter((row) => {
         return (
           APPROVED_STATUS_LIST.includes(row.status) &&
-          includesText(row.number, this.filters.number) &&
+          includesAnyText([row.number, row.projectName, row.name, row.code], this.filters.number) &&
           includesText(row.applicant, this.filters.applicant) &&
           (!this.filters.direction || row.direction === this.filters.direction)
         );

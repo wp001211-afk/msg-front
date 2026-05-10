@@ -409,8 +409,14 @@ export default {
       return this.tableData.filter((item) => {
         return (
           (!this.filters.requestNo ||
-            item.requestNo.includes(this.filters.requestNo) ||
-            item.reason.includes(this.filters.requestNo)) &&
+            [
+              item.requestNo,
+              item.unitName,
+              item.department,
+              item.applicant,
+              item.manager,
+              item.reason
+            ].some((field) => String(field || "").includes(this.filters.requestNo))) &&
           (!this.filters.callType || item.callType === this.filters.callType) &&
           (!this.filters.year || item.year === this.filters.year)
         );

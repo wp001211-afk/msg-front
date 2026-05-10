@@ -5,6 +5,10 @@ export function includesText(source, keyword) {
   return !keyword || String(source || "").toLowerCase().includes(String(keyword).toLowerCase());
 }
 
+export function includesAnyText(sources, keyword) {
+  return !keyword || (sources || []).some((item) => includesText(item, keyword));
+}
+
 export function formatFileSize(size) {
   const value = Number(size || 0);
   if (!value) {

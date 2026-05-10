@@ -456,7 +456,7 @@
 </template>
 
 <script>
-import { collectionSave, collectionUpdate, collectionDetail, collectionList, collectionDelete, uploadBookFile } from '@/api/yewu/sumapi'
+import { collectionSave, collectionUpdate, collectionDetail, collectionQueryList, collectionDelete, uploadBookFile } from '@/api/yewu/sumapi'
 import { collections } from "@/mock/data";
 
 
@@ -482,6 +482,29 @@ function buildRows(sourceData) {
 
 function createDefaultFilters() {
     return { collectionName: "", category: undefined, creationYearStart: "", creationYearEnd: "", source: undefined, collectionSource: "", storageDateStart: "", storageDateEnd: "", registerNo: "", author: "", form: "", subject: "", platformOpen: undefined, socialOpen: undefined, valueLevel: undefined, storageStatus: undefined };
+}
+
+function normalizeDateFilter(value, isEnd) {
+    const text = String(value || "").trim();
+    if (!text) {
+        return undefined;
+    }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+        return text;
+    }
+    if (/^\d{8}$/.test(text)) {
+        return `${text.slice(0, 4)}-${text.slice(4, 6)}-${text.slice(6, 8)}`;
+    }
+    if (/^\d{6}$/.test(text)) {
+        const year = Number(text.slice(0, 4));
+        const month = Number(text.slice(4, 6));
+        if (month < 1 || month > 12) {
+            return undefined;
+        }
+        const day = isEnd ? new Date(year, month, 0).getDate() : 1;
+        return `${text.slice(0, 4)}-${text.slice(4, 6)}-${String(day).padStart(2, "0")}`;
+    }
+    return undefined;
 }
 
 export default {
@@ -543,13 +566,23 @@ export default {
             this.currentPage = val;
             this.listQuery();
         },
-        listQuery() {
-            let data = {
+        buildQueryParams() {
+            return {
                 pageNum: this.currentPage,
                 pageSize: this.pageSize,
-                ...this.filters
-            }
-            collectionList(data).then(res => {
+                name: this.filters.collectionName || undefined,
+                category: this.filters.category || undefined,
+                source: this.filters.source || undefined,
+                storageDateStart: normalizeDateFilter(this.filters.storageDateStart, false),
+                storageDateEnd: normalizeDateFilter(this.filters.storageDateEnd, true),
+                registerNo: this.filters.registerNo || undefined,
+                author: this.filters.author || undefined,
+                storageStatus: this.filters.storageStatus || undefined
+            };
+        },
+        listQuery() {
+            const data = this.buildQueryParams();
+            collectionQueryList(data).then(res => {
                 this.projects = res.rows
                 this.pageCount = res.total
             })
@@ -630,7 +663,7 @@ export default {
         },
 
         toggleSelection(key, checked) { this.selectedRowKeys = checked ? Array.from(new Set([...this.selectedRowKeys, key])) : this.selectedRowKeys.filter((item) => item !== key); },
-        resetFilters() { this.filters = createDefaultFilters(); this.currentPage = 1; this.selectedRowKeys = []; },
+        resetFilters() { this.filters = createDefaultFilters(); this.currentPage = 1; this.selectedRowKeys = []; this.listQuery(); },
         selectedRecords() { return this.sourceData.filter((item) => this.selectedRowKeys.includes(item.recordKey)); },
         openCreateModal() { this.createForm = this.buildCreateForm(); this.imageUploading = false; this.createModalVisible = true; },
         closeCreateModal() { this.imageUploading = false; this.createModalVisible = false; },
