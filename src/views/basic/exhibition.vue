@@ -247,23 +247,30 @@
                     <div class="detail-block">
                         <div class="detail-block__header">
                             <div class="detail-block__label">展览藏品</div>
-                            <el-button type="text" class="download-link" @click="downloadCollections">
-                                下载当前展厅藏品信息
-                            </el-button>
+                            <div class="detail-block__actions">
+                                <span v-if="currentSelectedExhibitionName" class="detail-source">
+                                    来源展览：{{ currentSelectedExhibitionName }}
+                                </span>
+                                <el-button size="small" @click="openExhibitionDialog">从展览信息选择</el-button>
+                                <el-button type="text" class="download-link" @click="downloadCollections">
+                                    下载当前展厅藏品信息
+                                </el-button>
+                            </div>
                         </div>
 
                         <el-table
-                            :data="detailCollections"
+                            :data="displayCollectionRows"
                             border
                             size="small"
                             row-key="collectionCode"
                             class="exhibition-detail-table"
                             empty-text="暂无藏品列表"
                         >
+                            <el-table-column prop="hallName" label="展厅名称" min-width="140" show-overflow-tooltip />
                             <el-table-column prop="cabinetCode" label="展柜编号" min-width="160" show-overflow-tooltip />
+                            <el-table-column prop="ownership" label="藏品归属" min-width="140" show-overflow-tooltip />
                             <el-table-column prop="collectionCode" label="藏品编号" min-width="160" show-overflow-tooltip />
                             <el-table-column prop="collectionName" label="藏品名称" min-width="160" show-overflow-tooltip />
-                            <el-table-column prop="category" label="藏品类别" min-width="160" show-overflow-tooltip />
                         </el-table>
                     </div>
                 </div>
@@ -273,6 +280,70 @@
                     <el-button @click="closeDialog">取消</el-button>
                 </div>
             </div>
+        </el-dialog>
+
+        <el-dialog
+            title="展览信息及展览藏品"
+            :visible.sync="exhibitionDialogVisible"
+            width="1500px"
+            top="4vh"
+            :close-on-click-modal="false"
+            append-to-body
+            class="exhibition-source-dialog"
+        >
+            <div class="dialog-block">
+                <div class="dialog-block__title">展览信息</div>
+                <el-table
+                    ref="exhibitionTable"
+                    v-loading="exhibitionListLoading"
+                    :data="exhibitionPageRows"
+                    highlight-current-row
+                    height="235"
+                    border
+                    row-key="id"
+                    @current-change="handleCurrentExhibitionChange"
+                >
+                    <el-table-column type="index" label="序号" width="60" />
+                    <el-table-column prop="name" label="展览名称" min-width="220" show-overflow-tooltip />
+                    <el-table-column prop="type" label="展览类型" width="140" show-overflow-tooltip />
+                    <el-table-column prop="hallName" label="所在展厅" min-width="160" show-overflow-tooltip />
+                    <el-table-column label="展期" min-width="220" show-overflow-tooltip>
+                        <template slot-scope="{ row }">
+                            {{ formatExhibitionPeriod(row) }}
+                        </template>
+                    </el-table-column>
+                </el-table>
+                <div class="dialog-pagination">
+                    <span class="dialog-pagination__total">共 {{ exhibitionRecords.length }} 条</span>
+                    <el-pagination
+                        small
+                        layout="prev, pager, next, sizes"
+                        :current-page="exhibitionPage"
+                        :page-size="exhibitionPageSize"
+                        :page-sizes="[2, 5, 10, 20, 100]"
+                        :total="exhibitionRecords.length"
+                        @current-change="handleExhibitionPageChange"
+                        @size-change="handleExhibitionSizeChange"
+                    />
+                </div>
+            </div>
+
+            <div class="dialog-block dialog-block--detail">
+                <div class="dialog-block__title">展览藏品</div>
+                <el-table v-loading="exhibitionDetailLoading" :data="currentExhibitionDetailCollections" height="365" border>
+                    <el-table-column type="index" label="序号" width="56" />
+                    <el-table-column prop="hallName" label="展厅名称" min-width="140" show-overflow-tooltip />
+                    <el-table-column prop="cabinetCode" label="展柜编号" min-width="140" show-overflow-tooltip />
+                    <el-table-column prop="ownership" label="藏品归属" min-width="140" show-overflow-tooltip />
+                    <el-table-column prop="collectionCode" label="藏品编号" min-width="160" show-overflow-tooltip />
+                    <el-table-column prop="collectionName" label="藏品名称" min-width="180" show-overflow-tooltip />
+                </el-table>
+            </div>
+
+            <span slot="footer" class="dialog-footer">
+                <el-button @click="exhibitionDialogVisible = false">取消</el-button>
+                <el-button type="primary" @click="confirmExhibitionSelection">确定</el-button>
+            </span>
         </el-dialog>
     </div>
 </template>
@@ -284,6 +355,8 @@ import {
     exhibitionHallSave,
     exhibitionHallUpdate,
     exhibitionHallDelete,
+    exhibitionInfoList,
+    exhibitionInfoDetail,
     collectionFileList,
     collectionFilePreview,
     collectionFileDelete
@@ -305,7 +378,9 @@ const createEmptyForm = () => ({
     width: null,
     area: "",
     location: "",
-    detailLocation: ""
+    detailLocation: "",
+    selectedExhibitionId: null,
+    selectedExhibitionName: ""
 });
 
 function normalizePlanFileRows(rows) {
@@ -313,6 +388,30 @@ function normalizePlanFileRows(rows) {
         id: item.id || item.fileId || item.uid || `${item.fileName || "file"}-${index}`,
         fileName: item.fileName || "",
         fileUrl: item.fileUrl || item.url || ""
+    }));
+}
+
+function normalizeCollectionRows(rows) {
+    return (rows || []).map((item, index) => ({
+        id: item.id || `${item.collectionCode || "collection"}-${index}`,
+        hallName: item.hallName || "",
+        cabinetCode: item.cabinetCode || "",
+        ownership: item.ownership || "",
+        collectionCode: item.collectionCode || "",
+        collectionName: item.collectionName || ""
+    }));
+}
+
+function normalizeExhibitionRows(rows) {
+    return (rows || []).map((item) => ({
+        ...item,
+        id: item.id || null,
+        name: item.name || "",
+        type: item.type || "",
+        hallName: item.hallName || "",
+        startDate: item.startDate || "",
+        endDate: item.endDate || "",
+        longTerm: !!item.longTerm
     }));
 }
 
@@ -332,7 +431,6 @@ export default {
             dialogVisible: false,
             editingId: "",
             form: createEmptyForm(),
-            detailCollections: [],
             currentExhibitionName: "",
             currentExhibitionStatus: "空闲",
             attachmentLoading: false,
@@ -352,7 +450,18 @@ export default {
                 hallType: [{ required: true, message: "请选择展厅类型", trigger: "change" }],
                 length: [{ required: true, message: "请填写展厅长度", trigger: "blur" }],
                 width: [{ required: true, message: "请填写展厅宽度", trigger: "blur" }]
-            }
+            },
+            hallCollections: [],
+            selectedExhibitionCollections: [],
+            exhibitionDialogVisible: false,
+            exhibitionListLoading: false,
+            exhibitionDetailLoading: false,
+            exhibitionRecords: [],
+            exhibitionPage: 1,
+            exhibitionPageSize: 2,
+            currentDialogExhibitionId: "",
+            lastLoadedExhibitionId: "",
+            currentExhibitionDetailCollections: []
         };
     },
     computed: {
@@ -373,6 +482,20 @@ export default {
         },
         currentExhibitionTagType() {
             return this.currentExhibitionName ? "success" : "danger";
+        },
+        currentSelectedExhibitionName() {
+            if (this.form.selectedExhibitionName) {
+                return this.form.selectedExhibitionName;
+            }
+            const matched = this.exhibitionRecords.find((item) => String(item.id) === String(this.form.selectedExhibitionId));
+            return matched ? matched.name : "";
+        },
+        displayCollectionRows() {
+            return this.form.selectedExhibitionId ? this.selectedExhibitionCollections : this.hallCollections;
+        },
+        exhibitionPageRows() {
+            const start = (this.exhibitionPage - 1) * this.exhibitionPageSize;
+            return this.exhibitionRecords.slice(start, start + this.exhibitionPageSize);
         }
     },
     watch: {
@@ -387,6 +510,20 @@ export default {
         this.listQuery();
     },
     methods: {
+        formatExhibitionPeriod(record) {
+            if (!record) {
+                return "";
+            }
+            const start = record.startDate ? String(record.startDate).slice(0, 10) : "";
+            if (record.longTerm) {
+                return start ? `${start} 起长期` : "长期";
+            }
+            const end = record.endDate ? String(record.endDate).slice(0, 10) : "";
+            if (!start && !end) {
+                return "";
+            }
+            return `${start} 至 ${end}`;
+        },
         calcArea() {
             const { length, width } = this.form;
             if (length && width) {
@@ -427,6 +564,131 @@ export default {
             this.pageSize = size;
             this.currentPage = 1;
             this.listQuery();
+        },
+        async ensureExhibitionRecords() {
+            if (this.exhibitionRecords.length) {
+                return;
+            }
+            this.exhibitionListLoading = true;
+            try {
+                const res = await exhibitionInfoList({ pageNum: 1, pageSize: 9999 });
+                this.exhibitionRecords = normalizeExhibitionRows((res && res.rows) || []);
+                if (!this.currentDialogExhibitionId && this.exhibitionRecords.length) {
+                    this.currentDialogExhibitionId = this.exhibitionRecords[0].id;
+                }
+            } catch (error) {
+                this.exhibitionRecords = [];
+                this.$message.error("展览信息加载失败");
+            } finally {
+                this.exhibitionListLoading = false;
+            }
+        },
+        syncCurrentExhibitionRow() {
+            const row = this.exhibitionPageRows.find((item) => String(item.id) === String(this.currentDialogExhibitionId));
+            if (this.$refs.exhibitionTable && row) {
+                this.$refs.exhibitionTable.setCurrentRow(row);
+            }
+        },
+        getExhibitionPageFirstRow(page = this.exhibitionPage, size = this.exhibitionPageSize) {
+            const start = (page - 1) * size;
+            return this.exhibitionRecords[start] || null;
+        },
+        async loadExhibitionDetailCollections(exhibitionId) {
+            if (!exhibitionId) {
+                this.currentExhibitionDetailCollections = [];
+                this.lastLoadedExhibitionId = "";
+                return [];
+            }
+            this.exhibitionDetailLoading = true;
+            try {
+                const res = await exhibitionInfoDetail({ id: exhibitionId });
+                const detail = (res && res.data) || {};
+                const rows = normalizeCollectionRows(detail.collectionList || []);
+                this.currentExhibitionDetailCollections = rows;
+                this.lastLoadedExhibitionId = String(exhibitionId);
+                return rows;
+            } catch (error) {
+                this.currentExhibitionDetailCollections = [];
+                this.$message.error("展览藏品加载失败");
+                return [];
+            } finally {
+                this.exhibitionDetailLoading = false;
+            }
+        },
+        async openExhibitionDialog() {
+            await this.ensureExhibitionRecords();
+            if (this.form.selectedExhibitionId) {
+                this.currentDialogExhibitionId = this.form.selectedExhibitionId;
+            } else if (!this.currentDialogExhibitionId && this.exhibitionRecords.length) {
+                this.currentDialogExhibitionId = this.exhibitionRecords[0].id;
+            }
+            if (!this.currentDialogExhibitionId) {
+                this.$message.warning("暂无可选展览信息");
+                return;
+            }
+            const currentIndex = this.exhibitionRecords.findIndex((item) => String(item.id) === String(this.currentDialogExhibitionId));
+            if (currentIndex >= 0) {
+                this.exhibitionPage = Math.floor(currentIndex / this.exhibitionPageSize) + 1;
+            } else {
+                const firstRow = this.getExhibitionPageFirstRow(1, this.exhibitionPageSize);
+                this.currentDialogExhibitionId = firstRow ? firstRow.id : "";
+                this.exhibitionPage = 1;
+            }
+            this.exhibitionDialogVisible = true;
+            this.$nextTick(() => {
+                this.syncCurrentExhibitionRow();
+            });
+        },
+        handleCurrentExhibitionChange(row) {
+            if (!row || !row.id) {
+                return;
+            }
+            this.currentDialogExhibitionId = row.id;
+            if (String(this.lastLoadedExhibitionId) === String(row.id) && !this.exhibitionDetailLoading) {
+                return;
+            }
+            this.loadExhibitionDetailCollections(row.id);
+        },
+        handleExhibitionPageChange(page) {
+            this.exhibitionPage = page;
+            const currentOnPage = this.exhibitionPageRows.some(
+                (item) => String(item.id) === String(this.currentDialogExhibitionId)
+            );
+            if (!currentOnPage) {
+                const firstRow = this.getExhibitionPageFirstRow(page, this.exhibitionPageSize);
+                this.currentDialogExhibitionId = firstRow ? firstRow.id : "";
+            }
+            this.$nextTick(() => {
+                this.syncCurrentExhibitionRow();
+            });
+        },
+        handleExhibitionSizeChange(size) {
+            this.exhibitionPageSize = size;
+            const currentIndex = this.exhibitionRecords.findIndex((item) => String(item.id) === String(this.currentDialogExhibitionId));
+            if (currentIndex >= 0) {
+                this.exhibitionPage = Math.floor(currentIndex / this.exhibitionPageSize) + 1;
+            } else {
+                this.exhibitionPage = 1;
+                const firstRow = this.getExhibitionPageFirstRow(1, this.exhibitionPageSize);
+                this.currentDialogExhibitionId = firstRow ? firstRow.id : "";
+            }
+            this.$nextTick(() => {
+                this.syncCurrentExhibitionRow();
+            });
+        },
+        async confirmExhibitionSelection() {
+            if (!this.currentDialogExhibitionId) {
+                this.$message.warning("请先选择一条展览信息");
+                return;
+            }
+            const matched = this.exhibitionRecords.find((item) => String(item.id) === String(this.currentDialogExhibitionId));
+            this.form.selectedExhibitionId = this.currentDialogExhibitionId;
+            this.form.selectedExhibitionName = matched ? matched.name : "";
+            const rows = String(this.lastLoadedExhibitionId) === String(this.currentDialogExhibitionId)
+                ? this.currentExhibitionDetailCollections
+                : await this.loadExhibitionDetailCollections(this.currentDialogExhibitionId);
+            this.selectedExhibitionCollections = rows.map((item) => ({ ...item }));
+            this.exhibitionDialogVisible = false;
         },
         getPlanAttachmentBizld() {
             if (!this.editingId) {
@@ -529,9 +791,13 @@ export default {
                     width: detail.width != null ? Number(detail.width) : null,
                     area: detail.area != null ? String(detail.area) : "",
                     location: detail.location || "",
-                    detailLocation: detail.detailLocation || ""
+                    detailLocation: detail.detailLocation || "",
+                    selectedExhibitionId: detail.selectedExhibitionId || null,
+                    selectedExhibitionName: detail.selectedExhibitionName || ""
                 };
-                this.detailCollections = detail.collectionList || [];
+                const collectionRows = normalizeCollectionRows(detail.collectionList || []);
+                this.hallCollections = this.form.selectedExhibitionId ? [] : collectionRows;
+                this.selectedExhibitionCollections = this.form.selectedExhibitionId ? collectionRows : [];
                 this.currentExhibitionName = detail.currentExhibitionName || "";
                 this.currentExhibitionStatus = detail.currentExhibitionStatus || "空闲";
                 await this.loadPlanFiles(String(detail.hallCode || "").trim());
@@ -547,10 +813,13 @@ export default {
             }
             this.editingId = "";
             this.form = createEmptyForm();
-            this.detailCollections = [];
+            this.hallCollections = [];
+            this.selectedExhibitionCollections = [];
             this.currentExhibitionName = "";
             this.currentExhibitionStatus = "空闲";
             this.planFiles = [];
+            this.currentDialogExhibitionId = "";
+            this.currentExhibitionDetailCollections = [];
             this.dialogVisible = true;
             this.loadPlanFiles("");
             this.$nextTick(() => {
@@ -565,12 +834,18 @@ export default {
         handleDialogClosed() {
             this.editingId = "";
             this.form = createEmptyForm();
-            this.detailCollections = [];
+            this.hallCollections = [];
+            this.selectedExhibitionCollections = [];
             this.currentExhibitionName = "";
             this.currentExhibitionStatus = "空闲";
             this.planFiles = [];
             this.attachmentLoading = false;
             this.attachmentUploading = false;
+            this.exhibitionDialogVisible = false;
+            this.exhibitionDetailLoading = false;
+            this.currentDialogExhibitionId = "";
+            this.lastLoadedExhibitionId = "";
+            this.currentExhibitionDetailCollections = [];
             if (this.$refs.exhibitionForm) {
                 this.$refs.exhibitionForm.clearValidate();
             }
@@ -602,7 +877,9 @@ export default {
                 width: Number(this.form.width),
                 area: Number(this.form.area || 0),
                 location: this.form.location || "",
-                detailLocation: this.form.detailLocation || ""
+                detailLocation: this.form.detailLocation || "",
+                selectedExhibitionId: this.form.selectedExhibitionId,
+                selectedExhibitionName: this.currentSelectedExhibitionName || this.form.selectedExhibitionName || ""
             };
 
             const request = this.editingId
@@ -908,6 +1185,7 @@ export default {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 12px;
     margin-bottom: 12px;
 }
 
@@ -915,6 +1193,18 @@ export default {
     color: #395374;
     font-size: 16px;
     font-weight: 700;
+}
+
+.detail-block__actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.detail-source {
+    color: #6a7f99;
+    font-size: 13px;
 }
 
 .download-link {
@@ -959,6 +1249,47 @@ export default {
     padding: 0 18px 18px;
 }
 
+.dialog-block {
+    margin-bottom: 14px;
+}
+
+.dialog-block--detail {
+    margin-bottom: 0;
+}
+
+.dialog-block__title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #17345f;
+    margin-bottom: 10px;
+}
+
+.dialog-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 10px;
+}
+
+.dialog-pagination__total {
+    color: #6f87a5;
+    font-size: 13px;
+}
+
+.dialog-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.exhibition-source-dialog :deep(.el-dialog) {
+    border-radius: 10px;
+}
+
+.exhibition-source-dialog :deep(.el-dialog__body) {
+    padding-top: 14px;
+}
+
 @media (max-width: 1200px) {
     .stat-row {
         font-size: 15px;
@@ -980,6 +1311,11 @@ export default {
 
     .size-input-group__field {
         width: 100px;
+    }
+
+    .detail-block__header {
+        flex-direction: column;
+        align-items: flex-start;
     }
 }
 

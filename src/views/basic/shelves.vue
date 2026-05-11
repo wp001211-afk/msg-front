@@ -6,14 +6,14 @@
           <el-col :xl="5" :lg="6" :md="12" :sm="12" :xs="24">
             <el-form-item label="所属库房">
               <el-select v-model="filters.roomCode" clearable placeholder="所属库房" class="full-width">
-                <el-option v-for="room in roomOptions" :key="room.code" :label="room.name" :value="room.code" />
+                <el-option v-for="room in roomOptions" :key="room.code" :label="room.displayName || room.name" :value="room.code" />
               </el-select>
             </el-form-item>
           </el-col>
 
           <el-col :xl="5" :lg="6" :md="12" :sm="12" :xs="24">
-            <el-form-item label="货架类型">
-              <el-select v-model="filters.shelfType" clearable placeholder="货架类型" class="full-width">
+            <el-form-item label="储藏柜类型">
+              <el-select v-model="filters.shelfType" clearable placeholder="储藏柜类型" class="full-width">
                 <el-option v-for="item in shelfTypes" :key="item" :label="item" :value="item" />
               </el-select>
             </el-form-item>
@@ -45,16 +45,16 @@
           row-key="id"
           class="shelves-table"
           style="height: calc(100vh - 312px)"
-          empty-text="暂无相关货架信息"
+          empty-text="暂无相关储藏柜信息"
         >
           <el-table-column prop="code" label="编号" min-width="110" show-overflow-tooltip />
-          <el-table-column prop="name" label="货架名称" min-width="170" show-overflow-tooltip />
-          <el-table-column prop="shelfType" label="货架类型" min-width="180" show-overflow-tooltip />
-          <el-table-column prop="volume" label="货架尺寸(m³)" min-width="170" show-overflow-tooltip />
-          <el-table-column prop="functionType" label="货架功能" min-width="180" show-overflow-tooltip />
+          <el-table-column prop="name" label="储藏柜名称" min-width="170" show-overflow-tooltip />
+          <el-table-column prop="shelfType" label="储藏柜类型" min-width="180" show-overflow-tooltip />
+          <el-table-column prop="volume" label="储藏柜尺寸(m³)" min-width="170" show-overflow-tooltip />
+          <el-table-column prop="functionType" label="功能类型" min-width="180" show-overflow-tooltip />
           <el-table-column prop="roomName" label="所属库房" min-width="190" show-overflow-tooltip />
-          <el-table-column prop="collectionStats" label="藏品存放统计" min-width="220" show-overflow-tooltip />
-          <el-table-column prop="utilization" label="货架使用率" min-width="150" show-overflow-tooltip />
+          <el-table-column prop="collectionStats" label="层格数量" min-width="180" show-overflow-tooltip />
+          <el-table-column prop="utilization" label="藏品容量预估" min-width="150" show-overflow-tooltip />
 
           <el-table-column label="操作" width="170" align="center">
             <template slot-scope="scope">
@@ -97,7 +97,7 @@
             <el-row :gutter="28">
               <el-col :span="24" style="margin-bottom: 10px;">
                 <div class="shelves-code-row">
-                  <el-form-item label="货架编码" prop="codeSuffix" class="shelves-code-row__item">
+                  <el-form-item label="储藏柜编码" prop="codeSuffix" class="shelves-code-row__item">
                     <div class="shelves-code-input">
                       <span class="shelves-code-prefix">CCG</span>
                       <el-input v-model.trim="form.codeSuffix" />
@@ -108,17 +108,17 @@
               </el-col>
 
               <el-col :xl="12" :lg="12" :md="24">
-                <el-form-item label="货架名称" prop="name">
-                  <el-input v-model.trim="form.name" placeholder="请输入货架名称" />
+                <el-form-item label="储藏柜名称" prop="name">
+                  <el-input v-model.trim="form.name" placeholder="请输入储藏柜名称" />
                 </el-form-item>
               </el-col>
 
               <el-col :xl="12" :lg="12" :md="24">
-                <el-form-item label="货架存放位置" prop="roomCode">
+                <el-form-item label="储藏柜存放位置" prop="roomCode">
                   <el-row :gutter="12">
                     <el-col :span="10">
                       <el-select v-model="form.roomCode" clearable placeholder="所属库房" class="full-width">
-                        <el-option v-for="room in roomOptions" :key="room.code" :label="room.name" :value="room.code" />
+                        <el-option v-for="room in roomOptions" :key="room.code" :label="room.displayName || room.name" :value="room.code" />
                       </el-select>
                     </el-col>
                     <el-col :span="14">
@@ -129,15 +129,15 @@
               </el-col>
 
               <el-col :xl="12" :lg="12" :md="24">
-                <el-form-item label="货架类型" prop="shelfType">
-                  <el-select v-model="form.shelfType" clearable placeholder="请选择货架类型" class="full-width">
+                <el-form-item label="储藏柜类型" prop="shelfType">
+                  <el-select v-model="form.shelfType" clearable placeholder="请选择储藏柜类型" class="full-width">
                     <el-option v-for="item in shelfTypes" :key="item" :label="item" :value="item" />
                   </el-select>
                 </el-form-item>
               </el-col>
 
               <el-col :xl="12" :lg="12" :md="24">
-                <el-form-item label="货架尺寸(m)">
+                <el-form-item label="储藏柜尺寸(m)">
                   <div class="volume-inputs">
                     <el-input-number
                       v-model="form.length"
@@ -172,8 +172,8 @@
               </el-col>
 
               <el-col :xl="12" :lg="12" :md="24">
-                <el-form-item label="货架功能">
-                  <el-select v-model="form.functionType" clearable placeholder="请选择货架功能" class="full-width">
+                <el-form-item label="储藏柜功能">
+                  <el-select v-model="form.functionType" clearable placeholder="请选择储藏柜功能" class="full-width">
                     <el-option v-for="item in functionTypes" :key="item" :label="item" :value="item" />
                   </el-select>
                 </el-form-item>
@@ -198,13 +198,13 @@
               </el-col>
 
               <el-col :xl="12" :lg="12" :md="24">
-                <el-form-item label="货架厂家">
+                <el-form-item label="储藏柜厂家">
                   <el-input v-model.trim="form.vendor" />
                 </el-form-item>
               </el-col>
 
               <el-col :xl="12" :lg="12" :md="24">
-                <el-form-item label="货架型号">
+                <el-form-item label="储藏柜型号">
                   <el-input v-model.trim="form.model" />
                 </el-form-item>
               </el-col>
@@ -241,18 +241,13 @@
 
 <script>
 import {
+  warehouseList,
   storageCabinetList,
   storageCabinetDetail,
   storageCabinetSave,
   storageCabinetUpdate,
   storageCabinetDelete
 } from "@/api/yewu/sumapi";
-
-const roomOptions = [
-  { code: "KF001", name: "A库房 恒温库" },
-  { code: "KF002", name: "B库房 电子库(全自动密集架)" },
-  { code: "KF003", name: "C库房 普通库" }
-];
 
 const shelfTypes = [
   "固定层板文物货架",
@@ -283,11 +278,15 @@ const createEmptyForm = () => ({
   contactPhone: ""
 });
 
+function toNumberOrNull(value) {
+  return value === null || value === undefined || value === "" ? null : Number(value);
+}
+
 export default {
   name: "StorageShelfManagement",
   data() {
     return {
-      roomOptions,
+      roomOptions: [],
       shelfTypes,
       functionTypes,
       filters: {
@@ -304,10 +303,10 @@ export default {
       currentPage: 1,
       pageCount: 0,
       formRules: {
-        codeSuffix: [{ required: true, message: "请填写货架编码", trigger: "blur" }],
-        name: [{ required: true, message: "请填写货架名称", trigger: "blur" }],
+        codeSuffix: [{ required: true, message: "请填写储藏柜编码", trigger: "blur" }],
+        name: [{ required: true, message: "请填写储藏柜名称", trigger: "blur" }],
         roomCode: [{ required: true, message: "请选择所属库房", trigger: "change" }],
-        shelfType: [{ required: true, message: "请选择货架类型", trigger: "change" }]
+        shelfType: [{ required: true, message: "请选择储藏柜类型", trigger: "change" }]
       }
     };
   },
@@ -321,12 +320,45 @@ export default {
     }
   },
   mounted() {
-    this.listQuery();
+    this.loadRoomOptions().finally(() => {
+      this.listQuery();
+    });
   },
   methods: {
     roomName(code) {
-      const room = this.roomOptions.find((item) => item.code === code);
+      const room = this.roomOptions.find((item) => String(item.code) === String(code));
       return room ? room.name : "";
+    },
+    loadRoomOptions() {
+      return warehouseList({ pageNum: 1, pageSize: 1000 }).then((res) => {
+        this.roomOptions = (res.rows || []).map((item) => ({
+          code: item.id,
+          name: item.name || "",
+          displayName: [item.code, item.name].filter(Boolean).join(" - ")
+        }));
+      }).catch(() => {
+        this.roomOptions = [];
+      });
+    },
+    normalizeRecord(item) {
+      const row = item || {};
+      return {
+        ...row,
+        code: row.cabinetCode || "",
+        name: row.cabinetName || "",
+        roomCode: row.warehouseId,
+        roomName: row.warehouseName || this.roomName(row.warehouseId),
+        locationDetail: row.locationDesc || "",
+        shelfType: row.cabinetType || "",
+        controlContent: row.controlDesc || "",
+        layers: row.layerGridCount || "",
+        capacity: row.estimatedCollectionCount,
+        vendor: row.manufacturer || "",
+        vendorPhone: row.manufacturerPhone || "",
+        contactPerson: row.manufacturerContact || "",
+        collectionStats: row.layerGridCount || "--",
+        utilization: row.estimatedCollectionCount === null || row.estimatedCollectionCount === undefined ? "--" : row.estimatedCollectionCount
+      };
     },
     fullCode(suffix) {
       return suffix ? `CCG${String(suffix).trim()}` : "";
@@ -335,15 +367,12 @@ export default {
       const data = {
         pageNum: this.currentPage,
         pageSize: this.pageSize,
-        roomCode: this.filters.roomCode || undefined,
-        shelfType: this.filters.shelfType || undefined,
+        warehouseId: this.filters.roomCode || undefined,
+        cabinetType: this.filters.shelfType || undefined,
         functionType: this.filters.functionType || undefined
       };
       storageCabinetList(data).then((res) => {
-        this.records = (res.rows || []).map((item) => ({
-          ...item,
-          roomName: item.roomName || this.roomName(item.roomCode)
-        }));
+        this.records = (res.rows || []).map((item) => this.normalizeRecord(item));
         this.pageCount = res.total || 0;
       });
     },
@@ -371,7 +400,7 @@ export default {
     },
     fetchDetail(id) {
       return storageCabinetDetail({ id }).then((res) => {
-        const detail = res.data || {};
+        const detail = this.normalizeRecord(res.data || {});
         const code = String(detail.code || "");
         this.editingId = detail.id || id;
         this.form = {
@@ -380,13 +409,13 @@ export default {
           roomCode: detail.roomCode || "",
           locationDetail: detail.locationDetail || "",
           shelfType: detail.shelfType || "",
-          length: detail.length != null ? Number(detail.length) : null,
-          width: detail.width != null ? Number(detail.width) : null,
-          height: detail.height != null ? Number(detail.height) : null,
+          length: toNumberOrNull(detail.length),
+          width: toNumberOrNull(detail.width),
+          height: toNumberOrNull(detail.height),
           functionType: detail.functionType || "",
           controlContent: detail.controlContent || "",
           layers: detail.layers || "",
-          capacity: detail.capacity != null ? Number(detail.capacity) : null,
+          capacity: toNumberOrNull(detail.capacity),
           vendor: detail.vendor || "",
           model: detail.model || "",
           vendorPhone: detail.vendorPhone || "",
@@ -435,7 +464,7 @@ export default {
       }
       const code = this.fullCode(this.form.codeSuffix);
       if (this.records.some((item) => item.id !== this.editingId && item.code === code)) {
-        this.$message.error("货架编码不允许重复");
+        this.$message.error("储藏柜编码不允许重复");
         return false;
       }
       return true;
@@ -446,24 +475,27 @@ export default {
         return;
       }
 
+      const currentRoom = this.roomOptions.find((item) => String(item.code) === String(this.form.roomCode));
+
       const payload = {
-        code: this.fullCode(this.form.codeSuffix),
-        name: this.form.name,
-        roomCode: this.form.roomCode,
-        locationDetail: this.form.locationDetail || "",
-        shelfType: this.form.shelfType,
-        volume: this.volumeText || "0",
+        cabinetCode: this.fullCode(this.form.codeSuffix),
+        cabinetName: this.form.name,
+        warehouseId: this.form.roomCode || null,
+        warehouseName: currentRoom ? currentRoom.name : "",
+        locationDesc: this.form.locationDetail || "",
+        cabinetType: this.form.shelfType,
+        volume: this.volumeText ? Number(this.volumeText) : null,
         functionType: this.form.functionType || "普通/无控制设备",
-        length: Number(this.form.length || 0),
-        width: Number(this.form.width || 0),
-        height: Number(this.form.height || 0),
-        controlContent: this.form.controlContent || "",
-        layers: this.form.layers || "",
-        capacity: Number(this.form.capacity || 0),
-        vendor: this.form.vendor || "",
+        length: toNumberOrNull(this.form.length),
+        width: toNumberOrNull(this.form.width),
+        height: toNumberOrNull(this.form.height),
+        controlDesc: this.form.controlContent || "",
+        layerGridCount: this.form.layers || "",
+        estimatedCollectionCount: toNumberOrNull(this.form.capacity),
+        manufacturer: this.form.vendor || "",
         model: this.form.model || "",
-        vendorPhone: this.form.vendorPhone || "",
-        contactPerson: this.form.contactPerson || "",
+        manufacturerPhone: this.form.vendorPhone || "",
+        manufacturerContact: this.form.contactPerson || "",
         contactPhone: this.form.contactPhone || ""
       };
 
@@ -472,18 +504,18 @@ export default {
         : storageCabinetSave(payload);
 
       request.then(() => {
-        this.$message.success(this.editingId ? "货架信息已修改" : "货架信息已新增");
+        this.$message.success(this.editingId ? "储藏柜信息已修改" : "储藏柜信息已新增");
         this.dialogVisible = false;
         this.listQuery();
       });
     },
     removeRecord(id) {
-      this.$confirm("是否确认删除当前货架?", "提示", {
+      this.$confirm("是否确认删除当前储藏柜?", "提示", {
         confirmButtonText: "确认",
         cancelButtonText: "取消",
         type: "warning"
       })
-        .then(() => storageCabinetDelete({ ids: [id] }))
+        .then(() => storageCabinetDelete({ id }))
         .then(() => {
           this.$message.success("删除成功");
           this.listQuery();

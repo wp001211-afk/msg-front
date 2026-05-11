@@ -30,7 +30,8 @@
                     <el-col :xl="4" :lg="6" :md="12" :sm="24">
                         <el-form-item label="来源">
                             <el-select v-model="filters.source" clearable placeholder="请选择" style="width: 100%">
-                                <el-option v-for="item in sourceOptions" :key="item" :label="item" :value="item" />
+                                <el-option v-for="item in sourceOptions" :key="item.value" :label="item.label"
+                                    :value="item.value" />
                             </el-select>
                         </el-form-item>
                     </el-col>
@@ -47,7 +48,8 @@
                     <el-col :xl="4" :lg="6" :md="12" :sm="24">
                         <el-form-item label="价值级别">
                             <el-select v-model="filters.valueLevel" clearable placeholder="请选择" style="width: 100%">
-                                <el-option v-for="item in valueLevelOptions" :key="item" :label="item" :value="item" />
+                                <el-option v-for="item in valueLevelOptions" :key="item.value" :label="item.label"
+                                    :value="item.value" />
                             </el-select>
                         </el-form-item>
                     </el-col>
@@ -102,8 +104,6 @@ const statisticsDataset = [
 ];
 
 const categoryOptions = ["绘画", "书法篆刻", "雕塑", "工艺美术", "文献图片", "摄影"];
-const sourceOptions = ["旧藏", "购买", "接受捐赠","拨交", "移交", "交换", "其他"];
-const valueLevelOptions = ["一级", "二级", "三级","文物一级", "文物二级", "文物三级"];
 const regionOptions = statisticsDataset.map((item) => item.label);
 const barColors = ["#3c78ff", "#26c6da", "#ff9f43", "#9b6bff", "#36d399", "#ff6b81", "#4ecdc4", "#f7b731"];
 
@@ -122,6 +122,7 @@ function createDefaultFilters() {
 
 export default {
     name: "CollectionStatistics",
+    dicts: ['sys_collection_provenance', 'sys_value_level'],
     data() {
         return {
             chart: null,
@@ -129,12 +130,24 @@ export default {
             filters: createDefaultFilters(),
             regionOptions,
             categoryOptions,
-            sourceOptions,
-            valueLevelOptions,
             visibleItems: statisticsDataset.slice()
         };
     },
     computed: {
+        sourceOptions() {
+            const dictRows = (this.dict && this.dict.type && this.dict.type.sys_collection_provenance) || [];
+            return dictRows.map((item) => ({
+                label: item.label,
+                value: item.label
+            }));
+        },
+        valueLevelOptions() {
+            const dictRows = (this.dict && this.dict.type && this.dict.type.sys_value_level) || [];
+            return dictRows.map((item) => ({
+                label: item.label,
+                value: item.label
+            }));
+        },
         totalCount() {
             return this.visibleItems.reduce((sum, item) => sum + Number(item.value || 0), 0).toLocaleString("zh-CN");
         }

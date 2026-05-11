@@ -64,10 +64,14 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="操作" width="160" align="center" fixed="right">
+          <el-table-column label="操作" width="260" align="center" fixed="right">
             <template slot-scope="scope">
               <div class="outbound-table-actions">
                 <el-button size="mini" type="primary" @click="openViewDialog(scope.row)">查看</el-button>
+                <el-button v-if="canSubmitRow(scope.row)" size="mini" type="success" plain @click="handleSubmit(scope.row)">
+                  提交
+                </el-button>
+                <el-button size="mini" type="warning" plain @click="openProcessDialog(scope.row)">审核流程</el-button>
                 <el-button size="mini" type="danger" plain @click="handleDelete(scope.row)">删除</el-button>
               </div>
             </template>
@@ -229,6 +233,65 @@
       <div slot="footer" class="dialog-footer">
         <el-button size="small" @click="dialogVisible = false">取消</el-button>
         <el-button type="primary" size="small" @click="handleSave">保存</el-button>
+        <el-button v-if="dialogForm.id && dialogForm.status === '新增'" type="success" size="small" plain @click="handleDialogSubmit">
+          提交审批
+        </el-button>
+      </div>
+    </el-dialog>
+
+    <el-dialog
+      title="审核流程"
+      :visible.sync="processDialogVisible"
+      width="1200px"
+      top="8vh"
+      :close-on-click-modal="false"
+      append-to-body
+      class="outbound-process-dialog"
+      @closed="handleProcessDialogClosed"
+    >
+      <div v-loading="processDialogLoading" class="outbound-process-wrap">
+        <div class="outbound-process-summary">
+          <div class="outbound-process-summary__item">
+            <div class="outbound-process-summary__label">单号</div>
+            <div class="outbound-process-summary__value">{{ processFlowData.recordNo || "--" }}</div>
+          </div>
+          <div class="outbound-process-summary__item">
+            <div class="outbound-process-summary__label">审批状态</div>
+            <div class="outbound-process-summary__value">{{ processFlowData.approvalStatus || "--" }}</div>
+          </div>
+          <div class="outbound-process-summary__item">
+            <div class="outbound-process-summary__label">当前节点</div>
+            <div class="outbound-process-summary__value">{{ processFlowData.currentTaskName || "--" }}</div>
+          </div>
+          <div class="outbound-process-summary__item">
+            <div class="outbound-process-summary__label">当前审批人</div>
+            <div class="outbound-process-summary__value">{{ processFlowData.currentApprover || "--" }}</div>
+          </div>
+        </div>
+
+        <el-table :data="processFlowData.logList" border empty-text="当前记录暂无审批日志">
+          <el-table-column label="序号" width="72" align="center">
+            <template slot-scope="scope">
+              {{ scope.$index + 1 }}
+            </template>
+          </el-table-column>
+          <el-table-column prop="nodeName" label="流程节点" min-width="160" show-overflow-tooltip />
+          <el-table-column prop="assignee" label="处理人" width="120" align="center" />
+          <el-table-column label="处理结果" width="120" align="center">
+            <template slot-scope="scope">
+              <el-tag :type="logActionTagType(scope.row.action)" effect="plain">
+                {{ scope.row.actionLabel || "--" }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="remark" label="审批意见" min-width="260" show-overflow-tooltip />
+          <el-table-column prop="startTime" label="开始时间" width="180" align="center" />
+          <el-table-column prop="endTime" label="完成时间" width="180" align="center" />
+        </el-table>
+      </div>
+
+      <div slot="footer" class="outbound-process-dialog__footer">
+        <el-button @click="processDialogVisible = false">关闭</el-button>
       </div>
     </el-dialog>
 
@@ -370,7 +433,9 @@ import {
   storageMovementDelete,
   storageMovementDetail,
   storageMovementList,
+  storageMovementProcessFlow,
   storageMovementSave,
+  storageMovementSubmit,
   storageMovementUpdate
 } from "@/api/yewu/sumapi";
 import {
@@ -419,6 +484,18 @@ function mapRestorationToOutboundDetail(row, previewImage) {
   };
 }
 
+function createEmptyProcessFlow() {
+  return {
+    id: null,
+    recordNo: "",
+    approvalStatus: "",
+    currentTaskName: "",
+    currentApprover: "",
+    processFinished: false,
+    logList: []
+  };
+}
+
 export default {
   name: "StorageOutbound",
   data() {
@@ -428,7 +505,7 @@ export default {
         Authorization: "Bearer " + getToken()
       },
       typeOptions: ["调用", "修复"],
-      statusOptions: ["新增", "审批中", "已完成", "已归档"],
+      statusOptions: ["新增", "待审批", "审批中", "已完成", "已归档"],
       pageSizes: [20, 50, 100],
       filters: {
         number: "",
@@ -473,7 +550,10 @@ export default {
       },
       restorationRows: [],
       restorationDetailRows: [],
-      restorationDetailCacheMap: {}
+      restorationDetailCacheMap: {},
+      processDialogVisible: false,
+      processDialogLoading: false,
+      processFlowData: createEmptyProcessFlow()
     };
   },
   created() {
@@ -547,6 +627,9 @@ export default {
     }
   },
   methods: {
+    canSubmitRow(row) {
+      return row && row.id && row.status === "新增";
+    },
     async fetchList() {
       try {
         const res = await storageMovementList({
@@ -584,10 +667,20 @@ export default {
     statusTagType(status) {
       return {
         新增: "info",
-        审批中: "warning",
+        待审批: "warning",
+        审批中: "info",
         已完成: "success",
         已归档: "success"
       }[status] || "info";
+    },
+    logActionTagType(action) {
+      return {
+        submit: "warning",
+        approve: "success",
+        reject: "danger",
+        pending: "info",
+        completed: ""
+      }[action] || "info";
     },
     callStatusLabel(status) {
       return {
@@ -848,7 +941,86 @@ export default {
         await this.loadDialogFiles(this.dialogForm.number || data.recordNo || data.number || "");
         this.$message.success("保存成功");
         await this.fetchList();
-      } catch (error) { }
+        return data;
+      } catch (error) {
+        return null;
+      }
+    },
+    async handleDialogSubmit() {
+      let target = null;
+      if (!this.dialogForm.id) {
+        target = await this.handleSave();
+      } else {
+        target = {
+          id: this.dialogForm.id,
+          number: this.dialogForm.number,
+          status: this.dialogForm.status
+        };
+      }
+      if (!target || !target.id) {
+        return;
+      }
+      await this.handleSubmit(target, true);
+    },
+    async handleSubmit(row, closeAfter) {
+      const target = row || this.dialogForm;
+      if (!this.canSubmitRow(target)) {
+        this.$message.warning("当前状态的出库申请不能提交审批");
+        return;
+      }
+      try {
+        await this.$confirm(`确定提交 ${target.number || "--"} 进入审批流程吗？`, "提示", {
+          type: "warning"
+        });
+      } catch (error) {
+        return;
+      }
+
+      try {
+        const res = await storageMovementSubmit({
+          id: target.id,
+          recordNo: target.number
+        });
+        const data = (res && res.data) || {};
+        if (this.dialogForm.id && String(this.dialogForm.id) === String(target.id)) {
+          this.dialogForm = mapMovementToOutboundForm(data);
+          this.dialogDetails = normalizeMovementDetailRows(data.itemList || this.dialogDetails);
+        }
+        this.$message.success((res && res.msg) || "提交成功");
+        if (closeAfter) {
+          this.dialogVisible = false;
+        }
+        await this.fetchList();
+      } catch (error) {}
+    },
+    async openProcessDialog(row) {
+      if (!row || !row.id) {
+        this.$message.warning("申请记录不存在");
+        return;
+      }
+
+      this.processDialogVisible = true;
+      this.processDialogLoading = true;
+      try {
+        const response = await storageMovementProcessFlow({
+          id: row.id,
+          recordNo: row.number
+        });
+        this.processFlowData = {
+          ...createEmptyProcessFlow(),
+          ...((response && response.data) || {}),
+          logList: (((response && response.data) || {}).logList || []).map((item) => ({ ...item }))
+        };
+      } catch (error) {
+        this.$message.error("审核流程加载失败");
+      } finally {
+        this.processDialogLoading = false;
+      }
+    },
+    handleProcessDialogClosed() {
+      this.processDialogVisible = false;
+      this.processDialogLoading = false;
+      this.processFlowData = createEmptyProcessFlow();
     },
     getCallRecordKey(row) {
       return String((row && (row.id || row.recordNo || row.number)) || "");
@@ -1188,6 +1360,7 @@ export default {
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -1195,6 +1368,41 @@ export default {
   display: flex;
   justify-content: flex-end;
   padding-top: 16px;
+}
+
+.outbound-process-wrap {
+  min-height: 260px;
+}
+
+.outbound-process-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.outbound-process-summary__item {
+  padding: 14px 16px;
+  border: 1px solid #dce7f6;
+  border-radius: 10px;
+  background: #f7faff;
+}
+
+.outbound-process-summary__label {
+  margin-bottom: 6px;
+  color: #6b8198;
+  font-size: 13px;
+}
+
+.outbound-process-summary__value {
+  color: #173a5e;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.outbound-process-dialog__footer {
+  display: flex;
+  justify-content: flex-end;
 }
 
 .parent-dialog ::v-deep .el-dialog {
@@ -1310,6 +1518,10 @@ export default {
   .outbound-filter-form__submit {
     margin-left: 0;
   }
+
+  .outbound-process-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 900px) {
@@ -1319,6 +1531,12 @@ export default {
 
   .outbound-table-actions {
     flex-direction: column;
+  }
+}
+
+@media (max-width: 768px) {
+  .outbound-process-summary {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

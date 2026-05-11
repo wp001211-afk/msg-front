@@ -2,15 +2,26 @@
     <div class="storage-page">
         <div class="storage-stat-bar">
             <span>库房总数: {{ statusSummary.total }}</span>
-            <span>报警: {{ statusSummary.alert }}</span>
-            <span>预警: {{ statusSummary.warning }}</span>
-            <span>正常: {{ statusSummary.normal }}</span>
-            <span>数据异常: {{ statusSummary.error }}</span>
+            <span>已配置负责人: {{ statusSummary.managerConfigured }}</span>
+            <span>已配置位置: {{ statusSummary.locationConfigured }}</span>
+            <span>面积合计: {{ statusSummary.totalArea }}</span>
         </div>
 
         <el-card shadow="never" class="storage-filter-card">
             <el-form :model="filters" class="storage-filter-form" label-width="78px" @submit.native.prevent>
                 <el-row :gutter="16" type="flex" align="middle" class="storage-filter-row">
+                    <el-col :xl="4" :lg="6" :md="12" :sm="12" :xs="24">
+                        <el-form-item label="库房编号">
+                            <el-input v-model.trim="filters.code" clearable placeholder="请输入库房编号" class="full-width" />
+                        </el-form-item>
+                    </el-col>
+
+                    <el-col :xl="4" :lg="6" :md="12" :sm="12" :xs="24">
+                        <el-form-item label="库房名称">
+                            <el-input v-model.trim="filters.name" clearable placeholder="请输入库房名称" class="full-width" />
+                        </el-form-item>
+                    </el-col>
+
                     <el-col :xl="4" :lg="6" :md="12" :sm="12" :xs="24">
                         <el-form-item label="库房类型">
                             <el-select v-model="filters.roomType" clearable placeholder="库房类型" class="full-width">
@@ -19,15 +30,7 @@
                         </el-form-item>
                     </el-col>
 
-                    <el-col :xl="4" :lg="6" :md="12" :sm="12" :xs="24">
-                        <el-form-item label="监测状态">
-                            <el-select v-model="filters.monitorStatus" clearable placeholder="监测状态" class="full-width">
-                                <el-option v-for="item in monitorStatuses" :key="item" :label="item" :value="item" />
-                            </el-select>
-                        </el-form-item>
-                    </el-col>
-
-                    <el-col :xl="16" :lg="12" :md="24" :sm="24" :xs="24" class="storage-filter-actions-col">
+                    <el-col :xl="12" :lg="6" :md="24" :sm="24" :xs="24" class="storage-filter-actions-col">
                         <div class="storage-filter-actions">
                             <el-button type="primary" class="amber-action" @click="handleSearch">查询</el-button>
                             <el-button @click="resetFilters">重置</el-button>
@@ -52,19 +55,10 @@
                     <el-table-column prop="code" label="编号" min-width="130" show-overflow-tooltip />
                     <el-table-column prop="name" label="库房名称" min-width="170" show-overflow-tooltip />
                     <el-table-column prop="roomType" label="库房类型" min-width="170" show-overflow-tooltip />
-                    <el-table-column prop="locationDetail" label="库房所在位置" min-width="180" show-overflow-tooltip />
-
-                    <el-table-column label="监测状态" min-width="120">
-                        <template slot-scope="scope">
-                            <span :class="['monitor-status-text', statusTextClass(scope.row.monitorStatus)]">
-                                {{ scope.row.monitorStatus || "--" }}
-                            </span>
-                        </template>
-                    </el-table-column>
-
-                    <el-table-column prop="monitorData" label="实时监测数据" min-width="220" show-overflow-tooltip />
-                    <el-table-column prop="collectionStats" label="藏品存放统计" min-width="220" show-overflow-tooltip />
-                    <el-table-column prop="utilization" label="库房使用率" min-width="140" show-overflow-tooltip />
+                    <el-table-column prop="owner" label="库房负责人" min-width="150" show-overflow-tooltip />
+                    <el-table-column prop="locationText" label="库房位置" min-width="220" show-overflow-tooltip />
+                    <el-table-column prop="rackType" label="柜架类型" min-width="170" show-overflow-tooltip />
+                    <el-table-column prop="areaDisplay" label="面积" min-width="140" show-overflow-tooltip />
 
                     <el-table-column label="操作" width="190" align="center">
                         <template slot-scope="scope">
@@ -276,21 +270,37 @@
                             </el-button>
                         </div>
                         <el-table
-                            :data="currentCollections"
+                            v-loading="collectionLoading"
+                            :data="displayCollections"
                             border
                             size="small"
                             row-key="id"
                             class="storage-detail-table"
                             empty-text="暂无藏品列表"
                         >
-                            <el-table-column prop="collectionAlias" label="藏品别名" min-width="180" show-overflow-tooltip />
-                            <el-table-column prop="collectionCode" label="藏品编码" min-width="160" show-overflow-tooltip />
-                            <el-table-column prop="collectionName" label="藏品名称" min-width="170" show-overflow-tooltip />
-                            <el-table-column prop="category" label="藏品类别" min-width="130" show-overflow-tooltip />
-                            <el-table-column prop="level" label="藏品等级" min-width="120" show-overflow-tooltip />
-                            <el-table-column prop="cabinet" label="所在货架" min-width="120" show-overflow-tooltip />
-                            <el-table-column prop="shelf" label="层位" min-width="100" show-overflow-tooltip />
+                            <el-table-column :prop="viewOnly ? 'registerText' : 'displayCode'"
+                                :label="viewOnly ? '登记号' : '藏品编码'" min-width="160" show-overflow-tooltip />
+                            <el-table-column prop="name" label="藏品名称" min-width="170" show-overflow-tooltip />
+                            <el-table-column prop="categoryText" label="藏品类别" min-width="180" show-overflow-tooltip />
+                            <el-table-column :prop="viewOnly ? 'hallText' : 'valueLevel'"
+                                :label="viewOnly ? '展厅名称' : '藏品等级'" min-width="140" show-overflow-tooltip />
+                            <el-table-column v-if="!viewOnly" prop="cabinetText" label="所在储藏柜" min-width="140"
+                                show-overflow-tooltip />
+                            <el-table-column :prop="viewOnly ? 'exhibitionCabinetText' : 'shelfLayer'"
+                                :label="viewOnly ? '展柜名称' : '层位'" min-width="140" show-overflow-tooltip />
                         </el-table>
+                        <div class="storage-detail-pagination">
+                            <el-pagination
+                                :current-page="collectionPage"
+                                :page-size="collectionPageSize"
+                                :page-sizes="collectionPageSizes"
+                                :total="displayCollectionTotal"
+                                background
+                                layout="total, prev, pager, next, sizes"
+                                @current-change="handleCollectionCurrentChange"
+                                @size-change="handleCollectionSizeChange"
+                            />
+                        </div>
                     </div>
                 </div>
 
@@ -307,6 +317,7 @@
 import {
     warehouseList,
     warehouseDetail,
+    warehouseCollectionPage,
     warehouseSave,
     warehouseUpdate,
     warehouseDelete,
@@ -318,48 +329,15 @@ import { getToken } from "@/utils/auth";
 
 const roomTypes = ["固定库房", "恒温恒湿库房", "低温库房", "珍贵文物库房"];
 const rackTypes = ["固定货架", "移动密集架", "全自动货架", "恒温恒湿架"];
-const monitorStatuses = ["未监测", "正常", "预警", "报警", "数据异常"];
 const ownerOptions = ["张三", "李四", "王五", "赵六", "钱七"];
 const locationOptions = ["一楼东区", "一楼西区", "二楼北区", "三楼南区", "负一楼库区"];
 const STORAGE_PLAN_BIZ_TYPE = "jckf";
 
-const collectionMap = {
-    KF001: [
-        {
-            id: "1",
-            collectionAlias: "ZP001-山水画卷",
-            collectionCode: "CP-10021",
-            collectionName: "山水画卷",
-            category: "书画",
-            level: "一级",
-            cabinet: "A-01",
-            shelf: "1层"
-        },
-        {
-            id: "2",
-            collectionAlias: "ZP002-青铜器",
-            collectionCode: "CP-10022",
-            collectionName: "青铜器",
-            category: "金属",
-            level: "二级",
-            cabinet: "A-02",
-            shelf: "2层"
-        }
-    ],
-    KF002: [
-        {
-            id: "3",
-            collectionAlias: "ZP010-陶瓷器皿",
-            collectionCode: "CP-12031",
-            collectionName: "陶瓷器皿",
-            category: "陶瓷",
-            level: "一级",
-            cabinet: "B-09",
-            shelf: "4层"
-        }
-    ],
-    KF003: []
-};
+const createEmptyFilters = () => ({
+    code: "",
+    name: "",
+    roomType: ""
+});
 
 const createEmptyForm = () => ({
     codeSuffix: "",
@@ -381,24 +359,72 @@ function normalizePlanFileRows(rows) {
     }));
 }
 
+function buildLocationText(location, detailLocation) {
+    return [location, detailLocation].filter(Boolean).join(" / ");
+}
+
+function normalizeWarehouseRow(item) {
+    const row = item || {};
+    const detailLocation = row.detailLocation || row.locationDetail || "";
+    return {
+        ...row,
+        detailLocation,
+        owner: row.managerName || "",
+        roomType: row.warehouseType || "",
+        rackType: row.shelfType || "",
+        locationText: buildLocationText(row.location || "", detailLocation),
+        areaDisplay: row.area === null || row.area === undefined || row.area === "" ? "--" : `${row.area}㎡`
+    };
+}
+
+function normalizeWarehouseCollectionRows(rows) {
+    return (rows || []).map((item) => ({
+        ...item,
+        registerText: item.registerNo || item.displayCode || "",
+        hallText: item.storageCabinetName || item.storageCabinetId || "",
+        exhibitionCabinetText: item.exhibitionCabinetName || item.exhibitionCabinetId || "",
+        categoryText: [item.categoryLevel1, item.categoryLevel2, item.categoryLevel3].filter(Boolean).join("/"),
+        cabinetText: item.storageCabinetName || item.storageCabinetId || ""
+    }));
+}
+
+function buildWarehouseCollectionPayload(rows) {
+    return (rows || []).map((item) => ({
+        id: item.id,
+        warehouseId: item.warehouseId,
+        collectionId: item.collectionId,
+        storageCabinetId: item.storageCabinetId,
+        shelfLayer: item.shelfLayer,
+        locationTime: item.locationTime,
+        isCurrent: item.isCurrent
+    }));
+}
+
+function toNumberOrNull(value) {
+    return value === null || value === undefined || value === "" ? null : Number(value);
+}
+
 export default {
     name: "StorageCabinetManagement",
     data() {
         return {
             roomTypes,
             rackTypes,
-            monitorStatuses,
             ownerOptions,
             locationOptions,
-            filters: {
-                roomType: "",
-                monitorStatus: ""
-            },
+            filters: createEmptyFilters(),
             records: [],
             dialogVisible: false,
             editingId: "",
             viewOnly: false,
             form: createEmptyForm(),
+            currentCollections: [],
+            viewCollections: [],
+            collectionLoading: false,
+            collectionPage: 1,
+            collectionPageSize: 10,
+            collectionPageSizes: [10, 20, 50],
+            collectionTotal: 0,
             attachmentLoading: false,
             attachmentUploading: false,
             planFiles: [],
@@ -419,36 +445,38 @@ export default {
     },
     computed: {
         statusSummary() {
-            const summary = { total: this.records.length, alert: 0, warning: 0, normal: 0, error: 0 };
+            const summary = { total: this.pageCount || this.records.length, managerConfigured: 0, locationConfigured: 0, totalArea: 0 };
             this.records.forEach((item) => {
-                if (item.monitorStatus === "报警") summary.alert += 1;
-                if (item.monitorStatus === "预警") summary.warning += 1;
-                if (item.monitorStatus === "正常") summary.normal += 1;
-                if (item.monitorStatus === "数据异常") summary.error += 1;
+                if (item.owner) summary.managerConfigured += 1;
+                if (item.locationText) summary.locationConfigured += 1;
+                if (item.area !== null && item.area !== undefined && item.area !== "") {
+                    summary.totalArea += Number(item.area);
+                }
             });
+            summary.totalArea = `${summary.totalArea.toFixed(2)}㎡`;
             return summary;
-        },
-        currentCollections() {
-            const code = this.fullCode(this.form.codeSuffix);
-            return collectionMap[code] || [];
         },
         areaText() {
             if (this.form.length === null || this.form.width === null || this.form.length === "" || this.form.width === "") {
                 return "";
             }
             return (Number(this.form.length) * Number(this.form.width)).toFixed(2);
+        },
+        displayCollections() {
+            if (this.viewOnly) {
+                return this.viewCollections;
+            }
+            const start = (this.collectionPage - 1) * this.collectionPageSize;
+            return this.currentCollections.slice(start, start + this.collectionPageSize);
+        },
+        displayCollectionTotal() {
+            return this.viewOnly ? this.collectionTotal : this.currentCollections.length;
         }
     },
     mounted() {
         this.listQuery();
     },
     methods: {
-        statusTextClass(status) {
-            if (status === "报警") return "is-alert";
-            if (status === "预警") return "is-warning";
-            if (status === "正常") return "is-normal";
-            return "is-error";
-        },
         fullCode(suffix) {
             return suffix ? `KF${String(suffix).trim()}` : "";
         },
@@ -456,11 +484,12 @@ export default {
             const data = {
                 pageNum: this.currentPage,
                 pageSize: this.pageSize,
-                roomType: this.filters.roomType || undefined,
-                monitorStatus: this.filters.monitorStatus || undefined
+                code: this.filters.code || undefined,
+                name: this.filters.name || undefined,
+                warehouseType: this.filters.roomType || undefined
             };
             const res = await warehouseList(data);
-            this.records = res.rows || [];
+            this.records = (res.rows || []).map((item) => normalizeWarehouseRow(item));
             this.pageCount = res.total || 0;
         },
         handleSearch() {
@@ -468,10 +497,7 @@ export default {
             this.listQuery();
         },
         resetFilters() {
-            this.filters = {
-                roomType: "",
-                monitorStatus: ""
-            };
+            this.filters = createEmptyFilters();
             this.currentPage = 1;
             this.listQuery();
         },
@@ -574,23 +600,35 @@ export default {
         },
         async fetchDetail(id, viewOnly = false) {
             const res = await warehouseDetail({ id });
-            const detail = res.data || {};
+            const detail = normalizeWarehouseRow(res.data || {});
             const code = String(detail.code || "");
             this.editingId = detail.id || id;
             this.viewOnly = viewOnly;
+            this.collectionPage = 1;
             this.form = {
                 codeSuffix: code.replace(/^KF/i, ""),
                 name: detail.name || "",
                 owner: detail.owner || "",
                 roomType: detail.roomType || "",
                 rackType: detail.rackType || "",
-                length: detail.length != null ? Number(detail.length) : null,
-                width: detail.width != null ? Number(detail.width) : null,
+                length: toNumberOrNull(detail.length),
+                width: toNumberOrNull(detail.width),
                 location: detail.location || "",
-                locationDetail: detail.locationDetail || ""
+                locationDetail: detail.detailLocation || ""
             };
+            this.currentCollections = normalizeWarehouseCollectionRows(detail.collectionList || []);
+            this.viewCollections = [];
+            this.collectionTotal = 0;
+            if (viewOnly) {
+                await this.loadViewCollections();
+            }
             await this.loadPlanFiles(code);
             this.dialogVisible = true;
+            this.$nextTick(() => {
+                if (this.$refs.storageForm) {
+                    this.$refs.storageForm.clearValidate();
+                }
+            });
         },
         openDialog(record, viewOnly = false) {
             if (record && record.id) {
@@ -602,6 +640,10 @@ export default {
             this.editingId = "";
             this.viewOnly = false;
             this.form = createEmptyForm();
+            this.currentCollections = [];
+            this.viewCollections = [];
+            this.collectionPage = 1;
+            this.collectionTotal = 0;
             this.planFiles = [];
             this.dialogVisible = true;
             this.loadPlanFiles("");
@@ -618,11 +660,52 @@ export default {
             this.editingId = "";
             this.viewOnly = false;
             this.form = createEmptyForm();
+            this.currentCollections = [];
+            this.viewCollections = [];
+            this.collectionLoading = false;
+            this.collectionPage = 1;
+            this.collectionTotal = 0;
             this.planFiles = [];
             this.attachmentLoading = false;
             this.attachmentUploading = false;
             if (this.$refs.storageForm) {
                 this.$refs.storageForm.clearValidate();
+            }
+        },
+        async loadViewCollections() {
+            if (!this.editingId) {
+                this.viewCollections = [];
+                this.collectionTotal = 0;
+                return;
+            }
+            this.collectionLoading = true;
+            try {
+                const res = await warehouseCollectionPage({
+                    id: this.editingId,
+                    pageNum: this.collectionPage,
+                    pageSize: this.collectionPageSize
+                });
+                this.viewCollections = normalizeWarehouseCollectionRows(res.rows || []);
+                this.collectionTotal = res.total || 0;
+            } catch (error) {
+                this.viewCollections = [];
+                this.collectionTotal = 0;
+                this.$message.error("获取库房藏品失败");
+            } finally {
+                this.collectionLoading = false;
+            }
+        },
+        handleCollectionCurrentChange(page) {
+            this.collectionPage = page;
+            if (this.viewOnly) {
+                this.loadViewCollections();
+            }
+        },
+        handleCollectionSizeChange(size) {
+            this.collectionPageSize = size;
+            this.collectionPage = 1;
+            if (this.viewOnly) {
+                this.loadViewCollections();
             }
         },
         async validateForm() {
@@ -657,18 +740,15 @@ export default {
             const payload = {
                 code: this.fullCode(this.form.codeSuffix),
                 name: this.form.name,
-                owner: this.form.owner || "",
-                roomType: this.form.roomType || "固定库房",
-                rackType: this.form.rackType,
-                length: Number(this.form.length || 0),
-                width: Number(this.form.width || 0),
-                area: this.areaText,
+                managerName: this.form.owner || "",
+                warehouseType: this.form.roomType || "固定库房",
+                shelfType: this.form.rackType,
+                length: toNumberOrNull(this.form.length),
+                width: toNumberOrNull(this.form.width),
+                area: this.areaText ? Number(this.areaText) : null,
                 location: this.form.location || "",
-                locationDetail: this.form.locationDetail || "",
-                monitorStatus: "未监测",
-                monitorData: "",
-                collectionStats: `${this.currentCollections.length}件已存，可容纳0件`,
-                utilization: "未统计"
+                detailLocation: this.form.locationDetail || "",
+                collectionList: buildWarehouseCollectionPayload(this.currentCollections)
             };
 
             const request = this.editingId
@@ -686,7 +766,7 @@ export default {
                 cancelButtonText: "取消",
                 type: "warning"
             })
-                .then(() => warehouseDelete({ ids: [id] }))
+                .then(() => warehouseDelete({ id }))
                 .then(() => {
                     this.$message.success("删除成功");
                     this.listQuery();
@@ -1025,6 +1105,12 @@ export default {
 
 .storage-detail-table :deep(.el-table::before) {
     background: #e7ecf3;
+}
+
+.storage-detail-pagination {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 12px;
 }
 
 @media (max-width: 1400px) {

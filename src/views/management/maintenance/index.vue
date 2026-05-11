@@ -13,7 +13,8 @@
                     <el-col :span="6">
                         <el-form-item label="藏品类别">
                             <el-select v-model="filters.category" placeholder="点击选择" clearable class="full-width">
-                                <el-option v-for="item in categoryOptions" :key="item" :label="item" :value="item" />
+                                <el-option v-for="item in categoryOptions" :key="item.value" :label="item.label"
+                                    :value="item.value" />
                             </el-select>
                         </el-form-item>
                     </el-col>
@@ -29,7 +30,8 @@
                     <el-col :span="6">
                         <el-form-item label="来源">
                             <el-select v-model="filters.source" placeholder="请选择" clearable class="full-width">
-                                <el-option v-for="item in sourceOptions" :key="item" :label="item" :value="item" />
+                                <el-option v-for="item in sourceOptions" :key="item.value" :label="item.label"
+                                    :value="item.value" />
                             </el-select>
                         </el-form-item>
                     </el-col>
@@ -65,7 +67,8 @@
                     <el-col :span="6">
                         <el-form-item label="库存状态">
                             <el-select v-model="filters.storageStatus" placeholder="请选择" clearable class="full-width">
-                                <el-option v-for="item in statusOptions" :key="item" :label="item" :value="item" />
+                                <el-option v-for="item in statusOptions" :key="item.value" :label="item.label"
+                                    :value="item.value" />
                             </el-select>
                         </el-form-item>
                     </el-col>
@@ -172,43 +175,24 @@
                         </div>
 
                         <div class="collection-result-meta">
-                            <div class="collection-result-meta__group">
-                                <div class="collection-result-meta__line"><span>类别一级：</span><span>{{ item.categoryLevel1
-                                }}</span></div>
-                                <div class="collection-result-meta__line"><span>类别二级：</span><span>{{ item.categoryLevel2
-                                }}</span></div>
-                                <div class="collection-result-meta__line"><span>类别三级：</span><span>{{ item.categoryLevel3
-                                }}</span></div>
-                                <div class="collection-result-meta__line"><span>创作年代：</span><span>{{ item.creationYear
-                                }}</span></div>
-                                <div class="collection-result-meta__line"><span>质地：</span><span>{{ item.material
-                                }}</span></div>
-                            </div>
-                            <div class="collection-result-meta__group">
-                                <div class="collection-result-meta__line"><span>尺寸：</span><span>{{ item.size }}</span>
-                                </div>
-                                <div class="collection-result-meta__line"><span>实际数量：</span><span>{{ item.actualCount
-                                }}</span></div>
-                                <div class="collection-result-meta__line"><span>来源：</span><span>{{ item.source }}</span>
-                                </div>
-                                <div class="collection-result-meta__line"><span>藏品来源：</span><span>{{
-                                    item.collectionSource }}</span></div>
-                                <div class="collection-result-meta__line"><span>入藏日期：</span><span>{{ item.storageDate
-                                }}</span></div>
-                            </div>
-                            <div class="collection-result-meta__group">
-                                <div class="collection-result-meta__line"><span>库存单位(机构)：</span><span>{{ item.storageOrg
-                                }}</span></div>
-                                <div class="collection-result-meta__line"><span>作者：</span><span>{{ item.author }}</span>
-                                </div>
-                                <div class="collection-result-meta__line"><span>工艺技法：</span><span>{{ item.technique
-                                }}</span></div>
-                                <div class="collection-result-meta__line"><span>形态形制：</span><span>{{ item.form }}</span>
-                                </div>
-                                <div class="collection-result-meta__line"><span>主题：</span><span>{{ item.subject
-                                }}</span></div>
-
-                            </div>
+                            <div class="collection-result-meta__line"><span>类别一级：</span><span>{{ item.categoryLevel1 }}</span></div>
+                            <div class="collection-result-meta__line"><span>尺寸：</span><span>{{ item.size }}</span></div>
+                            <div class="collection-result-meta__line"><span>库存单位(机构)：</span><span>{{ item.storageOrg }}</span></div>
+                            <div class="collection-result-meta__line"><span>类别二级：</span><span>{{ item.categoryLevel2 }}</span></div>
+                            <div class="collection-result-meta__line"><span>实际数量：</span><span>{{ item.actualCount }}</span></div>
+                            <div class="collection-result-meta__line"><span>库房名称：</span><span>{{ item.warehouseName }}</span></div>
+                            <div class="collection-result-meta__line"><span>类别三级：</span><span>{{ item.categoryLevel3 }}</span></div>
+                            <div class="collection-result-meta__line"><span>来源：</span><span>{{ item.source }}</span></div>
+                            <div class="collection-result-meta__line"><span>展厅名称：</span><span>{{ item.storageCabinetName }}</span></div>
+                            <div class="collection-result-meta__line"><span>创作年代：</span><span>{{ item.creationYear }}</span></div>
+                            <div class="collection-result-meta__line"><span>藏品来源：</span><span>{{ item.collectionSource }}</span></div>
+                            <div class="collection-result-meta__line"><span>展柜名称：</span><span>{{ item.exhibitionCabinetName }}</span></div>
+                            <div class="collection-result-meta__line"><span>质地：</span><span>{{ item.material }}</span></div>
+                            <div class="collection-result-meta__line"><span>入藏日期：</span><span>{{ item.storageDate }}</span></div>
+                            <div class="collection-result-meta__line"><span>作者：</span><span>{{ item.author }}</span></div>
+                            <div class="collection-result-meta__line"><span>工艺技法：</span><span>{{ item.technique }}</span></div>
+                            <div class="collection-result-meta__line"><span>形态形制：</span><span>{{ item.form }}</span></div>
+                            <div class="collection-result-meta__line"><span>主题：</span><span>{{ item.subject }}</span></div>
                         </div>
                     </div>
                 </div>
@@ -255,8 +239,8 @@
                                     <el-form-item label="类别一级">
                                         <el-select v-model="createForm.categoryLevel1" placeholder="请选择" clearable
                                             class="full-width">
-                                            <el-option v-for="item in categoryOptions" :key="item" :label="item"
-                                                :value="item" />
+                                            <el-option v-for="item in categoryOptions" :key="item.value"
+                                                :label="item.label" :value="item.value" />
                                         </el-select>
                                     </el-form-item>
                                 </el-col>
@@ -301,8 +285,8 @@
                                     <el-form-item label="来源">
                                         <el-select v-model="createForm.source" placeholder="请选择来源" clearable
                                             class="full-width">
-                                            <el-option v-for="item in sourceOptions" :key="item" :label="item"
-                                                :value="item" />
+                                            <el-option v-for="item in sourceOptions" :key="item.value"
+                                                :label="item.label" :value="item.value" />
                                         </el-select>
                                     </el-form-item>
                                 </el-col>
@@ -392,8 +376,8 @@
                                     <el-form-item label="库存状态" label-width="100px">
                                         <el-select v-model="createForm.storageStatus" placeholder="库存状态" clearable
                                             class="full-width">
-                                            <el-option v-for="item in statusOptions" :key="item" :label="item"
-                                                :value="item" />
+                                            <el-option v-for="item in statusOptions" :key="item.value"
+                                                :label="item.label" :value="item.value" />
                                         </el-select>
                                     </el-form-item>
                                 </el-col>
@@ -427,17 +411,29 @@
                             <el-row :gutter="12">
                                 <el-col :span="24">
                                     <el-form-item label="库房名称">
-                                        <el-input v-model="createForm.registerNo1" placeholder="请输入库房名称" clearable />
+                                        <el-select v-model="createForm.warehouseName" placeholder="请选择库房名称" clearable class="full-width"
+                                            @change="handleWarehouseChange">
+                                            <el-option v-for="item in warehouseOptions" :key="item.id" :label="item.label"
+                                                :value="item.value" />
+                                        </el-select>
                                     </el-form-item>
                                 </el-col>
                                 <el-col :span="24">
-                                    <el-form-item label="储藏柜名称">
-                                        <el-input v-model="createForm.registerNo2" placeholder="请输入储藏柜名称" clearable />
+                                    <el-form-item label="展厅名称">
+                                        <el-select v-model="createForm.storageCabinetName" placeholder="请选择展厅名称" clearable class="full-width"
+                                            @change="handleExhibitionHallChange">
+                                            <el-option v-for="item in exhibitionHallOptions" :key="item.id" :label="item.label"
+                                                :value="item.value" />
+                                        </el-select>
                                     </el-form-item>
                                 </el-col>
                                 <el-col :span="24">
                                     <el-form-item label="展柜名称">
-                                        <el-input v-model="createForm.registerNo3" placeholder="请输入展柜名称" clearable />
+                                        <el-select v-model="createForm.exhibitionCabinetName" placeholder="请选择展柜名称" clearable class="full-width"
+                                            @change="handleExhibitionCabinetChange">
+                                            <el-option v-for="item in exhibitionCabinetOptions" :key="item.id" :label="item.label"
+                                                :value="item.value" />
+                                        </el-select>
                                     </el-form-item>
                                 </el-col>
                             </el-row>
@@ -456,13 +452,19 @@
 </template>
 
 <script>
-import { collectionSave, collectionUpdate, collectionDetail, collectionQueryList, collectionDelete, uploadBookFile } from '@/api/yewu/sumapi'
+import {
+    collectionSave,
+    collectionUpdate,
+    collectionDetail,
+    collectionQueryList,
+    collectionDelete,
+    uploadBookFile,
+    warehouseList,
+    exhibitionHallList,
+    exhibitionCabinetList
+} from '@/api/yewu/sumapi'
 import { collections } from "@/mock/data";
 
-
-const categoryOptions = ["绘画", "书法篆刻", "雕塑", "工艺美术", "文献图片", "摄影"];
-const sourceOptions = ["旧藏", "购买", "接受捐赠", "拨交", "移交", "交换", "其他"];
-const statusOptions = ["在库", "出库", "申请中"];
 const valueLevelOptions = ["未定级", "一级", "二级", "一般"];
 const openOptions = ["开放", "不开放"];
 
@@ -509,11 +511,9 @@ function normalizeDateFilter(value, isEnd) {
 
 export default {
     name: "CollectionMaintenance",
+    dicts: ['sys_collection_categories', 'sys_collection_provenance', 'sys_inventory_status'],
     data() {
         return {
-            categoryOptions,
-            sourceOptions,
-            statusOptions,
             valueLevelOptions,
             openOptions,
             currentPage: 1,
@@ -523,6 +523,9 @@ export default {
             selectedRowKeys: [],
             sourceData: buildRows(collections),
             createForm: {},
+            warehouseOptions: [],
+            exhibitionHallOptions: [],
+            exhibitionCabinetOptions: [],
             projects: [],
             imageUploading: false,
             imagePreviewVisible: false,
@@ -535,9 +538,21 @@ export default {
             recordid: null
         };
     },
+    computed: {
+        categoryOptions() {
+            return (this.dict && this.dict.type && this.dict.type.sys_collection_categories) || [];
+        },
+        sourceOptions() {
+            return (this.dict && this.dict.type && this.dict.type.sys_collection_provenance) || [];
+        },
+        statusOptions() {
+            return (this.dict && this.dict.type && this.dict.type.sys_inventory_status) || [];
+        }
+    },
 
     mounted() {
         this.listQuery()
+        this.loadLocationOptions()
     },
     methods: {
         // //下面是method写在里面的，  这里就是上传功能向后端发送上传请求，参数是一个二进制文件
@@ -588,10 +603,94 @@ export default {
             })
 
         },
+        loadLocationOptions() {
+            this.loadWarehouseOptions();
+            this.loadExhibitionHallOptions();
+            this.loadExhibitionCabinetOptions();
+        },
+        loadWarehouseOptions() {
+            warehouseList({ pageNum: 1, pageSize: 1000 }).then((res) => {
+                this.warehouseOptions = (res.rows || []).map((item) => ({
+                    id: item.id,
+                    value: item.name || "",
+                    label: [item.code, item.name].filter(Boolean).join(" - ")
+                }));
+            }).catch(() => {
+                this.warehouseOptions = [];
+            });
+        },
+        loadExhibitionHallOptions() {
+            exhibitionHallList({ pageNum: 1, pageSize: 1000 }).then((res) => {
+                this.exhibitionHallOptions = (res.rows || []).map((item) => ({
+                    id: item.id,
+                    value: item.hallName || "",
+                    label: [item.hallCode, item.hallName].filter(Boolean).join(" - ")
+                }));
+            }).catch(() => {
+                this.exhibitionHallOptions = [];
+            });
+        },
+        loadExhibitionCabinetOptions() {
+            exhibitionCabinetList({ pageNum: 1, pageSize: 1000 }).then((res) => {
+                this.exhibitionCabinetOptions = (res.rows || []).map((item) => ({
+                    id: item.id,
+                    value: item.cabinetCode || "",
+                    label: [item.cabinetCode, item.hallName].filter(Boolean).join(" - ")
+                }));
+            }).catch(() => {
+                this.exhibitionCabinetOptions = [];
+            });
+        },
 
         buildCreateForm() {
-            const sample = this.sourceData[0] || {};
-            return { displayCode: "", name: "", categoryLevel1: sample.categoryLevel1 || undefined, categoryLevel2: sample.categoryLevel2 || "", categoryLevel3: sample.categoryLevel3 || "", creationYear: sample.creationYear || "", material: sample.material || "", size: sample.size || "", actualCount: sample.actualCount || 1, source: sample.source || undefined, collectionSource: sample.collectionSource || "", storageDate: sample.storageDate || "", registerNo: sample.registerNo || "", author: sample.author || "", technique: sample.technique || "", form: sample.form || "", subject: sample.subject || "", valueLevel: sample.valueLevel || undefined, storageStatus: sample.storageStatus || undefined, storageOrg: sample.storageOrg || "", platformOpen: sample.platformOpen || undefined, socialOpen: sample.socialOpen || undefined, thumbTone: sample.thumbTone || "gold", thumbLabel: sample.thumbLabel || "瓷", previewImage: null };
+            return {
+                displayCode: "",
+                name: "",
+                categoryLevel1: undefined,
+                categoryLevel2: "",
+                categoryLevel3: "",
+                creationYear: "",
+                material: "",
+                size: "",
+                actualCount: "",
+                source: undefined,
+                collectionSource: "",
+                storageDate: "",
+                registerNo: "",
+                author: "",
+                technique: "",
+                form: "",
+                subject: "",
+                valueLevel: undefined,
+                storageStatus: undefined,
+                storageOrg: "",
+                platformOpen: undefined,
+                socialOpen: undefined,
+                warehouseId: "",
+                warehouseName: "",
+                storageCabinetId: "",
+                storageCabinetName: "",
+                exhibitionCabinetId: "",
+                exhibitionCabinetName: "",
+                thumbTone: "gold",
+                thumbLabel: "",
+                previewImage: null
+            };
+        },
+        handleWarehouseChange(value) {
+            const current = this.warehouseOptions.find((item) => item.value === value);
+            this.$set(this.createForm, "warehouseName", value || "");
+            this.$set(this.createForm, "warehouseId", current ? String(current.id) : "");
+        },
+        handleExhibitionHallChange(value) {
+            const current = this.exhibitionHallOptions.find((item) => item.value === value);
+            this.$set(this.createForm, "storageCabinetName", value || "");
+            this.$set(this.createForm, "storageCabinetId", current ? String(current.id) : "");
+        },
+        handleExhibitionCabinetChange(value) {
+            const current = this.exhibitionCabinetOptions.find((item) => item.value === value);
+            this.$set(this.createForm, "exhibitionCabinetName", value || "");
+            this.$set(this.createForm, "exhibitionCabinetId", current ? String(current.id) : "");
         },
         includes(source, keyword) { return !keyword || String(source || "").toLowerCase().indexOf(String(keyword).toLowerCase()) > -1; },
         getUploadBizId() {
@@ -665,7 +764,7 @@ export default {
         toggleSelection(key, checked) { this.selectedRowKeys = checked ? Array.from(new Set([...this.selectedRowKeys, key])) : this.selectedRowKeys.filter((item) => item !== key); },
         resetFilters() { this.filters = createDefaultFilters(); this.currentPage = 1; this.selectedRowKeys = []; this.listQuery(); },
         selectedRecords() { return this.sourceData.filter((item) => this.selectedRowKeys.includes(item.recordKey)); },
-        openCreateModal() { this.createForm = this.buildCreateForm(); this.imageUploading = false; this.createModalVisible = true; },
+        openCreateModal() { this.recordid = null; this.createForm = this.buildCreateForm(); this.imageUploading = false; this.createModalVisible = true; },
         closeCreateModal() { this.imageUploading = false; this.createModalVisible = false; },
         editSelected() {
             const target = this.selectedRecords()[0];
@@ -998,12 +1097,6 @@ export default {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 18px 28px
-}
-
-.collection-result-meta__group {
-    display: flex;
-    flex-direction: column;
-    gap: 10px
 }
 
 .collection-result-meta__line {

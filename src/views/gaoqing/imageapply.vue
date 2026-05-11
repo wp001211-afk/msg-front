@@ -271,8 +271,7 @@
         <div class="image-list-select__block">
           <div class="image-list-select__title">藏品清单</div>
           <el-table ref="dialogListTable" v-loading="listLoading" :data="listPageRows" class="image-list-select__table" height="235"
-            highlight-current-row row-key="id" @current-change="handleCurrentListChange"
-            @row-click="handleCurrentListChange">
+            highlight-current-row row-key="id" @current-change="handleCurrentListChange">
             <el-table-column type="index" label="序号" width="60" align="center" />
             <el-table-column prop="name" label="清单名称" min-width="320" show-overflow-tooltip />
             <el-table-column prop="createdAt" label="创建时间" width="180" align="center" />
@@ -514,7 +513,6 @@ export default {
       currentDialogListId: "",
       currentListDetails: [],
       collectionLists: [],
-      detailCacheMap: {},
       attachmentLoading: false,
       requestFiles: [],
       processDialogVisible: false,
@@ -625,18 +623,10 @@ export default {
         this.currentListDetails = [];
         return [];
       }
-
-      const cacheKey = String(listId);
-      if (this.detailCacheMap[cacheKey]) {
-        this.currentListDetails = this.detailCacheMap[cacheKey].map((item) => ({ ...item }));
-        return this.currentListDetails;
-      }
-
       this.detailLoading = true;
       try {
         const res = await inventoryDetail({ id: listId });
         const rows = normalizeDetailRows((res && res.data) || {});
-        this.$set(this.detailCacheMap, cacheKey, rows);
         this.currentListDetails = rows.map((item) => ({ ...item }));
         return rows;
       } catch (error) {
@@ -949,9 +939,6 @@ export default {
       if (!this.currentDialogListId) {
         this.currentDialogListId = this.selectedListId || (this.collectionLists.length ? this.collectionLists[0].id : "");
       }
-      if (this.currentDialogListId) {
-        await this.loadInventoryDetailRows(this.currentDialogListId);
-      }
       this.$nextTick(() => {
         const currentRow = this.collectionLists.find((item) => String(item.id) === String(this.currentDialogListId))
           || this.listPageRows[0];
@@ -973,8 +960,6 @@ export default {
         const first = this.listPageRows[0];
         if (first && this.$refs.dialogListTable) {
           this.$refs.dialogListTable.setCurrentRow(first);
-          this.currentDialogListId = first.id;
-          this.loadInventoryDetailRows(first.id);
         }
       });
     },
@@ -985,8 +970,6 @@ export default {
         const first = this.listPageRows[0];
         if (first && this.$refs.dialogListTable) {
           this.$refs.dialogListTable.setCurrentRow(first);
-          this.currentDialogListId = first.id;
-          this.loadInventoryDetailRows(first.id);
         }
       });
     },
@@ -1430,8 +1413,6 @@ export default {
   }
 }
 </style>
-
-
 
 
 

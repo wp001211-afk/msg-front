@@ -106,6 +106,9 @@ export function inventoryDetail(data) {
     return request({
         url: '/collection/inventory/queryDetail',
         method: 'post',
+        headers: {
+            repeatSubmit: false
+        },
         data: data
     })
 }
@@ -134,6 +137,11 @@ export function storageMovementList(data) {
     return request(buildPagedPostConfig('/collection/storageMovement/list', data))
 }
 
+// 当前登录人的藏品出入库审批待办列表
+export function storageMovementApprovalList(data) {
+    return request(buildPagedPostConfig('/collection/storageMovement/approvalList', data))
+}
+
 // 藏品出入库详情
 export function storageMovementDetail(data) {
     return request({
@@ -156,6 +164,42 @@ export function storageMovementSave(data) {
 export function storageMovementUpdate(data) {
     return request({
         url: '/collection/storageMovement/update',
+        method: 'post',
+        data: data
+    })
+}
+
+// 提交藏品出入库审批
+export function storageMovementSubmit(data) {
+    return request({
+        url: '/collection/storageMovement/submit',
+        method: 'post',
+        data: data
+    })
+}
+
+// 查询藏品出入库审批流程
+export function storageMovementProcessFlow(data) {
+    return request({
+        url: '/collection/storageMovement/processFlow',
+        method: 'post',
+        data: data
+    })
+}
+
+// 藏品出入库审批通过
+export function storageMovementApprove(data) {
+    return request({
+        url: '/collection/storageMovement/approve',
+        method: 'post',
+        data: data
+    })
+}
+
+// 藏品出入库审批退回
+export function storageMovementReject(data) {
+    return request({
+        url: '/collection/storageMovement/reject',
         method: 'post',
         data: data
     })
@@ -372,6 +416,11 @@ export function collectionCallDelete(data) {
     })
 }
 
+// 调用申请可选用户列表
+export function collectionCallUserList(data) {
+    return request(buildPagedPostConfig('/collection/call/userList', data))
+}
+
 // 高清图像调用申请列表
 export function imageCallList(data) {
     return request(buildPagedPostConfig('/collection/imageCall/list', data))
@@ -538,11 +587,7 @@ export function acquisitionProjectDelete(data) {
 
 // 储藏柜查询列表
 export function storageCabinetList(data) {
-    return request({
-        url: '/collection/storageCabinet/list',
-        method: 'post',
-        data: data
-    })
+    return request(buildPagedPostConfig('/collection/storageCabinet/list', data))
 }
 
 // 储藏柜详情
@@ -583,11 +628,7 @@ export function storageCabinetDelete(data) {
 
 // 库房查询列表
 export function warehouseList(data) {
-    return request({
-        url: '/collection/warehouse/list',
-        method: 'post',
-        data: data
-    })
+    return request(buildPagedPostConfig('/collection/warehouse/list', data))
 }
 
 // 库房详情
@@ -597,6 +638,11 @@ export function warehouseDetail(data) {
         method: 'post',
         data: data
     })
+}
+
+// 库房藏品分页
+export function warehouseCollectionPage(data) {
+    return request(buildPagedPostConfig('/collection/warehouse/queryCollectionPage', data))
 }
 
 // 库房新增
@@ -685,6 +731,9 @@ export function exhibitionInfoDetail(data) {
     return request({
         url: '/collection/exhibitionInfo/queryDetail',
         method: 'post',
+        headers: {
+            repeatSubmit: false
+        },
         data: data
     })
 }

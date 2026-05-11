@@ -199,11 +199,15 @@
                     <div class="detail-block">
                         <div class="detail-block__header">
                             <div class="detail-block__label">展览藏品:</div>
-                            <el-button type="text" class="download-link"
-                                @click="downloadCollections">下载当前展览藏品信息</el-button>
+                            <div class="detail-block__actions">
+                                <span v-if="currentSelectedInventoryName" class="detail-source">来源清单：{{ currentSelectedInventoryName }}</span>
+                                <el-button size="small" @click="openListDialog">从清单选择</el-button>
+                                <el-button type="text" class="download-link"
+                                    @click="downloadCollections">下载当前展览藏品信息</el-button>
+                            </div>
                         </div>
-                        <el-table :data="currentHallCollections" border size="small" row-key="collectionCode"
-                            class="exhibitions-detail-table" empty-text="暂无藏品列表">
+                        <el-table :data="displayCollectionRows" border size="small" row-key="id"
+                            class="exhibitions-detail-table" :empty-text="displayCollectionEmptyText">
                             <el-table-column prop="hallName" label="展厅名称" min-width="120" show-overflow-tooltip />
                             <el-table-column prop="cabinetCode" label="展柜编号" min-width="120" show-overflow-tooltip />
                             <el-table-column prop="ownership" label="藏品归属" min-width="120" show-overflow-tooltip />
@@ -219,11 +223,79 @@
                 </div>
             </div>
         </el-dialog>
+
+        <el-dialog
+            title="藏品清单及明细"
+            :visible.sync="listDialogVisible"
+            width="1500px"
+            top="4vh"
+            :close-on-click-modal="false"
+            append-to-body
+            class="collection-list-dialog"
+        >
+            <div class="dialog-block">
+                <div class="dialog-block__title">藏品清单</div>
+                <el-table
+                    ref="listTable"
+                    v-loading="listLoading"
+                    :data="listPageRows"
+                    highlight-current-row
+                    height="235"
+                    border
+                    row-key="id"
+                    @current-change="handleCurrentListChange"
+                >
+                    <el-table-column type="index" label="序号" width="60" />
+                    <el-table-column prop="name" label="清单名称" min-width="320" />
+                    <el-table-column prop="createdAt" label="创建时间" width="180" />
+                    <el-table-column prop="count" label="藏品数" width="120" />
+                </el-table>
+                <div class="dialog-pagination">
+                    <span class="dialog-pagination__total">共 {{ collectionLists.length }} 条</span>
+                    <el-pagination
+                        small
+                        layout="prev, pager, next, sizes"
+                        :current-page="listPage"
+                        :page-size="listPageSize"
+                        :page-sizes="[2, 5, 10, 20, 100]"
+                        :total="collectionLists.length"
+                        @current-change="handleListPageChange"
+                        @size-change="handleListSizeChange"
+                    />
+                </div>
+            </div>
+
+            <div class="dialog-block dialog-block--detail">
+                <div class="dialog-block__title">清单详情</div>
+                <el-table v-loading="detailLoading" :data="currentListDetails" height="365" border>
+                    <el-table-column type="index" label="序号" width="56" />
+                    <el-table-column prop="name" label="藏品名称" min-width="220" />
+                    <el-table-column prop="categoryLevel1" label="类别一级" width="110" />
+                    <el-table-column prop="categoryLevel2" label="类别二级" width="130" />
+                    <el-table-column prop="categoryLevel3" label="类别三级" width="100" />
+                    <el-table-column prop="creationYear" label="创作年代" width="110" />
+                    <el-table-column prop="material" label="质地" width="90" />
+                    <el-table-column prop="size" label="尺寸" min-width="300" />
+                    <el-table-column prop="actualCount" label="实际数量" width="96" />
+                    <el-table-column prop="registerNo" label="藏品登记号" width="120" />
+                    <el-table-column prop="author" label="作者" width="110" />
+                    <el-table-column prop="form" label="形态形制" width="100" />
+                    <el-table-column prop="storageStatus" label="库存状态" width="100" />
+                </el-table>
+            </div>
+
+            <span slot="footer" class="dialog-footer">
+                <el-button @click="listDialogVisible = false">取消</el-button>
+                <el-button type="primary" @click="confirmListSelection">确定</el-button>
+            </span>
+        </el-dialog>
     </div>
 </template>
 
 <script>
 import {
+    inventoryList,
+    inventoryDetail,
     exhibitionHallList,
     exhibitionHallDetail,
     exhibitionInfoList,
@@ -248,7 +320,9 @@ const createEmptyForm = () => ({
     location: "",
     approvalOrg: "",
     approvalNo: "",
-    hallId: ""
+    hallId: "",
+    selectedInventoryId: null,
+    selectedInventoryName: ""
 });
 
 function normalizeDateValue(value) {
@@ -259,6 +333,48 @@ function normalizeDateValue(value) {
         return value.slice(0, 10);
     }
     return value;
+}
+
+function normalizeInventoryRows(rows) {
+    return (rows || []).map((item) => {
+        let count = item.collectionCount;
+        if (count === undefined || count === null || count === "") {
+            count = item.count;
+        }
+        if ((count === undefined || count === null || count === "") && Array.isArray(item.itemList)) {
+            count = item.itemList.length;
+        }
+        return {
+            ...item,
+            id: item.id || item.key,
+            name: item.name || item.inventoryName || item.title || "",
+            createdAt: item.createdAt || item.createTime || item.createDate || "",
+            count: count === undefined || count === null || count === "" ? 0 : count
+        };
+    });
+}
+
+function normalizeDetailRows(source) {
+    let rows = [];
+    if (Array.isArray(source)) {
+        rows = source;
+    } else if (source && Array.isArray(source.itemList)) {
+        rows = source.itemList;
+    }
+
+    return rows.map((item) => {
+        const detail = item.collectionDetail || item.item || item;
+        return {
+            ...detail,
+            id: detail.id || item.collectionDetailId || item.id,
+            name: detail.name || detail.collectionName || "",
+            categoryLevel1: detail.categoryLevel1 || detail.category1 || "",
+            categoryLevel2: detail.categoryLevel2 || detail.category2 || "",
+            categoryLevel3: detail.categoryLevel3 || detail.category3 || "",
+            collectionCode: detail.collectionCode || detail.displayCode || detail.display_code || detail.registerNo || detail.code || "",
+            displayCode: detail.displayCode || detail.display_code || detail.collectionCode || detail.registerNo || detail.code || ""
+        };
+    });
 }
 
 export default {
@@ -279,6 +395,15 @@ export default {
             form: createEmptyForm(),
             currentHallCabinets: [],
             currentHallCollections: [],
+            selectedInventoryCollections: [],
+            listDialogVisible: false,
+            listLoading: false,
+            detailLoading: false,
+            listPage: 1,
+            listPageSize: 2,
+            currentDialogListId: "",
+            currentListDetails: [],
+            collectionLists: [],
             pageSize: 10,
             pageSizes: [10, 20, 50],
             currentPage: 1,
@@ -296,6 +421,25 @@ export default {
             if (value) {
                 this.form.endDate = "";
             }
+        }
+    },
+    computed: {
+        listPageRows() {
+            const start = (this.listPage - 1) * this.listPageSize;
+            return this.collectionLists.slice(start, start + this.listPageSize);
+        },
+        currentSelectedInventoryName() {
+            if (this.form.selectedInventoryName) {
+                return this.form.selectedInventoryName;
+            }
+            const matched = this.collectionLists.find((item) => String(item.id) === String(this.form.selectedInventoryId));
+            return matched ? matched.name : "";
+        },
+        displayCollectionRows() {
+            return this.form.selectedInventoryId ? this.selectedInventoryCollections : this.currentHallCollections;
+        },
+        displayCollectionEmptyText() {
+            return this.form.selectedInventoryId ? "暂无清单藏品" : "暂无藏品列表";
         }
     },
     mounted() {
@@ -354,6 +498,24 @@ export default {
             this.currentPage = 1;
             this.listQuery();
         },
+        async ensureCollectionLists() {
+            if (this.collectionLists.length) {
+                return;
+            }
+            this.listLoading = true;
+            try {
+                const res = await inventoryList({ pageNum: 1, pageSize: 9999 });
+                this.collectionLists = normalizeInventoryRows((res && res.rows) || []);
+                if (!this.currentDialogListId && this.collectionLists.length) {
+                    this.currentDialogListId = this.collectionLists[0].id;
+                }
+            } catch (error) {
+                this.collectionLists = [];
+                this.$message.error("藏品清单加载失败");
+            } finally {
+                this.listLoading = false;
+            }
+        },
         loadHallContext(hallId) {
             if (!hallId) {
                 this.currentHallCabinets = [];
@@ -366,40 +528,149 @@ export default {
                 this.currentHallCollections = detail.collectionList || [];
             });
         },
-        openDialog(record) {
+        async loadInventoryDetailRows(listId) {
+            if (!listId) {
+                this.currentListDetails = [];
+                return [];
+            }
+            this.detailLoading = true;
+            try {
+                const res = await inventoryDetail({ id: listId });
+                const rows = normalizeDetailRows((res && res.data) || res || {});
+                this.currentListDetails = rows.map((item) => ({ ...item }));
+                return rows;
+            } catch (error) {
+                this.currentListDetails = [];
+                this.$message.error("清单详情加载失败");
+                return [];
+            } finally {
+                this.detailLoading = false;
+            }
+        },
+        mapInventoryToExhibitionCollectionRow(row) {
+            const hall = this.hallOptions.find((item) => String(item.id) === String(this.form.hallId));
+            return {
+                id: row.id,
+                hallName: row.hallName || row.storageCabinetName || (hall ? hall.hallName : ""),
+                cabinetCode: row.cabinetCode || row.exhibitionCabinetName || "",
+                ownership: row.ownership || row.storageOrg || "",
+                collectionCode: row.collectionCode || row.displayCode || row.registerNo || "",
+                collectionName: row.collectionName || row.name || ""
+            };
+        },
+        async applySelectedList(listId) {
+            const rows = await this.loadInventoryDetailRows(listId);
+            this.selectedInventoryCollections = rows.map((item) => this.mapInventoryToExhibitionCollectionRow(item));
+            const matched = this.collectionLists.find((item) => String(item.id) === String(listId));
+            if (matched) {
+                this.form.selectedInventoryName = matched.name || "";
+            }
+        },
+        syncCurrentListRow() {
+            const row = this.listPageRows.find((item) => String(item.id) === String(this.currentDialogListId));
+            if (this.$refs.listTable && row) {
+                this.$refs.listTable.setCurrentRow(row);
+            }
+        },
+        async openListDialog() {
+            await this.ensureCollectionLists();
+            if (this.form.selectedInventoryId) {
+                this.currentDialogListId = this.form.selectedInventoryId;
+            } else if (!this.currentDialogListId && this.collectionLists.length) {
+                this.currentDialogListId = this.collectionLists[0].id;
+            }
+            if (!this.currentDialogListId) {
+                this.$message.warning("暂无可选清单");
+                return;
+            }
+            const currentIndex = this.collectionLists.findIndex((item) => String(item.id) === String(this.currentDialogListId));
+            if (currentIndex >= 0) {
+                this.listPage = Math.floor(currentIndex / this.listPageSize) + 1;
+            }
+            this.listDialogVisible = true;
+            this.$nextTick(() => {
+                this.syncCurrentListRow();
+            });
+        },
+        handleCurrentListChange(row) {
+            if (!row || !row.id) {
+                return;
+            }
+            this.currentDialogListId = row.id;
+            this.loadInventoryDetailRows(row.id);
+        },
+        handleListPageChange(page) {
+            this.listPage = page;
+            this.$nextTick(() => {
+                this.syncCurrentListRow();
+            });
+        },
+        handleListSizeChange(size) {
+            this.listPageSize = size;
+            const currentIndex = this.collectionLists.findIndex((item) => String(item.id) === String(this.currentDialogListId));
+            this.listPage = currentIndex >= 0 ? Math.floor(currentIndex / this.listPageSize) + 1 : 1;
+            this.$nextTick(() => {
+                this.syncCurrentListRow();
+            });
+        },
+        async confirmListSelection() {
+            if (!this.currentDialogListId) {
+                this.$message.warning("请先选择一条清单");
+                return;
+            }
+            this.form.selectedInventoryId = this.currentDialogListId;
+            await this.applySelectedList(this.currentDialogListId);
+            this.listDialogVisible = false;
+        },
+        async openDialog(record) {
             if (record && record.id) {
-                exhibitionInfoDetail({ id: record.id })
-                    .then((res) => {
-                        const detail = res.data || {};
-                        this.editingId = detail.id || record.id;
-                        this.form = {
-                            name: detail.name || "",
-                            type: detail.type || "",
-                            startDate: normalizeDateValue(detail.startDate),
-                            endDate: normalizeDateValue(detail.endDate),
-                            longTerm: !!detail.longTerm,
-                            subject: detail.subject || "",
-                            summary: detail.summary || "",
-                            organizer: detail.organizer || "",
-                            exhibitor: detail.exhibitor || "",
-                            location: detail.location || "",
-                            approvalOrg: detail.approvalOrg || "",
-                            approvalNo: detail.approvalNo || "",
-                            hallId: detail.hallId || ""
-                        };
-                        this.currentHallCabinets = detail.cabinetList || [];
-                        this.currentHallCollections = detail.collectionList || [];
-                        this.dialogVisible = true;
-                    })
-                    .catch(() => {
-                        this.$message.error("获取展览详情失败");
+                try {
+                    await this.ensureCollectionLists();
+                    const res = await exhibitionInfoDetail({ id: record.id });
+                    const detail = res.data || {};
+                    this.editingId = detail.id || record.id;
+                    this.form = {
+                        ...createEmptyForm(),
+                        name: detail.name || "",
+                        type: detail.type || "",
+                        startDate: normalizeDateValue(detail.startDate),
+                        endDate: normalizeDateValue(detail.endDate),
+                        longTerm: !!detail.longTerm,
+                        subject: detail.subject || "",
+                        summary: detail.summary || "",
+                        organizer: detail.organizer || "",
+                        exhibitor: detail.exhibitor || "",
+                        location: detail.location || "",
+                        approvalOrg: detail.approvalOrg || "",
+                        approvalNo: detail.approvalNo || "",
+                        hallId: detail.hallId || "",
+                        selectedInventoryId: detail.selectedInventoryId || null,
+                        selectedInventoryName: detail.selectedInventoryName || ""
+                    };
+                    this.currentHallCabinets = detail.cabinetList || [];
+                    this.currentHallCollections = detail.collectionList || [];
+                    this.selectedInventoryCollections = [];
+                    if (this.form.selectedInventoryId) {
+                        await this.applySelectedList(this.form.selectedInventoryId);
+                    }
+                    this.dialogVisible = true;
+                    this.$nextTick(() => {
+                        if (this.$refs.exhibitionsForm) {
+                            this.$refs.exhibitionsForm.clearValidate();
+                        }
                     });
+                } catch (error) {
+                    this.$message.error("获取展览详情失败");
+                }
                 return;
             }
             this.editingId = "";
             this.form = createEmptyForm();
             this.currentHallCabinets = [];
             this.currentHallCollections = [];
+            this.selectedInventoryCollections = [];
+            this.currentListDetails = [];
+            this.currentDialogListId = "";
             this.dialogVisible = true;
             this.$nextTick(() => {
                 if (this.$refs.exhibitionsForm) {
@@ -415,6 +686,10 @@ export default {
             this.form = createEmptyForm();
             this.currentHallCabinets = [];
             this.currentHallCollections = [];
+            this.selectedInventoryCollections = [];
+            this.currentListDetails = [];
+            this.currentDialogListId = "";
+            this.listDialogVisible = false;
             if (this.$refs.exhibitionsForm) {
                 this.$refs.exhibitionsForm.clearValidate();
             }
@@ -463,7 +738,9 @@ export default {
                 exhibitor: this.form.exhibitor,
                 location: this.form.location,
                 approvalOrg: this.form.approvalOrg,
-                approvalNo: this.form.approvalNo
+                approvalNo: this.form.approvalNo,
+                selectedInventoryId: this.form.selectedInventoryId,
+                selectedInventoryName: this.currentSelectedInventoryName || this.form.selectedInventoryName || ""
             };
 
             const request = this.editingId
@@ -680,10 +957,22 @@ export default {
     margin-bottom: 10px;
 }
 
+.detail-block__actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
 .detail-block__label {
     margin-bottom: 10px;
     color: #44566f;
     font-weight: 700;
+}
+
+.detail-source {
+    color: #6f8198;
+    font-size: 13px;
 }
 
 .download-link {
@@ -694,6 +983,33 @@ export default {
 .download-link:hover,
 .download-link:focus {
     color: #d98c20;
+}
+
+.dialog-block {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.dialog-block--detail {
+    margin-top: 16px;
+}
+
+.dialog-block__title {
+    color: #44566f;
+    font-weight: 700;
+}
+
+.dialog-pagination {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+
+.dialog-pagination__total {
+    color: #6f8198;
+    font-size: 13px;
 }
 
 .exhibitions-detail-table :deep(.el-table__header-wrapper th) {
@@ -725,5 +1041,9 @@ export default {
 
 .exhibitions-edit-modal :deep(.el-dialog__body) {
     padding: 18px 20px 20px;
+}
+
+.collection-list-dialog :deep(.el-dialog__body) {
+    padding-top: 12px;
 }
 </style>

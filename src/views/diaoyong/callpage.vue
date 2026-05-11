@@ -65,12 +65,42 @@
                         <el-row :gutter="24">
                             <el-col :span="6">
                                 <el-form-item label="调用人" class="required-label">
-                                    <el-input v-model="form.caller" :disabled="isViewMode" placeholder="请输入调用人" />
+                                    <el-input
+                                        v-model="form.caller"
+                                        :disabled="isViewMode"
+                                        readonly
+                                        placeholder="请选择调用人"
+                                        @focus.native="openUserDialog('caller')"
+                                    >
+                                        <el-button
+                                            slot="append"
+                                            icon="el-icon-search"
+                                            :disabled="isViewMode"
+                                            @click="openUserDialog('caller')"
+                                        >
+                                            选择
+                                        </el-button>
+                                    </el-input>
                                 </el-form-item>
                             </el-col>
                             <el-col :span="6">
                                 <el-form-item label="经办人">
-                                    <el-input v-model="form.handler" :disabled="isViewMode" placeholder="请输入经办人" />
+                                    <el-input
+                                        v-model="form.handler"
+                                        :disabled="isViewMode"
+                                        readonly
+                                        placeholder="请选择经办人"
+                                        @focus.native="openUserDialog('handler')"
+                                    >
+                                        <el-button
+                                            slot="append"
+                                            icon="el-icon-search"
+                                            :disabled="isViewMode"
+                                            @click="openUserDialog('handler')"
+                                        >
+                                            选择
+                                        </el-button>
+                                    </el-input>
                                 </el-form-item>
                             </el-col>
                             <el-col :span="6">
@@ -166,12 +196,42 @@
                         <el-row :gutter="14">
                             <el-col :span="12">
                                 <el-form-item label="调用人">
-                                    <el-input v-model="form.caller" :disabled="isViewMode" placeholder="请输入调用人" />
+                                    <el-input
+                                        v-model="form.caller"
+                                        :disabled="isViewMode"
+                                        readonly
+                                        placeholder="请选择调用人"
+                                        @focus.native="openUserDialog('caller')"
+                                    >
+                                        <el-button
+                                            slot="append"
+                                            icon="el-icon-search"
+                                            :disabled="isViewMode"
+                                            @click="openUserDialog('caller')"
+                                        >
+                                            选择
+                                        </el-button>
+                                    </el-input>
                                 </el-form-item>
                             </el-col>
                             <el-col :span="12">
                                 <el-form-item label="经办人">
-                                    <el-input v-model="form.handler" :disabled="isViewMode" placeholder="请输入经办人" />
+                                    <el-input
+                                        v-model="form.handler"
+                                        :disabled="isViewMode"
+                                        readonly
+                                        placeholder="请选择经办人"
+                                        @focus.native="openUserDialog('handler')"
+                                    >
+                                        <el-button
+                                            slot="append"
+                                            icon="el-icon-search"
+                                            :disabled="isViewMode"
+                                            @click="openUserDialog('handler')"
+                                        >
+                                            选择
+                                        </el-button>
+                                    </el-input>
                                 </el-form-item>
                             </el-col>
                         </el-row>
@@ -383,7 +443,6 @@
                     border
                     row-key="id"
                     @current-change="handleCurrentListChange"
-                    @row-click="handleCurrentListChange"
                 >
                     <el-table-column type="index" label="序号" width="60" />
                     <el-table-column prop="name" label="清单名称" min-width="320" />
@@ -434,6 +493,86 @@
                 <el-button type="primary" @click="confirmListSelection">确定</el-button>
             </span>
         </el-dialog>
+
+        <el-dialog
+            :title="userDialogTitle"
+            :visible.sync="userDialogVisible"
+            width="1100px"
+            top="6vh"
+            :close-on-click-modal="false"
+            append-to-body
+            class="user-select-dialog"
+            @closed="handleUserDialogClosed"
+        >
+            <el-form :inline="true" :model="userQuery" size="small" class="user-select-form" @submit.native.prevent>
+                <el-form-item label="用户名称">
+                    <el-input
+                        v-model.trim="userQuery.userName"
+                        clearable
+                        placeholder="请输入用户名称"
+                        @keyup.enter.native="handleUserSearch"
+                    />
+                </el-form-item>
+                <el-form-item label="手机号码">
+                    <el-input
+                        v-model.trim="userQuery.phonenumber"
+                        clearable
+                        placeholder="请输入手机号码"
+                        @keyup.enter.native="handleUserSearch"
+                    />
+                </el-form-item>
+                <el-form-item>
+                    <el-button type="primary" icon="el-icon-search" @click="handleUserSearch">查询</el-button>
+                    <el-button icon="el-icon-refresh" @click="handleUserReset">重置</el-button>
+                </el-form-item>
+            </el-form>
+
+            <el-table
+                ref="userTable"
+                v-loading="userDialogLoading"
+                :data="userRows"
+                border
+                highlight-current-row
+                height="420"
+                row-key="userId"
+                empty-text="暂无用户数据"
+                @current-change="handleUserCurrentChange"
+                @row-dblclick="handleUserRowDblClick"
+            >
+                <el-table-column label="用户编号" prop="userId" width="120" align="center" />
+                <el-table-column label="用户名称" prop="userName" min-width="180" show-overflow-tooltip />
+                <el-table-column label="用户昵称" prop="nickName" min-width="180" show-overflow-tooltip />
+                <el-table-column label="部门" min-width="200" show-overflow-tooltip>
+                    <template slot-scope="{ row }">
+                        {{ resolveUserDeptName(row) || "--" }}
+                    </template>
+                </el-table-column>
+                <el-table-column label="手机号码" prop="phonenumber" width="160" align="center" />
+                <el-table-column label="操作" width="100" align="center" fixed="right">
+                    <template slot-scope="{ row }">
+                        <el-button type="text" size="mini" @click="selectUserRow(row)">选择</el-button>
+                    </template>
+                </el-table-column>
+            </el-table>
+
+            <div class="user-select-dialog__pagination">
+                <el-pagination
+                    :current-page="userQuery.pageNum"
+                    :page-size="userQuery.pageSize"
+                    :page-sizes="[8, 16, 24, 50]"
+                    :total="userTotal"
+                    background
+                    layout="total, sizes, prev, pager, next, jumper"
+                    @current-change="handleUserPageChange"
+                    @size-change="handleUserSizeChange"
+                />
+            </div>
+
+            <span slot="footer" class="dialog-footer">
+                <el-button @click="userDialogVisible = false">取消</el-button>
+                <el-button type="primary" @click="confirmUserSelection">确定</el-button>
+            </span>
+        </el-dialog>
     </div>
 </template><script>
 import { getToken } from "@/utils/auth";
@@ -444,10 +583,13 @@ import {
     collectionCallUpdate,
     collectionCallSubmit,
     collectionCallDetail,
+    collectionCallUserList,
     collectionFileList,
+    collectionFileListUnbound,
     collectionFilePreview,
     collectionFileDelete
 } from "@/api/yewu/sumapi";
+import { getCurrentUserFileQuery } from "../common/attachmentSupplement";
 
 const CALL_REQUEST_ATTACHMENT_BIZ_TYPE = "cpdysq";
 
@@ -492,6 +634,15 @@ function createEmptyForm() {
         remarks: "",
         selectedInventoryName: "",
         approvalStatus: "draft"
+    };
+}
+
+function createEmptyUserQuery() {
+    return {
+        pageNum: 1,
+        pageSize: 8,
+        userName: "",
+        phonenumber: ""
     };
 }
 
@@ -637,7 +788,14 @@ export default {
             currentDialogListId: "",
             currentListDetails: [],
             collectionLists: [],
-            detailCacheMap: {},
+            userDialogVisible: false,
+            userDialogLoading: false,
+            userDialogField: "",
+            userDialogTitle: "选择用户",
+            userRows: [],
+            userTotal: 0,
+            userCurrentRow: null,
+            userQuery: createEmptyUserQuery(),
             uploadAction: process.env.VUE_APP_BASE_API + "/collection/file/upload",
             uploadHeaders: {
                 Authorization: "Bearer " + getToken()
@@ -704,7 +862,14 @@ export default {
             this.currentDialogListId = "";
             this.currentListDetails = [];
             this.collectionLists = [];
-            this.detailCacheMap = {};
+            this.userDialogVisible = false;
+            this.userDialogLoading = false;
+            this.userDialogField = "";
+            this.userDialogTitle = "选择用户";
+            this.userRows = [];
+            this.userTotal = 0;
+            this.userCurrentRow = null;
+            this.userQuery = createEmptyUserQuery();
             this.requestFiles = [];
             this.steps = buildStepsByRequestType(this.form.requestType);
             this.attachments = buildAttachmentsByRequestType(this.form.requestType);
@@ -721,7 +886,7 @@ export default {
                 await this.loadDraftDetail({ id: recordId || undefined, recordNo: this.recordNo || undefined });
                 return;
             }
-            await this.loadRequestFiles("");
+            await this.loadRequestFiles();
             if (!this.currentDialogListId && this.collectionLists.length) {
                 this.currentDialogListId = this.collectionLists[0].id;
             }
@@ -757,7 +922,7 @@ export default {
                 } else {
                     this.selectedCollections = [];
                 }
-                await this.loadRequestFiles(this.getAttachmentBizld());
+                await this.loadRequestFiles();
             } catch (error) {
                 this.$message.error("璋冪敤鐢宠璇︽儏鍔犺浇澶辫触");
             }
@@ -767,18 +932,10 @@ export default {
                 this.currentListDetails = [];
                 return [];
             }
-
-            const cacheKey = String(listId);
-            if (this.detailCacheMap[cacheKey]) {
-                this.currentListDetails = this.detailCacheMap[cacheKey].map((item) => ({ ...item }));
-                return this.currentListDetails;
-            }
-
             this.detailLoading = true;
             try {
                 const res = await inventoryDetail({ id: listId });
                 const rows = normalizeDetailRows((res && res.data) || res || {});
-                this.$set(this.detailCacheMap, cacheKey, rows);
                 this.currentListDetails = rows.map((item) => ({ ...item }));
                 return rows;
             } catch (error) {
@@ -804,6 +961,93 @@ export default {
                 storageStatus: row.storageStatus || "--"
             };
         },
+        resolveUserDisplayName(row) {
+            if (!row) {
+                return "";
+            }
+            return row.nickName || row.userName || "";
+        },
+        resolveUserDeptName(row) {
+            if (!row) {
+                return "";
+            }
+            return (row.dept && row.dept.deptName) || row.deptName || "";
+        },
+        async openUserDialog(field) {
+            if (this.isViewMode) {
+                return;
+            }
+            this.userDialogField = field;
+            this.userDialogTitle = field === "handler" ? "选择经办人" : "选择调用人";
+            this.userCurrentRow = null;
+            this.userDialogVisible = true;
+            this.userQuery.pageNum = 1;
+            await this.loadUserList();
+        },
+        async loadUserList() {
+            this.userDialogLoading = true;
+            this.userCurrentRow = null;
+            try {
+                const res = await collectionCallUserList(this.userQuery);
+                this.userRows = (res && res.rows) || [];
+                this.userTotal = (res && res.total) || 0;
+            } catch (error) {
+                this.userRows = [];
+                this.userTotal = 0;
+            } finally {
+                this.userDialogLoading = false;
+            }
+        },
+        handleUserSearch() {
+            this.userQuery.pageNum = 1;
+            this.loadUserList();
+        },
+        handleUserReset() {
+            this.userQuery = createEmptyUserQuery();
+            this.userCurrentRow = null;
+            this.loadUserList();
+        },
+        handleUserCurrentChange(row) {
+            this.userCurrentRow = row || null;
+        },
+        handleUserRowDblClick(row) {
+            this.selectUserRow(row);
+        },
+        handleUserPageChange(page) {
+            this.userQuery.pageNum = page;
+            this.loadUserList();
+        },
+        handleUserSizeChange(size) {
+            this.userQuery.pageSize = size;
+            this.userQuery.pageNum = 1;
+            this.loadUserList();
+        },
+        selectUserRow(row) {
+            if (!row) {
+                return;
+            }
+            this.userCurrentRow = row;
+            if (this.$refs.userTable) {
+                this.$refs.userTable.setCurrentRow(row);
+            }
+            this.confirmUserSelection();
+        },
+        confirmUserSelection() {
+            if (!this.userDialogField) {
+                return;
+            }
+            if (!this.userCurrentRow) {
+                this.$message.warning("请选择一位用户");
+                return;
+            }
+            this.form[this.userDialogField] = this.resolveUserDisplayName(this.userCurrentRow);
+            this.userDialogVisible = false;
+        },
+        handleUserDialogClosed() {
+            this.userCurrentRow = null;
+            this.userDialogField = "";
+            this.userDialogTitle = "选择用户";
+        },
         goBack() {
             this.$router.back();
         },
@@ -826,14 +1070,20 @@ export default {
             this.attachments = buildAttachmentsByRequestType(targetType);
             this.timeline = buildTimelineByRequestType(targetType);
         },
-        getAttachmentBizld() {
-            return String(this.form.recordNo || "").trim();
+        getAttachmentBizId() {
+            return this.form.id === undefined || this.form.id === null || this.form.id === ""
+                ? ""
+                : String(this.form.id).trim();
         },
         buildRequestUploadData() {
-            return {
-                bizType: CALL_REQUEST_ATTACHMENT_BIZ_TYPE,
-                bizld: this.getAttachmentBizld()
+            const data = {
+                bizType: CALL_REQUEST_ATTACHMENT_BIZ_TYPE
             };
+            const bizId = this.getAttachmentBizId();
+            if (bizId) {
+                data.bizId = bizId;
+            }
+            return data;
         },
         beforeRequestUpload() {
             if (this.isViewMode) {
@@ -841,14 +1091,27 @@ export default {
             }
             return true;
         },
-        async loadRequestFiles(recordNo) {
-            const bizValue = recordNo === undefined || recordNo === null ? "" : String(recordNo).trim();
+        async loadRequestFiles() {
             this.attachmentLoading = true;
             try {
-                const res = await collectionFileList({
-                    bizType: CALL_REQUEST_ATTACHMENT_BIZ_TYPE,
-                    bizld: bizValue
-                });
+                const bizId = this.getAttachmentBizId();
+                let res;
+                if (bizId) {
+                    res = await collectionFileList({
+                        bizType: CALL_REQUEST_ATTACHMENT_BIZ_TYPE,
+                        bizId
+                    });
+                } else {
+                    const query = getCurrentUserFileQuery();
+                    if (!query.createPeopleId && !query.createPeopleName) {
+                        this.requestFiles = [];
+                        return;
+                    }
+                    res = await collectionFileListUnbound({
+                        bizType: CALL_REQUEST_ATTACHMENT_BIZ_TYPE,
+                        ...query
+                    });
+                }
                 this.requestFiles = normalizeAttachmentRows((res && res.data) || []);
             } catch (error) {
                 this.requestFiles = [];
@@ -862,7 +1125,7 @@ export default {
                 return;
             }
             this.$message.success("闄勪欢涓婁紶鎴愬姛");
-            await this.loadRequestFiles(this.getAttachmentBizld());
+            await this.loadRequestFiles();
         },
         handleUploadError() {
             this.$message.error("闄勪欢涓婁紶澶辫触");
@@ -905,7 +1168,7 @@ export default {
                 .then(() => collectionFileDelete({ fileIds: [row.id] }))
                 .then(() => {
                     this.$message.success("附件已删除");
-                    return this.loadRequestFiles(this.getAttachmentBizld());
+                    return this.loadRequestFiles();
                 })
                 .catch(() => { });
         },
@@ -956,7 +1219,7 @@ export default {
                         });
                     }
                 }
-                await this.loadRequestFiles(this.getAttachmentBizld());
+                await this.loadRequestFiles();
                 this.$message.success((res && res.msg) || "草稿已保存");
                 this.$emit("saved", {
                     data: { ...this.form },
@@ -1023,9 +1286,6 @@ export default {
             this.listDialogVisible = true;
             if (!this.currentDialogListId && this.collectionLists.length) {
                 this.currentDialogListId = this.collectionLists[0].id;
-                await this.loadInventoryDetailRows(this.currentDialogListId);
-            } else if (this.currentDialogListId) {
-                await this.loadInventoryDetailRows(this.currentDialogListId);
             }
             const currentIndex = this.collectionLists.findIndex((item) => String(item.id) === String(this.currentDialogListId));
             if (currentIndex >= 0) {
@@ -1051,7 +1311,6 @@ export default {
                 const first = this.listPageRows[0];
                 if (first && this.$refs.listTable) {
                     this.$refs.listTable.setCurrentRow(first);
-                    this.handleCurrentListChange(first);
                 }
             });
         },
@@ -1062,7 +1321,6 @@ export default {
                 const first = this.listPageRows[0];
                 if (first && this.$refs.listTable) {
                     this.$refs.listTable.setCurrentRow(first);
-                    this.handleCurrentListChange(first);
                 }
             });
         },
@@ -1520,6 +1778,24 @@ export default {
     padding-top: 14px;
 }
 
+.user-select-form {
+    margin-bottom: 12px;
+}
+
+.user-select-dialog__pagination {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 16px;
+}
+
+.user-select-dialog ::v-deep .el-dialog {
+    border-radius: 10px;
+}
+
+.user-select-dialog ::v-deep .el-dialog__body {
+    padding-top: 16px;
+}
+
 @media (max-width: 1440px) {
     .call-form:not(.call-form--embedded) ::v-deep .el-col {
         width: 100%;
@@ -1563,4 +1839,3 @@ export default {
     }
 }
 </style>
-
