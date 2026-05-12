@@ -237,7 +237,6 @@
                   {{ scope.$index + 1 }}
                 </template>
               </el-table-column>
-              <el-table-column prop="mimeType" label="类型说明" min-width="140" show-overflow-tooltip />
               <el-table-column prop="fileName" label="文件名称" min-width="420" show-overflow-tooltip />
               <el-table-column prop="fileSuffix" label="后缀名" width="78" align="center" />
               <el-table-column prop="fileSize" label="大小" width="90" align="center" />

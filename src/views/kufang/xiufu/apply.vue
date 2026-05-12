@@ -24,12 +24,14 @@
                 </el-form-item>
 
                 <el-form-item label="项目申请人">
-                    <el-input
-                        v-model.trim="filters.applicant"
-                        clearable
-                        placeholder="项目申请人"
-                        @keyup.enter.native="handleSearch"
-                    />
+                    <el-select v-model="filters.applicant" clearable filterable placeholder="请选择项目申请人">
+                        <el-option
+                            v-for="item in applicantFilterOptions"
+                            :key="'filter-' + item.value"
+                            :label="item.label"
+                            :value="item.value"
+                        />
+                    </el-select>
                 </el-form-item>
 
                 <el-form-item class="restoration-filter-form__submit">
@@ -166,10 +168,11 @@
                         </el-col>
                         <el-col :span="6">
                             <el-form-item label="项目申请人">
-                                <el-input
-                                    v-model.trim="dialogForm.applicant"
+                                <user-popup-select
+                                    v-model="dialogForm.applicant"
                                     :disabled="isDialogReadonly"
-                                    placeholder="请输入项目申请人"
+                                    title="选择项目申请人"
+                                    placeholder="请选择项目申请人"
                                 />
                             </el-form-item>
                         </el-col>
@@ -309,7 +312,6 @@
                     </div>
                     <el-table :data="imagesData" border size="small" empty-text="暂无数据">
                         <el-table-column type="index" label="序" width="50" align="center" />
-                        <el-table-column prop="mimeType" label="类型说明" min-width="160" show-overflow-tooltip />
                         <el-table-column prop="fileName" label="文件名称" min-width="250" show-overflow-tooltip />
                         <el-table-column prop="fileSuffix" label="后缀名" width="100" align="center" />
                         <el-table-column prop="fileSize" label="大小" width="100" align="center" />
@@ -350,7 +352,6 @@
                     </div>
                     <el-table :data="attachmentsData" border size="small" empty-text="暂无数据">
                         <el-table-column type="index" label="序" width="50" align="center" />
-                        <el-table-column prop="mimeType" label="类型说明" min-width="160" show-overflow-tooltip />
                         <el-table-column prop="fileName" label="文件名称" min-width="250" show-overflow-tooltip />
                         <el-table-column prop="fileSuffix" label="后缀名" width="100" align="center" />
                         <el-table-column prop="fileSize" label="大小" width="100" align="center" />
@@ -528,6 +529,7 @@ import {
     restorationApplySubmit,
     restorationApplyUpdate
 } from "@/api/yewu/sumapi";
+import UserPopupSelect from "@/components/UserPopupSelect";
 import {
     buildRestorationPayload,
     createDialogForm,
@@ -536,6 +538,7 @@ import {
     normalizeFileRows,
     normalizeRestorationRows
 } from "./restorationApply";
+import { fetchAllUserOptions, mergeCurrentUserOptions } from "../../common/userOptions";
 
 const statusOptions = ["新增", "待审批", "审批中", "已完成", "已归档"];
 const directionOptions = ["出库", "入库"];
@@ -556,6 +559,9 @@ function createEmptyProcessFlow() {
 
 export default {
     name: "StorageRestorationApply",
+    components: {
+        UserPopupSelect
+    },
     data() {
         return {
             imageUploadAction: process.env.VUE_APP_BASE_API + "/collection/file/upload",
@@ -576,6 +582,7 @@ export default {
                 pageSize: 20
             },
             rows: [],
+            userOptions: [],
             currentRow: null,
             dialogVisible: false,
             dialogMode: "create",
@@ -593,6 +600,7 @@ export default {
         };
     },
     created() {
+        this.loadUserOptions();
         this.fetchList();
     },
     computed: {
@@ -641,9 +649,22 @@ export default {
             return this.collectionRows.filter((item) =>
                 [item.name, item.code, item.author].some((field) => String(field || "").includes(keyword))
             );
+        },
+        applicantFilterOptions() {
+            return mergeCurrentUserOptions(this.userOptions, this.filters.applicant);
+        },
+        applicantDialogOptions() {
+            return mergeCurrentUserOptions(this.userOptions, this.dialogForm.applicant);
         }
     },
     methods: {
+        async loadUserOptions() {
+            try {
+                this.userOptions = await fetchAllUserOptions();
+            } catch (error) {
+                this.userOptions = [];
+            }
+        },
         canEditRow(row) {
             return row && row.status === "新增";
         },

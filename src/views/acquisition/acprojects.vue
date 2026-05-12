@@ -276,12 +276,6 @@
               </template>
             </el-table-column>
 
-            <el-table-column label="类型说明" width="140">
-              <template slot-scope="scope">
-                <el-input v-model.trim="scope.row.type" size="mini" class="table-cell-input" disabled />
-              </template>
-            </el-table-column>
-
             <el-table-column label="文件名称" min-width="420">
               <template slot-scope="scope">
                 <el-input v-model.trim="scope.row.name" size="mini" class="table-cell-input" disabled />

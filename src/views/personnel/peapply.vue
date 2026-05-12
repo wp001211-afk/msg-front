@@ -18,12 +18,14 @@
         </el-form-item>
 
         <el-form-item label="人员">
-          <el-input
-            v-model.trim="filters.personName"
-            clearable
-            placeholder="入库人员"
-            @keyup.enter.native="handleSearch"
-          />
+          <el-select v-model="filters.personName" clearable filterable placeholder="请选择入库人员">
+            <el-option
+              v-for="item in personFilterOptions"
+              :key="'filter-' + item.value"
+              :label="item.label"
+              :value="item.value"
+            />
+          </el-select>
         </el-form-item>
 
         <el-form-item label="事由">
@@ -142,7 +144,12 @@
               </el-form-item>
 
               <el-form-item label="入库人员" prop="personName">
-                <el-input v-model.trim="createForm.personName" :disabled="dialogReadonly" placeholder="入库人员" />
+                <user-popup-select
+                  v-model="createForm.personName"
+                  :disabled="dialogReadonly"
+                  title="选择入库人员"
+                  placeholder="请选择入库人员"
+                />
               </el-form-item>
 
               <el-form-item label="进库时间" prop="entryTime">
@@ -275,6 +282,8 @@ import {
   personAccessSubmit,
   personAccessUpdate
 } from "@/api/yewu/sumapi";
+import UserPopupSelect from "@/components/UserPopupSelect";
+import { fetchAllUserOptions, mergeCurrentUserOptions } from "../common/userOptions";
 
 function createEmptyProcessFlow() {
   return {
@@ -289,6 +298,9 @@ function createEmptyProcessFlow() {
 
 export default {
   name: "PersonAccessApplyList",
+  components: {
+    UserPopupSelect
+  },
   data() {
     return {
       filters: {
@@ -310,8 +322,9 @@ export default {
       dialogStep: 0,
       steps: ["填写申请表", "审批流程", "打印并上传审批表"],
       createForm: this.createEmptyForm(),
+      userOptions: [],
       createFormRules: {
-        personName: [{ required: true, message: "请输入入库人员", trigger: "blur" }],
+        personName: [{ required: true, message: "请选择入库人员", trigger: "change" }],
         entryTime: [{ required: true, message: "请选择进库时间", trigger: "change" }],
         leaveTime: [{ required: true, message: "请选择离库时间", trigger: "change" }],
         reason: [{ required: true, message: "请输入事由", trigger: "blur" }]
@@ -341,12 +354,26 @@ export default {
         return "新增申请";
       }
       return this.dialogReadonly ? "查看申请" : "编辑申请";
+    },
+    personFilterOptions() {
+      return mergeCurrentUserOptions(this.userOptions, this.filters.personName);
+    },
+    personDialogOptions() {
+      return mergeCurrentUserOptions(this.userOptions, this.createForm.personName);
     }
   },
   created() {
     this.loadRows();
+    this.loadUserOptions();
   },
   methods: {
+    async loadUserOptions() {
+      try {
+        this.userOptions = await fetchAllUserOptions();
+      } catch (error) {
+        this.userOptions = [];
+      }
+    },
     async loadRows() {
       try {
         const response = await personAccessList({

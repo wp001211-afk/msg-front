@@ -417,8 +417,13 @@ export function collectionCallDelete(data) {
 }
 
 // 调用申请可选用户列表
-export function collectionCallUserList(data) {
+export function collectionUserList(data) {
     return request(buildPagedPostConfig('/collection/call/userList', data))
+}
+
+// 调用申请可选用户列表
+export function collectionCallUserList(data) {
+    return collectionUserList(data)
 }
 
 // 高清图像调用申请列表

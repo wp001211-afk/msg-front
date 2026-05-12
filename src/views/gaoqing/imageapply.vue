@@ -122,11 +122,19 @@
               </el-form-item>
 
               <el-form-item label="申请人" prop="applicant">
-                <el-input v-model.trim="requestForm.applicant" placeholder="申请人" />
+                <user-popup-select
+                  v-model="requestForm.applicant"
+                  title="选择申请人"
+                  placeholder="请选择申请人"
+                />
               </el-form-item>
 
               <el-form-item label="经办人" prop="manager">
-                <el-input v-model.trim="requestForm.manager" placeholder="经办人" />
+                <user-popup-select
+                  v-model="requestForm.manager"
+                  title="选择经办人"
+                  placeholder="请选择经办人"
+                />
               </el-form-item>
 
               <el-form-item label="调用时间" prop="requestedAt">
@@ -195,7 +203,6 @@
                   {{ scope.$index + 1 }}
                 </template>
               </el-table-column>
-              <el-table-column prop="mimeType" label="类型说明" min-width="180" show-overflow-tooltip />
               <el-table-column prop="fileName" label="文件名称" min-width="320" show-overflow-tooltip />
               <el-table-column prop="fileSuffix" label="后缀名" width="110" align="center" />
               <el-table-column prop="fileSize" label="大小" width="110" align="center" />
@@ -303,7 +310,20 @@
             <el-table-column prop="form" label="形态形制" width="100" align="center" />
             <el-table-column label="图片" width="118" align="center">
               <template slot-scope="scope">
-                <div :class="['detail-thumb', 'detail-thumb--' + scope.row.thumbTone]"></div>
+                <el-image
+                  v-if="getDetailImageUrl(scope.row)"
+                  :src="getDetailImageUrl(scope.row)"
+                  :preview-src-list="[getDetailImageUrl(scope.row)]"
+                  fit="cover"
+                  class="detail-thumb__image"
+                >
+                  <div slot="error" class="detail-thumb detail-thumb--empty">
+                    <i class="el-icon-picture-outline" />
+                  </div>
+                </el-image>
+                <div v-else class="detail-thumb detail-thumb--empty">
+                  <i class="el-icon-picture-outline" />
+                </div>
               </template>
             </el-table-column>
             <el-table-column prop="storageStatus" label="库存状态" width="100" align="center" />
@@ -333,6 +353,8 @@ import {
   inventoryList,
   inventoryDetail
 } from "@/api/yewu/sumapi";
+import UserPopupSelect from "@/components/UserPopupSelect";
+import { fetchAllUserOptions, mergeCurrentUserOptions } from "../common/userOptions";
 
 const approvalStatusOptions = ["草稿", "待审核", "审核中", "已通过", "已归档"];
 const IMAGE_CALL_ATTACHMENT_BIZ_TYPE = "cpdygq";
@@ -428,6 +450,7 @@ function normalizeDetailRows(source) {
       form: detail.form || "",
       storageStatus: detail.storageStatus || "",
       imageNeeded: detail.imageNeeded || "是",
+      previewImage: detail.previewImage || item.previewImage || "",
       thumbTone: detail.thumbTone || "plain"
     };
   });
@@ -468,6 +491,26 @@ function formatFileSize(size) {
   return `${value} B`;
 }
 
+function normalizeImageUrl(source) {
+  if (!source) {
+    return "";
+  }
+  if (/^(data:|blob:|https?:\/\/)/i.test(source)) {
+    return source;
+  }
+  const baseApi = process.env.VUE_APP_BASE_API || "";
+  if (!baseApi) {
+    return source;
+  }
+  if (source.indexOf(baseApi) === 0) {
+    return source;
+  }
+  if (source.charAt(0) === "/") {
+    return `${baseApi}${source}`;
+  }
+  return `${baseApi}/${source}`;
+}
+
 function normalizeAttachmentRows(rows) {
   return (rows || []).map((item) => ({
     ...item,
@@ -482,6 +525,9 @@ function normalizeAttachmentRows(rows) {
 
 export default {
   name: "ImageCallApply",
+  components: {
+    UserPopupSelect
+  },
   data() {
     return {
       filters: {
@@ -518,6 +564,7 @@ export default {
       processDialogVisible: false,
       processDialogLoading: false,
       processFlowData: createEmptyProcessFlow(),
+      userOptions: [],
       uploadAction: process.env.VUE_APP_BASE_API + "/collection/file/upload",
       uploadHeaders: {
         Authorization: "Bearer " + getToken()
@@ -533,7 +580,7 @@ export default {
           { required: true, message: "请输入调用部门", trigger: "blur" }
         ],
         applicant: [
-          { required: true, message: "请输入申请人", trigger: "blur" }
+          { required: true, message: "请选择申请人", trigger: "change" }
         ],
         reason: [
           { required: true, message: "请输入调用事由", trigger: "blur" }
@@ -556,13 +603,35 @@ export default {
     listPageRows() {
       const start = (this.listPage - 1) * this.listPageSize;
       return this.collectionLists.slice(start, start + this.listPageSize);
+    },
+    applicantUserOptions() {
+      return mergeCurrentUserOptions(this.userOptions, this.requestForm.applicant);
+    },
+    managerUserOptions() {
+      return mergeCurrentUserOptions(this.userOptions, this.requestForm.manager);
     }
   },
   created() {
     this.fetchList();
     this.loadCollectionLists();
+    this.loadUserOptions();
   },
   methods: {
+    getDetailImageUrl(row) {
+      if (!row) {
+        return "";
+      }
+      return normalizeImageUrl(
+        row.previewImage || row.imageUrl || row.fileUrl || row.url || row.pictureUrl
+      );
+    },
+    async loadUserOptions() {
+      try {
+        this.userOptions = await fetchAllUserOptions();
+      } catch (error) {
+        this.userOptions = [];
+      }
+    },
     approvalTagType(status) {
       return {
         草稿: "info",
@@ -1319,26 +1388,30 @@ export default {
   height: 50px;
   margin: 0 auto;
   border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f5f7fa;
+  border: 1px solid #dcdfe6;
+  color: #b7c0cd;
 }
 
-.detail-thumb--forest {
-  background: linear-gradient(135deg, #7ab977, #2f6f5f);
+.detail-thumb--empty {
+  background: #f5f7fa;
 }
 
-.detail-thumb--jade {
-  background: linear-gradient(135deg, #95b9d8, #4b7f8f);
+.detail-thumb__image {
+  width: 70px;
+  height: 50px;
+  margin: 0 auto;
+  border-radius: 4px;
+  display: block;
 }
 
-.detail-thumb--rose {
-  background: linear-gradient(135deg, #d3a36d, #c46f4e);
-}
-
-.detail-thumb--gold {
-  background: linear-gradient(135deg, #ead39c, #c6944e);
-}
-
-.detail-thumb--ink {
-  background: linear-gradient(135deg, #818792, #313947);
+.detail-thumb__image ::v-deep .el-image__inner {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 @media (max-width: 1400px) {
@@ -1413,7 +1486,3 @@ export default {
   }
 }
 </style>
-
-
-
-

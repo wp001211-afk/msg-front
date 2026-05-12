@@ -83,7 +83,16 @@
                     <el-table-column prop="author" label="作者" width="120" show-overflow-tooltip />
                     <el-table-column label="图片" width="120" align="center">
                         <template slot-scope="{ row }">
-                            <div class="collection-thumb" :class="'collection-thumb--' + (row.thumbTone || 'plain')" />
+                            <el-image v-if="getCollectionImageUrl(row)" :src="getCollectionImageUrl(row)"
+                                :preview-src-list="[getCollectionImageUrl(row)]" fit="cover"
+                                class="collection-thumb__image">
+                                <div slot="error" class="collection-thumb collection-thumb--plain collection-thumb--empty">
+                                    <i class="el-icon-picture-outline" />
+                                </div>
+                            </el-image>
+                            <div v-else class="collection-thumb collection-thumb--plain collection-thumb--empty">
+                                <i class="el-icon-picture-outline" />
+                            </div>
                         </template>
                     </el-table-column>
                 </el-table>
@@ -158,8 +167,16 @@
                     <el-table-column prop="socialOpen" label="社会开放" width="100" show-overflow-tooltip />
                     <el-table-column label="图片" width="100" align="center">
                         <template slot-scope="{ row }">
-                            <div class="collection-thumb collection-thumb--sm"
-                                :class="'collection-thumb--' + (row.thumbTone || 'plain')" />
+                            <el-image v-if="getCollectionImageUrl(row)" :src="getCollectionImageUrl(row)"
+                                :preview-src-list="[getCollectionImageUrl(row)]" fit="cover"
+                                class="collection-thumb__image collection-thumb__image--sm">
+                                <div slot="error" class="collection-thumb collection-thumb--sm collection-thumb--plain collection-thumb--empty">
+                                    <i class="el-icon-picture-outline" />
+                                </div>
+                            </el-image>
+                            <div v-else class="collection-thumb collection-thumb--sm collection-thumb--plain collection-thumb--empty">
+                                <i class="el-icon-picture-outline" />
+                            </div>
                         </template>
                     </el-table-column>
                     <el-table-column label="库存状态" width="100" align="center">
@@ -393,6 +410,29 @@ export default {
             }
 
             return count === undefined || count === null || count === '' ? 0 : count
+        },
+        normalizeUploadedImageUrl(source) {
+            if (!source || typeof source !== 'string') {
+                return ''
+            }
+            if (/^(https?:|data:|blob:)/.test(source)) {
+                return source
+            }
+            if (source.indexOf(process.env.VUE_APP_BASE_API) === 0) {
+                return source
+            }
+            if (source.charAt(0) === '/') {
+                return process.env.VUE_APP_BASE_API + source
+            }
+            return process.env.VUE_APP_BASE_API + '/' + source
+        },
+        getCollectionImageUrl(record) {
+            if (!record) {
+                return ''
+            }
+            return this.normalizeUploadedImageUrl(
+                record.previewImage || record.imageUrl || record.fileUrl || record.url || record.pictureUrl
+            )
         },
         clearSelection(refName) {
             var self = this
@@ -1118,6 +1158,35 @@ export default {
 
 .collection-thumb--plain {
     background: linear-gradient(135deg, #9aa6b4 0%, #d8e0e8 100%);
+}
+
+.collection-thumb--empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+    font-size: 24px;
+}
+
+.collection-thumb__image {
+    width: 88px;
+    height: 62px;
+    margin: 0 auto;
+    border-radius: 6px;
+    overflow: hidden;
+    display: block;
+}
+
+.collection-thumb__image--sm {
+    width: 84px;
+    height: 60px;
+}
+
+.collection-thumb__image ::v-deep .el-image__inner {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 6px;
 }
 
 .collection-link {

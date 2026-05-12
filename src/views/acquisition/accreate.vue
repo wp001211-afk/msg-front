@@ -24,12 +24,14 @@
         </el-form-item>
 
         <el-form-item label="项目负责人">
-          <el-input
-            v-model.trim="filters.manager"
-            clearable
-            placeholder="项目负责人"
-            @keyup.enter.native="handleSearch"
-          />
+          <el-select v-model="filters.manager" clearable filterable placeholder="请选择项目负责人">
+            <el-option
+              v-for="item in managerFilterOptions"
+              :key="'filter-' + item.value"
+              :label="item.label"
+              :value="item.value"
+            />
+          </el-select>
         </el-form-item>
 
         <el-form-item class="acquisition-filter-form__submit">
@@ -164,7 +166,12 @@
 
               <el-col :xl="12" :lg="12" :md="24">
                 <el-form-item label="项目负责人" prop="manager">
-                  <el-input v-model.trim="form.manager" :disabled="dialogReadonly" placeholder="请输入项目负责人" />
+                  <user-popup-select
+                    v-model="form.manager"
+                    :disabled="dialogReadonly"
+                    title="选择项目负责人"
+                    placeholder="请选择项目负责人"
+                  />
                 </el-form-item>
               </el-col>
 
@@ -382,7 +389,6 @@
               </template>
             </el-table-column>
 
-            <el-table-column label="类型说明" min-width="150" prop="mimeType" show-overflow-tooltip />
             <el-table-column label="文件名称" min-width="380" prop="fileName" show-overflow-tooltip />
             <el-table-column label="后缀名" width="90" align="center" prop="fileSuffix" />
             <el-table-column label="大小" width="110" align="center" prop="fileSize" />
@@ -478,7 +484,9 @@ import {
   collectionFileList,
   collectionFilePreview
 } from "@/api/yewu/sumapi";
+import UserPopupSelect from "@/components/UserPopupSelect";
 import { acquisitionMethodOptions, isFreeAcquisitionMethod } from "@/mock/acquisitionData";
+import { fetchAllUserOptions, mergeCurrentUserOptions } from "../common/userOptions";
 
 const ACQUISITION_ATTACHMENT_BIZ_TYPE = "cpzjfj";
 const APPROVAL_WORKFLOW_STEPS = ["提交申请", "一级审核", "二级审核", "审批完成"];
@@ -658,6 +666,9 @@ function normalizeProjectRow(row) {
 
 export default {
   name: "AcquisitionProjectCreateList",
+  components: {
+    UserPopupSelect
+  },
   data() {
     return {
       loading: false,
@@ -688,6 +699,7 @@ export default {
       dialogReadonly: false,
       dialogStepIndex: 0,
       form: createDefaultForm(),
+      userOptions: [],
       artworks: [],
       selectedArtworkRows: [],
       attachments: [],
@@ -697,7 +709,7 @@ export default {
       processFlowData: createEmptyProcessFlow(),
       formRules: {
         name: [{ required: true, message: "请输入项目名称", trigger: "blur" }],
-        manager: [{ required: true, message: "请输入项目负责人", trigger: "blur" }],
+        manager: [{ required: true, message: "请选择项目负责人", trigger: "change" }],
         method: [{ required: true, message: "请选择征集方式", trigger: "change" }],
         projectIntro: [{ required: true, message: "请输入项目简介", trigger: "blur" }],
         donorIntro: [{ required: true, message: "请输入相关单位/个人简介", trigger: "blur" }]
@@ -719,12 +731,26 @@ export default {
         return "征集项目申请";
       }
       return this.dialogReadonly ? "征集项目查看" : "继续办理征集项目";
+    },
+    managerFilterOptions() {
+      return mergeCurrentUserOptions(this.userOptions, this.filters.manager);
+    },
+    managerDialogOptions() {
+      return mergeCurrentUserOptions(this.userOptions, this.form.manager);
     }
   },
   created() {
     this.fetchList();
+    this.loadUserOptions();
   },
   methods: {
+    async loadUserOptions() {
+      try {
+        this.userOptions = await fetchAllUserOptions();
+      } catch (error) {
+        this.userOptions = [];
+      }
+    },
     formatDateTimeText(value) {
       if (!value) {
         return "--";

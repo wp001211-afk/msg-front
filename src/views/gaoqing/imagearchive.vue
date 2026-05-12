@@ -159,7 +159,6 @@
         <div class="detail-block-title" style="margin-top:12px">附件材料</div>
         <el-table :data="currentRecord.attachments || []" border size="small" class="detail-table">
           <el-table-column type="index" label="序" width="50" align="center" />
-          <el-table-column prop="typeName" label="类型说明" min-width="160" />
           <el-table-column prop="fileName" label="文件名称" min-width="280" />
           <el-table-column prop="ext" label="后缀名" width="90" align="center" />
           <el-table-column prop="size" label="大小" width="90" align="center" />

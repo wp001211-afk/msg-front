@@ -65,42 +65,22 @@
                         <el-row :gutter="24">
                             <el-col :span="6">
                                 <el-form-item label="调用人" class="required-label">
-                                    <el-input
+                                    <user-popup-select
                                         v-model="form.caller"
                                         :disabled="isViewMode"
-                                        readonly
+                                        title="选择调用人"
                                         placeholder="请选择调用人"
-                                        @focus.native="openUserDialog('caller')"
-                                    >
-                                        <el-button
-                                            slot="append"
-                                            icon="el-icon-search"
-                                            :disabled="isViewMode"
-                                            @click="openUserDialog('caller')"
-                                        >
-                                            选择
-                                        </el-button>
-                                    </el-input>
+                                    />
                                 </el-form-item>
                             </el-col>
                             <el-col :span="6">
                                 <el-form-item label="经办人">
-                                    <el-input
+                                    <user-popup-select
                                         v-model="form.handler"
                                         :disabled="isViewMode"
-                                        readonly
+                                        title="选择经办人"
                                         placeholder="请选择经办人"
-                                        @focus.native="openUserDialog('handler')"
-                                    >
-                                        <el-button
-                                            slot="append"
-                                            icon="el-icon-search"
-                                            :disabled="isViewMode"
-                                            @click="openUserDialog('handler')"
-                                        >
-                                            选择
-                                        </el-button>
-                                    </el-input>
+                                    />
                                 </el-form-item>
                             </el-col>
                             <el-col :span="6">
@@ -196,42 +176,22 @@
                         <el-row :gutter="14">
                             <el-col :span="12">
                                 <el-form-item label="调用人">
-                                    <el-input
+                                    <user-popup-select
                                         v-model="form.caller"
                                         :disabled="isViewMode"
-                                        readonly
+                                        title="选择调用人"
                                         placeholder="请选择调用人"
-                                        @focus.native="openUserDialog('caller')"
-                                    >
-                                        <el-button
-                                            slot="append"
-                                            icon="el-icon-search"
-                                            :disabled="isViewMode"
-                                            @click="openUserDialog('caller')"
-                                        >
-                                            选择
-                                        </el-button>
-                                    </el-input>
+                                    />
                                 </el-form-item>
                             </el-col>
                             <el-col :span="12">
                                 <el-form-item label="经办人">
-                                    <el-input
+                                    <user-popup-select
                                         v-model="form.handler"
                                         :disabled="isViewMode"
-                                        readonly
+                                        title="选择经办人"
                                         placeholder="请选择经办人"
-                                        @focus.native="openUserDialog('handler')"
-                                    >
-                                        <el-button
-                                            slot="append"
-                                            icon="el-icon-search"
-                                            :disabled="isViewMode"
-                                            @click="openUserDialog('handler')"
-                                        >
-                                            选择
-                                        </el-button>
-                                    </el-input>
+                                    />
                                 </el-form-item>
                             </el-col>
                         </el-row>
@@ -355,7 +315,6 @@
                     </div>
                     <el-table v-loading="attachmentLoading" :data="requestFiles" size="small" border empty-text="暂无数据">
                         <el-table-column type="index" label="序号" width="72" align="center" />
-                        <el-table-column prop="mimeType" label="类型说明" min-width="160" show-overflow-tooltip />
                         <el-table-column prop="fileName" label="文件名称" min-width="260" show-overflow-tooltip />
                         <el-table-column prop="fileSuffix" label="后缀名" width="100" align="center" />
                         <el-table-column prop="fileSize" label="大小" width="100" align="center" />
@@ -393,7 +352,6 @@
                     </div>
                     <el-table v-loading="attachmentLoading" :data="requestFiles" size="small" border empty-text="暂无数据">
                         <el-table-column type="index" label="序号" width="56" align="center" />
-                        <el-table-column prop="mimeType" label="类型说明" min-width="150" show-overflow-tooltip />
                         <el-table-column prop="fileName" label="文件名称" min-width="220" show-overflow-tooltip />
                         <el-table-column prop="fileSuffix" label="后缀名" width="100" align="center" />
                         <el-table-column prop="fileSize" label="大小" width="100" align="center" />
@@ -477,13 +435,26 @@
                     <el-table-column prop="size" label="尺寸" min-width="300" />
                     <el-table-column prop="actualCount" label="实际数量" width="96" />
                     <el-table-column prop="registerNo" label="藏品登记号" width="120" />
-                    <el-table-column prop="author" label="作者" width="110" />
-                    <el-table-column prop="form" label="形态形制" width="100" />
-                    <el-table-column label="图片" width="118">
-                        <template slot-scope="{ row }">
-                            <div :class="['detail-thumb', 'detail-thumb--' + row.thumbTone]"></div>
-                        </template>
-                    </el-table-column>
+	                    <el-table-column prop="author" label="作者" width="110" />
+	                    <el-table-column prop="form" label="形态形制" width="100" />
+	                    <el-table-column label="图片" width="118">
+	                        <template slot-scope="{ row }">
+	                            <el-image
+	                                v-if="getDetailImageUrl(row)"
+	                                :src="getDetailImageUrl(row)"
+	                                :preview-src-list="[getDetailImageUrl(row)]"
+	                                fit="cover"
+	                                class="detail-thumb__image"
+	                            >
+	                                <div slot="error" class="detail-thumb detail-thumb--empty">
+	                                    <i class="el-icon-picture-outline" />
+	                                </div>
+	                            </el-image>
+	                            <div v-else class="detail-thumb detail-thumb--empty">
+	                                <i class="el-icon-picture-outline" />
+	                            </div>
+	                        </template>
+	                    </el-table-column>
                     <el-table-column prop="storageStatus" label="库存状态" width="100" />
                 </el-table>
             </div>
@@ -589,7 +560,9 @@ import {
     collectionFilePreview,
     collectionFileDelete
 } from "@/api/yewu/sumapi";
+import UserPopupSelect from "@/components/UserPopupSelect";
 import { getCurrentUserFileQuery } from "../common/attachmentSupplement";
+import { fetchAllUserOptions, mergeCurrentUserOptions } from "../common/userOptions";
 
 const CALL_REQUEST_ATTACHMENT_BIZ_TYPE = "cpdysq";
 
@@ -740,8 +713,31 @@ function formatFileSize(size) {
     return (value / 1024 / 1024 / 1024).toFixed(1) + "GB";
 }
 
+function normalizeImageUrl(source) {
+    if (!source) {
+        return "";
+    }
+    if (/^(data:|blob:|https?:\/\/)/i.test(source)) {
+        return source;
+    }
+    var baseApi = process.env.VUE_APP_BASE_API || "";
+    if (!baseApi) {
+        return source;
+    }
+    if (source.indexOf(baseApi) === 0) {
+        return source;
+    }
+    if (source.charAt(0) === "/") {
+        return baseApi + source;
+    }
+    return baseApi + "/" + source;
+}
+
 export default {
     name: "CollectionCall",
+    components: {
+        UserPopupSelect
+    },
     props: {
         recordId: {
             type: [String, Number],
@@ -801,6 +797,7 @@ export default {
                 Authorization: "Bearer " + getToken()
             },
             requestFiles: [],
+            userOptions: [],
             attachments: buildAttachmentsByRequestType("inside"),
             timeline: buildTimelineByRequestType("inside")
         };
@@ -834,6 +831,12 @@ export default {
         listPageRows() {
             const start = (this.listPage - 1) * this.listPageSize;
             return this.collectionLists.slice(start, start + this.listPageSize);
+        },
+        callerUserOptions() {
+            return mergeCurrentUserOptions(this.userOptions, this.form.caller);
+        },
+        handlerUserOptions() {
+            return mergeCurrentUserOptions(this.userOptions, this.form.handler);
         }
     },
     watch: {
@@ -871,9 +874,17 @@ export default {
             this.userCurrentRow = null;
             this.userQuery = createEmptyUserQuery();
             this.requestFiles = [];
+            this.userOptions = [];
             this.steps = buildStepsByRequestType(this.form.requestType);
             this.attachments = buildAttachmentsByRequestType(this.form.requestType);
             this.timeline = buildTimelineByRequestType(this.form.requestType);
+        },
+        async loadUserOptions() {
+            try {
+                this.userOptions = await fetchAllUserOptions();
+            } catch (error) {
+                this.userOptions = [];
+            }
         },
         async initPage() {
             const recordId = this.resolvedRecordId;
@@ -881,6 +892,7 @@ export default {
             this.resetPageState();
             this.isViewMode = this.resolvedMode === "view";
             this.recordNo = recordNo || "";
+            await this.loadUserOptions();
             await this.loadCollectionLists();
             if (recordId || this.recordNo) {
                 await this.loadDraftDetail({ id: recordId || undefined, recordNo: this.recordNo || undefined });
@@ -960,6 +972,14 @@ export default {
                 author: row.author,
                 storageStatus: row.storageStatus || "--"
             };
+        },
+        getDetailImageUrl(row) {
+            if (!row) {
+                return "";
+            }
+            return normalizeImageUrl(
+                row.previewImage || row.imageUrl || row.fileUrl || row.url || row.pictureUrl
+            );
         },
         resolveUserDisplayName(row) {
             if (!row) {
@@ -1740,28 +1760,30 @@ export default {
     height: 52px;
     border-radius: 4px;
     margin: 0 auto;
-    background-size: cover;
-    background-position: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #f5f7fa;
+    border: 1px solid #dcdfe6;
+    color: #b7c0cd;
 }
 
-.detail-thumb--forest {
-    background: linear-gradient(135deg, #7ab977, #2f6f5f);
+.detail-thumb--empty {
+    background: #f5f7fa;
 }
 
-.detail-thumb--jade {
-    background: linear-gradient(135deg, #95b9d8, #4b7f8f);
+.detail-thumb__image {
+    width: 76px;
+    height: 52px;
+    border-radius: 4px;
+    display: block;
+    margin: 0 auto;
 }
 
-.detail-thumb--rose {
-    background: linear-gradient(135deg, #d3a36d, #c46f4e);
-}
-
-.detail-thumb--gold {
-    background: linear-gradient(135deg, #ead39c, #c6944e);
-}
-
-.detail-thumb--ink {
-    background: linear-gradient(135deg, #818792, #313947);
+.detail-thumb__image ::v-deep .el-image__inner {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
 }
 
 .dialog-footer {

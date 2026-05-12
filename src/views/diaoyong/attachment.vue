@@ -184,7 +184,6 @@
             <div class="call-attachment-block__tip">上传后点击保存，附件会绑定到当前调用申请。</div>
             <el-table :data="attachmentRows" border class="call-attachment-detail-table" empty-text="暂无附件">
               <el-table-column type="index" label="序号" width="60" align="center" />
-              <el-table-column prop="mimeType" label="类型说明" min-width="160" show-overflow-tooltip />
               <el-table-column prop="fileName" label="文件名称" min-width="260" show-overflow-tooltip />
               <el-table-column prop="fileSuffix" label="后缀名" width="100" align="center" />
               <el-table-column prop="fileSize" label="大小" width="100" align="center" />

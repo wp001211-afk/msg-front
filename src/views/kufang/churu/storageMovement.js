@@ -54,6 +54,26 @@ export function formatDialogDate(value) {
   return String(value).slice(0, 10);
 }
 
+export function normalizeImageUrl(source) {
+  if (!source) {
+    return "";
+  }
+  if (/^(data:|blob:|https?:\/\/)/i.test(source)) {
+    return source;
+  }
+  const baseApi = process.env.VUE_APP_BASE_API || "";
+  if (!baseApi) {
+    return source;
+  }
+  if (source.indexOf(baseApi) === 0) {
+    return source;
+  }
+  if (source.charAt(0) === "/") {
+    return baseApi + source;
+  }
+  return baseApi + "/" + source;
+}
+
 export function normalizeCallListRows(rows) {
   return (rows || []).map((item) => {
     const requestType = item.requestType || "inside";
@@ -134,7 +154,7 @@ export function mapCallInventoryToOutboundDetail(row) {
     quantity: row.quantity || 1,
     code: row.code || "",
     form: row.form || "",
-    hasImg: Boolean(row.previewImage) || true,
+    hasImg: Boolean(row.previewImage),
     previewImage: row.previewImage || "",
     statusNote: row.storageStatus || "",
     storageArea: row.storageArea || ""
@@ -150,7 +170,7 @@ export function mapCallInventoryToInboundDetail(row) {
     quantity: row.quantity || 1,
     code: row.code || "",
     form: row.form || "",
-    hasImg: Boolean(row.previewImage) || true,
+    hasImg: Boolean(row.previewImage),
     previewImage: row.previewImage || "",
     statusNote: row.storageStatus || "",
     storageArea: row.storageArea || ""

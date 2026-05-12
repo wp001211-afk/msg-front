@@ -224,7 +224,6 @@
                         <div class="repair-approval-section__title">修复图片</div>
                         <el-table :data="imageFiles" border size="small" empty-text="暂无数据">
                             <el-table-column type="index" label="序" width="50" align="center" />
-                            <el-table-column prop="mimeType" label="类型说明" min-width="160" show-overflow-tooltip />
                             <el-table-column prop="fileName" label="文件名称" min-width="240" show-overflow-tooltip />
                             <el-table-column prop="fileSuffix" label="后缀名" width="100" align="center" />
                             <el-table-column prop="fileSize" label="大小" width="100" align="center" />
@@ -241,7 +240,6 @@
                         <div class="repair-approval-section__title">附件材料</div>
                         <el-table :data="attachmentFiles" border size="small" empty-text="暂无数据">
                             <el-table-column type="index" label="序" width="50" align="center" />
-                            <el-table-column prop="mimeType" label="类型说明" min-width="160" show-overflow-tooltip />
                             <el-table-column prop="fileName" label="文件名称" min-width="240" show-overflow-tooltip />
                             <el-table-column prop="fileSuffix" label="后缀名" width="100" align="center" />
                             <el-table-column prop="fileSize" label="大小" width="100" align="center" />

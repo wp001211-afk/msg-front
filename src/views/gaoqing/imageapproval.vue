@@ -186,7 +186,6 @@
               empty-text="暂无附件"
             >
               <el-table-column type="index" label="序号" width="60" align="center" />
-              <el-table-column prop="mimeType" label="类型说明" min-width="180" show-overflow-tooltip />
               <el-table-column prop="fileName" label="文件名称" min-width="260" show-overflow-tooltip />
               <el-table-column prop="fileSuffix" label="后缀名" width="100" align="center" />
               <el-table-column prop="fileSize" label="大小" width="100" align="center" />

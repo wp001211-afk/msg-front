@@ -193,7 +193,6 @@ export default {
                 { title: "图片", dataIndex: "image", width: 80, scopedSlots: { customRender: "image" } }
             ],
             attachmentColumns: [
-                { title: "类型说明", dataIndex: "type", width: 120 },
                 { title: "文件名称", dataIndex: "name" },
                 { title: "后缀名", dataIndex: "ext", width: 80 },
                 { title: "大小", dataIndex: "size", width: 90 },

@@ -162,7 +162,6 @@
             <div class="storage-attachment-block__tip">上传后点击保存，附件会绑定到当前入库单。</div>
             <el-table :data="transferAttachmentRows" border class="storage-attachment-detail-table" empty-text="暂无附件">
               <el-table-column type="index" label="序号" width="60" align="center" />
-              <el-table-column prop="mimeType" label="类型说明" min-width="160" show-overflow-tooltip />
               <el-table-column prop="fileName" label="文件名称" min-width="260" show-overflow-tooltip />
               <el-table-column prop="fileSuffix" label="后缀名" width="100" align="center" />
               <el-table-column prop="fileSize" label="大小" width="100" align="center" />
@@ -188,7 +187,6 @@
             <div class="storage-attachment-block__tip">支持先上传，再点击保存绑定到入库记录。</div>
             <el-table :data="conditionAttachmentRows" border class="storage-attachment-detail-table" empty-text="暂无附件">
               <el-table-column type="index" label="序号" width="60" align="center" />
-              <el-table-column prop="mimeType" label="类型说明" min-width="160" show-overflow-tooltip />
               <el-table-column prop="fileName" label="文件名称" min-width="260" show-overflow-tooltip />
               <el-table-column prop="fileSuffix" label="后缀名" width="100" align="center" />
               <el-table-column prop="fileSize" label="大小" width="100" align="center" />

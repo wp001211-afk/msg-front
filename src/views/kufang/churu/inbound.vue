@@ -118,7 +118,11 @@
                         </el-col>
                         <el-col :span="6">
                             <el-form-item label="移交人">
-                                <el-input v-model.trim="dialogForm.transferPerson" placeholder="请输入移交人" />
+                                <user-popup-select
+                                    v-model="dialogForm.transferPerson"
+                                    title="选择移交人"
+                                    placeholder="请选择移交人"
+                                />
                             </el-form-item>
                         </el-col>
                     </el-row>
@@ -136,7 +140,11 @@
                         </el-col>
                         <el-col :span="6">
                             <el-form-item label="接收人">
-                                <el-input v-model.trim="dialogForm.receivePerson" placeholder="请输入接收人" />
+                                <user-popup-select
+                                    v-model="dialogForm.receivePerson"
+                                    title="选择接收人"
+                                    placeholder="请选择接收人"
+                                />
                             </el-form-item>
                         </el-col>
                         <el-col :span="6">
@@ -155,7 +163,11 @@
                         </el-col>
                         <el-col :span="6">
                             <el-form-item label="库房管理员">
-                                <el-input v-model.trim="dialogForm.manager" placeholder="请输入库房管理员" />
+                                <user-popup-select
+                                    v-model="dialogForm.manager"
+                                    title="选择库房管理员"
+                                    placeholder="请选择库房管理员"
+                                />
                             </el-form-item>
                         </el-col>
                     </el-row>
@@ -175,14 +187,27 @@
                     <el-table-column prop="quantity" label="实际数量" width="80" align="center" />
                     <el-table-column prop="code" label="藏品登记号" width="110" />
                     <el-table-column prop="form" label="形态形制" width="100" />
-                    <el-table-column label="图片" width="80" align="center">
-                        <template slot="header">
-                            图片 <el-checkbox checked disabled />
-                        </template>
-                        <template slot-scope="{ row }">
-                            <div v-if="row.hasImg" class="mock-img-box"></div>
-                        </template>
-                    </el-table-column>
+	                    <el-table-column label="图片" width="80" align="center">
+	                        <template slot="header">
+	                            图片 <el-checkbox checked disabled />
+	                        </template>
+	                        <template slot-scope="{ row }">
+	                            <el-image
+	                                v-if="getPreviewImageUrl(row)"
+	                                :src="getPreviewImageUrl(row)"
+	                                :preview-src-list="[getPreviewImageUrl(row)]"
+	                                fit="cover"
+	                                class="mock-img-box__image"
+	                            >
+	                                <div slot="error" class="mock-img-box mock-img-box--empty">
+	                                    <i class="el-icon-picture-outline" />
+	                                </div>
+	                            </el-image>
+	                            <div v-else class="mock-img-box mock-img-box--empty">
+	                                <i class="el-icon-picture-outline" />
+	                            </div>
+	                        </template>
+	                    </el-table-column>
                     <el-table-column prop="statusNote" label="现状备注" min-width="120" />
                     <el-table-column prop="storageArea" label="库存区域" min-width="100" />
                 </el-table>
@@ -203,7 +228,6 @@
                 </div>
                 <el-table :data="dialogTransferFiles" size="small" empty-text="暂无数据">
                     <el-table-column type="index" label="序" width="50" align="center" />
-                    <el-table-column prop="mimeType" label="类型说明" width="180" show-overflow-tooltip />
                     <el-table-column prop="fileName" label="文件名称" min-width="220" show-overflow-tooltip />
                     <el-table-column prop="fileSuffix" label="后缀名" width="100" align="center" />
                     <el-table-column prop="fileSize" label="大小" width="100" align="center" />
@@ -232,7 +256,6 @@
                 </div>
                 <el-table :data="dialogConditionFiles" size="small" empty-text="暂无数据">
                     <el-table-column type="index" label="序" width="50" align="center" />
-                    <el-table-column prop="mimeType" label="类型说明" width="180" show-overflow-tooltip />
                     <el-table-column prop="fileName" label="文件名称" min-width="220" show-overflow-tooltip />
                     <el-table-column prop="fileSuffix" label="后缀名" width="100" align="center" />
                     <el-table-column prop="fileSize" label="大小" width="100" align="center" />
@@ -323,9 +346,13 @@
                         <el-option label="馆外" value="馆外" />
                     </el-select>
                 </div>
-                <el-input v-model.trim="callFilters.person" placeholder="请输入关键字" size="small" style="width: 150px">
-                    <template slot="prepend">调用人</template>
-                </el-input>
+                <div class="filter-group">
+                    <span class="filter-label">调用人</span>
+                    <el-select v-model="callFilters.person" placeholder="请选择" size="small" style="width: 150px"
+                        clearable filterable>
+                        <el-option v-for="item in userSelectOptions" :key="'call-filter-' + item.value" :label="item.label" :value="item.value" />
+                    </el-select>
+                </div>
                 <el-button type="primary" size="small" plain @click="handleCallSearch">查询</el-button>
             </div>
 
@@ -361,14 +388,27 @@
                 <el-table-column prop="code" label="藏品登记号" width="100" />
                 <el-table-column prop="author" label="作者" width="80" />
                 <el-table-column prop="form" label="形态形制" width="90" />
-                <el-table-column label="图片" width="80" align="center">
-                    <template slot="header">
-                        图片 <el-checkbox checked disabled />
-                    </template>
-                    <template>
-                        <div class="mock-img-box mock-img-box--blue"></div>
-                    </template>
-                </el-table-column>
+	                <el-table-column label="图片" width="80" align="center">
+	                    <template slot="header">
+	                        图片 <el-checkbox checked disabled />
+	                    </template>
+	                    <template slot-scope="{ row }">
+	                        <el-image
+	                            v-if="getPreviewImageUrl(row)"
+	                            :src="getPreviewImageUrl(row)"
+	                            :preview-src-list="[getPreviewImageUrl(row)]"
+	                            fit="cover"
+	                            class="mock-img-box__image"
+	                        >
+	                            <div slot="error" class="mock-img-box mock-img-box--empty">
+	                                <i class="el-icon-picture-outline" />
+	                            </div>
+	                        </el-image>
+	                        <div v-else class="mock-img-box mock-img-box--empty">
+	                            <i class="el-icon-picture-outline" />
+	                        </div>
+	                    </template>
+	                </el-table-column>
             </el-table>
 
             <div slot="footer">
@@ -386,10 +426,8 @@
                 </el-input>
                 <div class="filter-group">
                     <span class="filter-label">库管员</span>
-                    <el-select v-model="restorationFilters.manager" size="small" style="width: 120px" clearable>
-                        <el-option label="本人" value="本人" />
-                        <el-option label="张黛儿" value="张黛儿" />
-                        <el-option label="吴佳宁" value="吴佳宁" />
+                    <el-select v-model="restorationFilters.manager" size="small" style="width: 150px" clearable filterable>
+                        <el-option v-for="item in userSelectOptions" :key="'rest-filter-' + item.value" :label="item.label" :value="item.value" />
                     </el-select>
                 </div>
                 <el-button type="primary" size="small" plain @click="handleRestorationSearch">查询</el-button>
@@ -454,12 +492,14 @@ import {
     storageMovementSubmit,
     storageMovementUpdate
 } from "@/api/yewu/sumapi";
+import UserPopupSelect from "@/components/UserPopupSelect";
 import {
     buildInboundPayload,
     createInboundDialogForm,
     formatDialogDate,
     mapCallInventoryToInboundDetail,
     mapMovementToInboundForm,
+    normalizeImageUrl,
     normalizeCallListRows,
     normalizeFileRows,
     normalizeInventoryDetailRows,
@@ -467,6 +507,7 @@ import {
     normalizeMovementRows
 } from "./storageMovement";
 import { normalizeRestorationImageRows, normalizeRestorationRows } from "../xiufu/restorationApply";
+import { fetchAllUserOptions, mergeCurrentUserOptions } from "../../common/userOptions";
 
 const INBOUND_TRANSFER_ATTACHMENT_BIZ_TYPE = "cprkjj";
 const INBOUND_CONDITION_ATTACHMENT_BIZ_TYPE = "cpxzms";
@@ -511,6 +552,9 @@ function createEmptyProcessFlow() {
 
 export default {
     name: "StorageInbound",
+    components: {
+        UserPopupSelect
+    },
     data() {
         return {
             uploadAction: process.env.VUE_APP_BASE_API + "/collection/file/upload",
@@ -531,6 +575,7 @@ export default {
                 pageSize: 20
             },
             rows: [],
+            userOptions: [],
             dialogVisible: false,
             dialogTitle: "入库申请",
             dialogForm: createInboundDialogForm(),
@@ -570,6 +615,7 @@ export default {
         };
     },
     created() {
+        this.loadUserOptions();
         this.fetchList();
     },
     watch: {
@@ -637,15 +683,38 @@ export default {
                     );
                 const matchManager =
                     !this.restorationFilters.manager ||
-                    this.restorationFilters.manager === "本人" ||
                     [row.applicant, row.manager].some((item) =>
                         String(item || "").includes(this.restorationFilters.manager)
                     );
                 return matchNumber && matchManager;
             });
+        },
+        userSelectOptions() {
+            return mergeCurrentUserOptions(this.userOptions, [
+                this.dialogForm.transferPerson,
+                this.dialogForm.receivePerson,
+                this.dialogForm.manager,
+                this.callFilters.person,
+                this.restorationFilters.manager
+            ]);
         }
     },
     methods: {
+        getPreviewImageUrl(row) {
+            if (!row) {
+                return "";
+            }
+            return normalizeImageUrl(
+                row.previewImage || row.imageUrl || row.fileUrl || row.url || row.pictureUrl
+            );
+        },
+        async loadUserOptions() {
+            try {
+                this.userOptions = await fetchAllUserOptions();
+            } catch (error) {
+                this.userOptions = [];
+            }
+        },
         canSubmitRow(row) {
             return row && row.id && row.status === "新增";
         },
@@ -1402,6 +1471,28 @@ export default {
     border: 1px solid #d9d9d9;
     border-radius: 2px;
     margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #b7c0cd;
+}
+
+.mock-img-box--empty {
+    background: #f5f7fa;
+}
+
+.mock-img-box__image {
+    width: 40px;
+    height: 28px;
+    border-radius: 2px;
+    display: block;
+    margin: 0 auto;
+}
+
+.mock-img-box__image ::v-deep .el-image__inner {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
 }
 
 .mock-img-box--blue {
